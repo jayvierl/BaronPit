@@ -24,9 +24,7 @@ import { RefreshPlayer } from "@/components/refresh-player";
 import { canOpenPlayerMention, mentionKey } from "@/lib/player-mentions";
 import { getCurrentUser } from "@/lib/auth";
 import { lookupPlayer, isPlatform, PLATFORMS, currentPatch, championList, profileIconUrl } from "@/lib/riot";
-import { latestRankedMatch, reviewStandout } from "@/lib/match-review";
-import { isPublicMatchQueue } from "@/lib/public-match-queues";
-import { shareOrigin } from "@/lib/share-metadata";
+import { latestRankedMatch } from "@/lib/match-review";
 import { q } from "@/lib/db";
 import { publicRiotOwner } from "@/lib/player-insights";
 import { visibleChampionRoomSlugs } from "@/lib/rooms";
@@ -41,6 +39,7 @@ import { RecentResults } from "@/components/player-overview";
 import { RecentSummary } from "@/components/recent-summary";
 import { buildRecentSummary } from "@/lib/recent-summary";
 import { loadTeamForms } from "@/lib/team-form";
+import { loadParticipantRanks } from "@/lib/participant-ranks";
 import { currentSeason, readChampionSeason } from "@/lib/champion-season";
 import { gameCount, earnedBadges } from "@/lib/pure";
 
@@ -57,49 +56,7 @@ const PLAYER_METADATA: Metadata = {
   twitter: { title: PLAYER_TITLE, description: PLAYER_DESCRIPTION },
 };
 
-/** A shared match link earns a social preview only when the match is public
- * under the app's queue rules; the card image carries the reviewed player's
- * champion, result and one stored standout — never another player's name.
- * Anything else (no match anchor, private queue, unknown player) keeps the
- * plain Player Stats metadata with no match image. */
-export async function generateMetadata({ searchParams }: {
-  searchParams: Promise<{ platform?: string; riotId?: string; name?: string; tag?: string; match?: string }>;
-}): Promise<Metadata> {
-  const sp = await searchParams;
-  const matchId = typeof sp.match === "string" ? sp.match : "";
-  if (!matchId || !matchSectionId(matchId)) return PLAYER_METADATA;
-  const platform = sp.platform && isPlatform(sp.platform) ? sp.platform : "na1";
-  const gameName = typeof sp.name === "string" ? sp.name : "";
-  const input = typeof sp.riotId === "string" ? sp.riotId : typeof sp.tag === "string" ? `${gameName}#${sp.tag}` : gameName;
-  const { gameName: name, tagLine: tag } = splitRiotId(input, platform);
-  if (!name || !tag) return PLAYER_METADATA;
-  const result = await lookupPlayer(platform, name, tag).catch(() => null);
-  if (!result?.ok) return PLAYER_METADATA;
-  const matches = result.player.matchHistory?.matches ?? result.player.snapshot.matches;
-  const match = matches.find(entry => entry.matchId === matchId);
-  if (!match || !isPublicMatchQueue(match.queueId)) return PLAYER_METADATA;
-  const origin = shareOrigin();
-  if (!origin) return PLAYER_METADATA;
-  const standout = reviewStandout(match);
-  const title = `${match.champion} · ${match.win ? "Victory" : "Defeat"} — Match Review`;
-  const description = `${match.kills}/${match.deaths}/${match.assists} K/D/A` +
-    (standout ? ` · ${standout.value} ${standout.label}` : "") +
-    ". Review the game on Baron Pit and ask the Pit what they would have done.";
-  const image = new URL("/player/match-card", origin);
-  image.searchParams.set("platform", platform);
-  image.searchParams.set("riotId", `${name}#${tag}`);
-  image.searchParams.set("match", matchId);
-  return {
-    ...PLAYER_METADATA,
-    title,
-    description,
-    openGraph: {
-      type: "article", siteName: "Baron Pit", title, description,
-      images: [{ url: image.href, width: 1200, height: 630, alt: `${match.champion} match review` }],
-    },
-    twitter: { card: "summary_large_image", title, description, images: [image.href] },
-  };
-}
+export const metadata: Metadata = PLAYER_METADATA;
 
 export default async function PlayerPage({ searchParams }: {
   searchParams: Promise<{ platform?: string; riotId?: string; name?: string; tag?: string; force?: string; match?: string; older?: string; queue?: string; champion?: string; role?: string; csort?: string; cdir?: string; from?: string; fromPlayer?: string; fromDiscussion?: string; timeline?: string; via?: string; playerKey?: string; review?: string }>;
@@ -211,9 +168,13 @@ export default async function PlayerPage({ searchParams }: {
   // detailed window plus the anchored older match, if any. Stored data
   // only — any failure simply hides the figures.
   const teamFormTargets = [...latest, ...history.matches.filter(entry => entry.matchId === sp.match && !latest.includes(entry))];
-  const [teamForms, seasonRanked] = await Promise.all([
+  const [teamForms, seasonRanked, participantRanks] = await Promise.all([
     loadTeamForms(teamFormTargets, player.platform, matches).catch(() => new Map()),
     readChampionSeason(player.puuid, currentSeason()).catch(() => null),
+    // Scoreboard ranks come from the same stored-only evidence as team form:
+    // participants who have themselves been looked up, observed nearest the
+    // match date. Any failure simply leaves the board rank-free.
+    loadParticipantRanks(teamFormTargets, player.platform, player.puuid).catch(() => new Map()),
   ]);
   const filtered = Boolean(history.queue || history.champion || history.role);
   const championSort: ChampionSort | undefined = sp.csort || sp.cdir ? {
@@ -349,11 +310,11 @@ export default async function PlayerPage({ searchParams }: {
         {history.sampleSize === 0 && !discussionId && <p className="meta">{partial ? "Riot couldn’t provide recent public games for this lookup." : "No recent public games in this lookup."}</p>}
         {latest.length > 0 && (
           <LatestGames matches={latest} patch={patch} platform={player.platform} riotId={`${player.gameName}#${player.tagLine}`}
-            persisted={canOpenMatchContext} lookupHref={lookupHref} teamForms={teamForms}
+            persisted={canOpenMatchContext} lookupHref={lookupHref} teamForms={teamForms} participantRanks={participantRanks}
             queueFilter={history.queue} championFilter={history.champion} roleFilter={history.role} rawMatch={sp.match} showTimeline={sp.timeline === "objectives"}/>
         )}
         <OlderGames matches={history.matches} patch={patch} platform={player.platform} riotId={`${player.gameName}#${player.tagLine}`} persisted={canOpenMatchContext} lookupHref={lookupHref}
-          teamForms={teamForms}
+          teamForms={teamForms} participantRanks={participantRanks}
           rawPage={sp.older} rawMatch={sp.match} showTimeline={sp.timeline === "objectives"} queueFilter={history.queue} championFilter={history.champion} roleFilter={history.role}/>
 
         {history.sampleSize > 0 && <details className={styles.ratingGuide}>

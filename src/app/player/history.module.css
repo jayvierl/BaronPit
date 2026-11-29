@@ -69,7 +69,35 @@
 .loadoutGroups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
 /* The two team panels share one grid: stacked until the expanded card
    itself is wide enough for both, then identical halves. */
-.teams { display: grid; grid-template-columns: minmax(0, 1fr); gap: .6rem; margin: .66rem 0; }
+.teams {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: .6rem; margin: .66rem 0;
+  /* Scoreboard quality bands (see scoreboard-bands.ts): a muted teal for a
+     standout number, a muted rose for a weak one — Mobalytics-flavoured,
+     tuned to stay readable as text on both themes. */
+  --band-good: #177a4c;
+  --band-weak: #c23348;
+}
+@media (prefers-color-scheme: dark) {
+  .teams { --band-good: #3ecf8e; --band-weak: #f2708a; }
+}
+/* Each panel carries a faint wash keyed to its result, so the eye sorts
+   the two teams before it reads a single number. (Blue/red side is not in
+   the stored snapshot, so the wash keys off the outcome, never a side.) */
+.teamPanel { border-radius: .6rem; padding: .5rem .55rem .45rem; }
+.teamPanel[data-result="win"] { background: color-mix(in srgb, var(--band-good) 7%, var(--bg)); }
+.teamPanel[data-result="loss"] { background: color-mix(in srgb, var(--band-weak) 6%, var(--bg)); }
+.teamHead { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .35rem; }
+.teamHead h4 { margin: 0; }
+.resultPill {
+  font-size: .66rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
+  padding: .16rem .5rem; border-radius: 999px; white-space: nowrap;
+}
+.resultPill[data-win="true"] { color: var(--band-good); background: color-mix(in srgb, var(--band-good) 15%, transparent); }
+.resultPill[data-win="false"] { color: var(--band-weak); background: color-mix(in srgb, var(--band-weak) 13%, transparent); }
+@media (forced-colors: active) {
+  .resultPill { outline: 1px solid CanvasText; }
+  .teamPanel[data-result] { background: Canvas; }
+}
 @container match (min-width: 48rem) {
   .teams { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -96,21 +124,30 @@
   gap: .5rem;
 }
 .scoreHead {
-  color: var(--ink-soft);
+  color: var(--ink-mid);
   font-size: .68rem;
   font-weight: 600;
   letter-spacing: .04em;
   text-transform: uppercase;
-  padding-block: .15rem;
+  padding-block: .15rem .3rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  margin-bottom: .15rem;
 }
-.teamMembers li { min-height: 32px; padding: .25rem .3rem; border-radius: .4rem; font-size: .75rem; }
+.teamMembers li { min-height: 36px; padding: .35rem .3rem; border-radius: .4rem; font-size: .75rem; }
+.teamMembers li + li { border-top: 1px solid color-mix(in srgb, var(--ink) 7%, transparent); }
 .playerCell { display: flex; align-items: center; gap: .3rem; min-inline-size: 0; }
 .damageCell, .ratingCell { text-align: end; font-variant-numeric: tabular-nums; }
 .damageCell { color: var(--ink-mid); }
 .damageShare { display: block; color: var(--ink-soft); font-size: .68rem; }
+.damageShare[data-band="good"] { color: var(--band-good); font-weight: 650; }
+.damageShare[data-band="weak"] { color: var(--band-weak); font-weight: 650; }
+.ratingCell[data-band="good"] strong { color: var(--band-good); }
+.ratingCell[data-band="weak"] strong { color: var(--band-weak); }
 .participantName { display: grid; min-width: 0; overflow-wrap: anywhere; }
-.participantName a { color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: .15em; }
-.participantName small { color: var(--ink-soft); font-size: .68rem; }
+.participantName a { color: var(--ink); font-weight: 650; text-decoration: underline; text-underline-offset: .15em; }
+.participantName strong { font-weight: 650; }
+.participantName small { color: var(--ink-mid); font-size: .68rem; }
+.rankChip { white-space: nowrap; }
 .participantName .selectedPlayer { color: var(--accent-ink); }
 .legacyTeam { margin-block: .45rem; }
 .legacyTeam ul { display: flex; flex-wrap: wrap; gap: .35rem .7rem; margin-top: .2rem; }

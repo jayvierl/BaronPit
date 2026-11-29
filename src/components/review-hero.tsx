@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, type ReactNode } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { playerStatsHref, splitRiotId } from "@/lib/platforms";
 import { PlayerNameInput } from "./player-name-input";
@@ -13,45 +13,17 @@ import styles from "./review-hero.module.css";
  * `review=1`, so the player page routes the visitor to their latest
  * completed ranked match instead of a generic profile landing. The form
  * still works without JavaScript (a plain GET to /player), and nothing here
- * asks a guest to sign up: the review itself is public.
- *
- * The example review is deep-linkable: the homepage passes
- * `initialExampleOpen` when its search params carry `example=1` (see
- * EXAMPLE_REVIEW_HREF), so a shared link renders the card already expanded
- * and the browser lands on its #example-review anchor. Toggling the example
- * here mirrors the state back into the URL with history.replaceState —
- * Next's shallow URL update — so copying the address bar at any moment
- * yields a link that reopens exactly what the visitor sees, with no reload
- * and no feed refetch. */
+ * asks a guest to sign up: the review itself is public. */
 export function ReviewHero({
   platforms,
-  initialExampleOpen = false,
-  children,
 }: {
   platforms: { id: string; label: string }[];
-  initialExampleOpen?: boolean;
-  children?: ReactNode;
 }) {
   const [riotId, setRiotId] = useState("");
   const [platform, setPlatform] = useState("na1");
   const [error, setError] = useState("");
-  const [exampleOpen, setExampleOpen] = useState(initialExampleOpen);
   const [lookingUp, startLookup] = useTransition();
   const router = useRouter();
-
-  function toggleExample() {
-    const next = !exampleOpen;
-    setExampleOpen(next);
-    const url = new URL(window.location.href);
-    if (next) {
-      url.searchParams.set("example", "1");
-      url.hash = "example-review";
-    } else {
-      url.searchParams.delete("example");
-      if (url.hash === "#example-review") url.hash = "";
-    }
-    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
-  }
 
   function openReview(id: string, server: string) {
     setError("");
@@ -105,14 +77,9 @@ export function ReviewHero({
         <button type="submit" className={styles.primary} disabled={lookingUp}>
           {lookingUp ? "Looking up…" : "Look up a player ↗"}
         </button>
-        <button type="button" className={styles.secondary} aria-expanded={exampleOpen}
-          onClick={toggleExample}>
-          See an example
-        </button>
       </form>
       {platform === "na1" && <small className={styles.note}>Names use #NA1 by default. Include a custom tag if needed.</small>}
       <ActionFeedback error={error} />
-      {exampleOpen && children}
     </section>
   );
 }

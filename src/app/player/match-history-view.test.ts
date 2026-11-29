@@ -4,7 +4,7 @@ import { renderToPipeableStream } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import type { MatchSummary } from "../../lib/pure";
 import { LatestGames, OlderGames } from "./match-history-view";
-import { anchoredMatchHref, matchFilterPath, olderMatchHref, olderMatchPage } from "./older-match-page";
+import { matchFilterPath, olderMatchHref, olderMatchPage } from "./older-match-page";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
 
@@ -80,22 +80,15 @@ it("preserves legacy rows without guessing unknown metrics or displaying private
   for (const value of ["Private#OWN", "NaN", "Infinity", "Share as card", "Ask about this game", "Discuss this match"]) expect(html).not.toContain(value);
 });
 
-it("pins the copied match link to the canonical anchored match URL", async () => {
-  // Arriving on a bare profile, the current URL carries no match parameter;
-  // the share link must add it (plus the anchor) or a fresh tab opens the
-  // profile with the match collapsed.
-  expect(anchoredMatchHref("/player?platform=na1&riotId=Fixture%23NA1", "NA1_1"))
-    .toBe("/player?platform=na1&riotId=Fixture%23NA1&match=NA1_1#match-NA1_1");
-  // The review redirect's shape survives untouched: queue kept, match set.
-  expect(anchoredMatchHref("/player?platform=na1&riotId=Fixture%23NA1&queue=ranked", "NA1_1"))
-    .toBe("/player?platform=na1&riotId=Fixture%23NA1&queue=ranked&match=NA1_1#match-NA1_1");
-  // A stale match parameter inherited from another row is replaced, and the
-  // anchor follows the copied match, not the previously opened one.
-  expect(anchoredMatchHref("/player?platform=na1&riotId=Fixture%23NA1&match=NA1_99#match-NA1_99", "NA1_1"))
-    .toBe("/player?platform=na1&riotId=Fixture%23NA1&match=NA1_1#match-NA1_1");
-  // Every public row offers the copy action, expanded or not.
+it("offers Discuss on the row itself and no review card or copy action", async () => {
+  // The review hero card is gone: no standout/question block and no
+  // card-carried copy action renders in a match row. The row's own
+  // standalone Discuss link is the single discussion entry point.
   const html = await render(createElement(LatestGames, { ...base, matches: [game(1)] }));
-  expect(html).toContain("Copy match link");
+  expect(html).toContain("Discuss this match");
+  expect(html).not.toContain("Copy match link");
+  expect(html).not.toContain("of team champion damage");
+  expect(html).not.toContain("What would you review first?");
 });
 
 it("paginates a hundred matches on the server and expands exactly the selected older row", async () => {
@@ -209,4 +202,51 @@ it("shows the participant mini-list on collapsed rows only when team rosters are
   expect(glance).toContain("Jinx");
   const legacy = await render(createElement(LatestGames, { ...base, matches: [{ ...game(2), teammates: [{ champion: "Vi", name: "Private", tag: "OWN" }] }] }));
   expect(legacy.slice(0, legacy.indexOf("<details"))).not.toContain("Private");
+});
+
+it("shows stored ranks next to champion names on the scoreboard, with outcome pills and metric bands", async () => {
+  const match: MatchSummary = {
+    ...game(1), win: false, performanceRating: 3.7,
+    damage: 5600, damageTaken: 9000, teamDamageShare: .06, damageVersion: 1,
+    teams: { allies: [
+        { champion: "Belveth", isPlayer: true, name: "Fixture", tag: "NA1", performanceRating: 3.7, damage: 5600, damageShare: .06 },
+        { champion: "Illaoi", name: "Ally", tag: "WAVE", performanceRating: 5.9, damage: 34700, damageShare: .36 },
+      ],
+      opponents: [{ champion: "Veigar", name: "Rival", tag: "NA1", performanceRating: 6.4, damage: 40600, damageShare: .32 }] },
+  };
+  const participantRanks = new Map([["NA1_1", new Map([
+    ["player", { tier: "SILVER" as const, division: "I" }],
+    ["ally#wave", { tier: "GOLD" as const, division: "IV" }],
+  ])]]);
+  const html = await render(createElement(LatestGames, { ...base, matches: [match], participantRanks }));
+  // Compact tinted chips next to the champion names, full rank kept for AT.
+  expect(html).toContain("S1");
+  expect(html).toContain('data-tier="SILVER"');
+  expect(html).toContain("(ranked Silver I)");
+  expect(html).toContain("G4");
+  expect(html).toContain('data-tier="GOLD"');
+  expect(html).toContain("(ranked Gold IV)");
+  // The rival has no stored observation: exactly two rank chips render.
+  expect(html.split("(ranked ").length - 1).toBe(2);
+  // Outcome treatment: the owner's team lost, the opponents won.
+  expect(html).toContain('data-result="loss"');
+  expect(html).toContain('data-result="win"');
+  expect(html).toContain(">Lost<");
+  expect(html).toContain(">Won<");
+  // Bands ride the two stored quality signals: damage share and rating.
+  expect(html).toContain('data-band="good"'); // 36% damage share
+  expect(html).toContain('data-band="weak"'); // 6% damage share / 3.7 rating
+  expect(html).toContain('data-band="neutral"'); // 5.9 rating
+});
+
+it("renders the scoreboard unchanged when no stored ranks exist", async () => {
+  const match: MatchSummary = {
+    ...game(1),
+    teams: { allies: [{ champion: "Ashe", isPlayer: true, name: "Fixture", tag: "NA1" }],
+      opponents: [{ champion: "Vi", name: "Rival", tag: "NA1" }] },
+  };
+  const html = await render(createElement(LatestGames, { ...base, matches: [match] }));
+  expect(html).toContain("Allied team");
+  expect(html).not.toContain("(ranked ");
+  expect(html).not.toContain("Unranked");
 });
