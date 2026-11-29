@@ -38,6 +38,10 @@ import { LinkPlayerButton, LookupForm } from "@/components/social-ui";
 import { PlayerStats } from "@/components/player-stats";
 import { PlayerRail } from "@/components/player-rail";
 import { RecentResults } from "@/components/player-overview";
+import { RecentSummary } from "@/components/recent-summary";
+import { buildRecentSummary } from "@/lib/recent-summary";
+import { loadTeamForms } from "@/lib/team-form";
+import { currentSeason, readChampionSeason } from "@/lib/champion-season";
 import { gameCount, earnedBadges } from "@/lib/pure";
 
 export const dynamic = "force-dynamic";
@@ -187,6 +191,7 @@ export default async function PlayerPage({ searchParams }: {
     }
   }
   const analytics = buildPlayerAnalytics(matches, undefined, { excludeEarlySurrenders: true });
+  const recentSummary = buildRecentSummary(matches);
   const incompleteHistory = partial || player.matchHistory?.complete === false;
   const [linked,owner,roomSlugs,masteryCatalog] = await Promise.all([
     user ? q`SELECT 1 FROM wp_links WHERE user_id=${user.id} AND puuid=${player.puuid}`.catch(() => null) : null,
@@ -202,6 +207,14 @@ export default async function PlayerPage({ searchParams }: {
   const history = recentMatchHistory(matches, sp.queue, sp.champion, sp.role);
   const publicSample = gameCount(history.sampleSize, "public");
   const latest = history.matches.slice(0, MATCH_DETAIL_LIMIT);
+  // Team form covers exactly the rows that can render a scoreboard: the
+  // detailed window plus the anchored older match, if any. Stored data
+  // only — any failure simply hides the figures.
+  const teamFormTargets = [...latest, ...history.matches.filter(entry => entry.matchId === sp.match && !latest.includes(entry))];
+  const [teamForms, seasonRanked] = await Promise.all([
+    loadTeamForms(teamFormTargets, player.platform, matches).catch(() => new Map()),
+    readChampionSeason(player.puuid, currentSeason()).catch(() => null),
+  ]);
   const filtered = Boolean(history.queue || history.champion || history.role);
   const championSort: ChampionSort | undefined = sp.csort || sp.cdir ? {
     key: (["games", "winrate", "kda", "cs", "rating", "damage"] as const).find(key => key === sp.csort) ?? "games",
@@ -285,6 +298,7 @@ export default async function PlayerPage({ searchParams }: {
       <div className={profileStyles.layout}>
       <PlayerRail analytics={analytics} partial={incompleteHistory} className={profileStyles.railCell} />
       <section className={`${styles.history} ${profileStyles.historyCell}`} aria-labelledby="match-history">
+        {recentSummary && <RecentSummary summary={recentSummary} patch={patch} />}
         <div className={styles.historyHeader}>
           <h2 id="match-history" className={styles.heading}>Match history</h2>
           {history.sampleSize > 0 && <nav aria-label="Quick queue filters" className={styles.quickFilters}>
@@ -335,10 +349,11 @@ export default async function PlayerPage({ searchParams }: {
         {history.sampleSize === 0 && !discussionId && <p className="meta">{partial ? "Riot couldn’t provide recent public games for this lookup." : "No recent public games in this lookup."}</p>}
         {latest.length > 0 && (
           <LatestGames matches={latest} patch={patch} platform={player.platform} riotId={`${player.gameName}#${player.tagLine}`}
-            persisted={canOpenMatchContext} lookupHref={lookupHref}
+            persisted={canOpenMatchContext} lookupHref={lookupHref} teamForms={teamForms}
             queueFilter={history.queue} championFilter={history.champion} roleFilter={history.role} rawMatch={sp.match} showTimeline={sp.timeline === "objectives"}/>
         )}
         <OlderGames matches={history.matches} patch={patch} platform={player.platform} riotId={`${player.gameName}#${player.tagLine}`} persisted={canOpenMatchContext} lookupHref={lookupHref}
+          teamForms={teamForms}
           rawPage={sp.older} rawMatch={sp.match} showTimeline={sp.timeline === "objectives"} queueFilter={history.queue} championFilter={history.champion} roleFilter={history.role}/>
 
         {history.sampleSize > 0 && <details className={styles.ratingGuide}>
@@ -367,7 +382,7 @@ export default async function PlayerPage({ searchParams }: {
       <details className={profileStyles.disclosure}>
         <summary>Champions and roles</summary>
         <div id="player-champions" className={profileStyles.anchor}>
-          <PlayerChampionAnalytics analytics={analytics} partial={incompleteHistory} patch={patch} visibleRooms={publicRooms} sort={championSort}/>
+          <PlayerChampionAnalytics analytics={analytics} partial={incompleteHistory} patch={patch} visibleRooms={publicRooms} sort={championSort} seasonRanked={seasonRanked}/>
           <PlayerPlayStyle analytics={analytics} partial={incompleteHistory}/>
         </div>
       </details>

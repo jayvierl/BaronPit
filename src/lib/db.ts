@@ -28,7 +28,7 @@ import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
 type Sql = NeonQueryFunction<false, false>;
 // Keep the deployed pre-generation bundle from replaying old DDL during a rolling release.
 const LEGACY_SCHEMA_REVISION = "baron-profile-avatar-20261126-1";
-const SCHEMA_GENERATION = 8;
+const SCHEMA_GENERATION = 9;
 let client: Sql | undefined;
 let ready: Promise<void> | undefined;
 
@@ -334,6 +334,21 @@ export function schemaStatements(sql: Sql, checkAfterLock = false) {
       PRIMARY KEY (owner_id, player_id), CHECK (owner_id <> player_id)
     )`,
     sql`CREATE INDEX IF NOT EXISTS wp_duo_shortlist_player_idx ON wp_duo_shortlist(player_id)`,
+  // Season ranked aggregates folded incrementally at snapshot refresh.
+  // counted_matches is the dedupe ledger: a stored match folds exactly once.
+    sql`CREATE TABLE IF NOT EXISTS wp_player_champ_season (
+      puuid TEXT NOT NULL REFERENCES wp_players(puuid) ON DELETE CASCADE,
+      season INT NOT NULL,
+      champion TEXT NOT NULL,
+      wins INT NOT NULL DEFAULT 0,
+      losses INT NOT NULL DEFAULT 0,
+      PRIMARY KEY (puuid, season, champion)
+    )`,
+    sql`CREATE TABLE IF NOT EXISTS wp_player_counted_matches (
+      puuid TEXT NOT NULL REFERENCES wp_players(puuid) ON DELETE CASCADE,
+      match_id TEXT NOT NULL,
+      PRIMARY KEY (puuid, match_id)
+    )`,
     sql`ALTER TABLE wp_posts ADD COLUMN IF NOT EXISTS replies_closed boolean NOT NULL DEFAULT false`,
     ...[...ownershipSchema, ...decisionSchema, ...moderationDecisionsSchema, ...librarySchema, ...pilotSchema, ...duoExtraSchema, ...duoFitSchema, ...reviewHourSchema, ...communityObjectiveSchema, ...spotlightSchema, ...dailyCallSchema, ...quoteSchema].map(text => sql(text, [])),
     sql`CREATE TABLE IF NOT EXISTS wp_safety_page_delivery (receipt uuid PRIMARY KEY, opened_at timestamptz NOT NULL,

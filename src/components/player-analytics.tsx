@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ChampionPortrait } from "@/components/champion-portrait";
 import { gameCount } from "@/lib/pure";
+import type { ChampionSeason } from "@/lib/champion-season";
 import type { GameRecord, Metric, PlayerAnalytics } from "@/lib/player-analytics";
 import styles from "./player-analytics.module.css";
 
@@ -285,8 +286,8 @@ function RankedRows({ records }: { records: PlayerAnalytics["rankedWeek"] }) {
   </>;
 }
 
-export function PlayerChampionAnalytics({ analytics, partial, patch, visibleRooms, sort }: Props & {
-  patch: string; visibleRooms?: ReadonlySet<string>; sort?: ChampionSort;
+export function PlayerChampionAnalytics({ analytics, partial, patch, visibleRooms, sort, seasonRanked }: Props & {
+  patch: string; visibleRooms?: ReadonlySet<string>; sort?: ChampionSort; seasonRanked?: ChampionSeason | null;
 }) {
   const { champions, rankedWeek, matchups } = analytics;
   const ratedGames = champions.reduce((total, champion) => total + champion.rating.count, 0);
@@ -299,6 +300,23 @@ export function PlayerChampionAnalytics({ analytics, partial, patch, visibleRoom
         Average rating covers {ratedGames} rated {ratedGames === 1 ? "game" : "games"} in this sample.
         Team damage share is only recorded for games stored with damage data.
       </p>
+    </>}
+    {seasonRanked && seasonRanked.rows.length > 0 && <>
+      <h3>Season ranked · tracked by Baron Pit</h3>
+      <p className={styles.meta}>
+        Season {seasonRanked.season} · across {seasonRanked.totalGames} tracked ranked {seasonRanked.totalGames === 1 ? "game" : "games"}.
+        Counts only the ranked games Baron Pit has stored from this player&apos;s refreshes — not the complete Riot season record.
+      </p>
+      <ul className={styles.seasonRows}>
+        {seasonRanked.rows.map(row => <li key={row.champion}>
+          <span className={styles.seasonChamp}>
+            <ChampionPortrait compact id={row.champion} patch={patch} size={24} />
+            <strong>{row.name}</strong>
+          </span>
+          <span>{row.wins}W–{row.losses}L</span>
+          <span className={styles.meta}>{row.games ? Math.round(100 * row.wins / row.games) : 0}% WR</span>
+        </li>)}
+      </ul>
     </>}
     {matchups.length > 0 && <>
       <h3>Head-to-head</h3>

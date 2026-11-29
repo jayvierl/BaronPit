@@ -40,9 +40,11 @@ it("renders top roles from the same sample with a wins/losses split and win rate
   expect(html).toContain("Top roles");
   expect(html).toContain("Mid");
   expect(html).toContain("Preferred");
-  expect(html).toContain("3 games · 2W–1L · 67% WR");
+  expect(html).toContain("3 games · 67% WR");
+  expect(html).toContain("2W–1L");
   expect(html).toContain("Support");
-  expect(html).toContain("1 game · 1W–0L · 100% WR");
+  expect(html).toContain("1 game · 100% WR");
+  expect(html).toContain("1W–0L");
 });
 
 it("renders nothing when the sample has neither dated games nor recorded roles", () => {

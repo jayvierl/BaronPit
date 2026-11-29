@@ -7,6 +7,8 @@
    result (violet win, gray loss, muted blend for mixed); depth is games. */
 .weeks { display: flex; gap: 3px; overflow-x: auto; padding-bottom: 2px; }
 .week { display: grid; grid-template-rows: 1rem repeat(7, 10px); gap: 3px; flex: none; }
+.weekLabels { display: grid; grid-template-rows: 1rem repeat(7, 10px); gap: 3px; flex: none; }
+.weekday { font-size: .6rem; line-height: 10px; color: var(--ink-soft); text-align: end; }
 .month { font-size: .66rem; line-height: 1rem; color: var(--ink-soft); white-space: nowrap; }
 .cell { inline-size: 10px; block-size: 10px; border-radius: 2px; background: var(--field); }
 .cell[data-result="pad"] { background: transparent; }
@@ -33,20 +35,25 @@
 
 .totals { display: flex; flex-wrap: wrap; gap: .2rem 1rem; margin: .6rem 0 0; font-size: .85rem; }
 .totals strong { font-weight: 620; }
+.totalsNote { color: var(--ink-soft); font-size: .76rem; align-self: baseline; }
 
-/* Top roles: name + record on one line, split bar under it, scaled to the
-   most-played role (violet wins, quiet gray losses). */
-.roles { list-style: none; margin: .2rem 0 0; padding: 0; display: grid; gap: .8rem; }
+/* Top roles: name + games/WR on one line, then the split bar and the W–L
+   figures sharing a row, scaled to the most-played role (violet wins,
+   quiet gray losses). Lines wrap inside the rail — a long record must
+   never push past the rail track into the history column. */
+.roles { list-style: none; margin: .2rem 0 0; padding: 0; display: grid; gap: .8rem; min-width: 0; }
 .roles li { display: grid; gap: .35rem; min-width: 0; }
-.roleLine { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; font-size: .85rem; }
+.roleLine { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .15rem .5rem; font-size: .85rem; min-width: 0; }
 .roleName { font-weight: 620; min-width: 0; }
 .preferred {
   margin-inline-start: .45rem; padding: .05rem .45rem; border: 1px solid var(--border);
   border-radius: 99px; color: var(--accent-ink); font-size: .66rem; font-weight: 650;
   letter-spacing: .03em; text-transform: uppercase; vertical-align: .1em; white-space: nowrap;
 }
-.roleRecord { color: var(--ink-mid); font-size: .78rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.track { display: flex; overflow: hidden; block-size: 7px; border-radius: 8px; background: var(--field); }
+.roleRecord { color: var(--ink-mid); font-size: .78rem; font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 0; }
+.roleBar { display: flex; align-items: center; gap: .55rem; min-width: 0; }
+.roleWL { color: var(--ink-mid); font-size: .78rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.track { display: flex; overflow: hidden; block-size: 7px; border-radius: 8px; background: var(--field); flex: 1 1 auto; min-width: 0; }
 .track i { display: block; }
 .wins { background: var(--accent); }
 .losses { background: var(--border-strong); }

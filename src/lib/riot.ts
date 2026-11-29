@@ -19,6 +19,7 @@ export type { PlatformId };
 import { summarize, EMPTY_SNAPSHOT, type MatchSummary, type PlayerSnapshot } from "./pure";
 import { isPublicMatchQueue } from "./public-match-queues";
 import { matchFromRiot, readStoredMatches } from "./riot-match";
+import { foldChampionSeason } from "./champion-season";
 import { eligibleForMatchRating, MATCH_DETAILS_VERSION } from "./match-performance";
 export { summarize, EMPTY_SNAPSHOT };
 export type { MatchSummary, PlayerSnapshot };
@@ -479,6 +480,10 @@ async function loadPlayer(platform: string, gameName: string, tagLine: string, s
     const newer = await getCachedPlayer(puuid, { profile });
     return newer ? { ok: true, player: newer, fresh: false, source: "cache" } : unavailable(503);
   }
+  // Fold this snapshot's ranked games into the durable season aggregates.
+  // The counted-matches ledger makes every refresh idempotent, and a fold
+  // failure must never fail the refresh itself — the next one retries.
+  await foldChampionSeason(puuid, [...recentMatches, ...(history?.olderMatches ?? [])]).catch(() => 0);
   return { ok: true, player: playerFromRow(rows[0]), fresh: true, source: "live", retryAt: retryAt() };
 }
 
