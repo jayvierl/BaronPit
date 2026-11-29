@@ -154,5 +154,5 @@ it("builds a day calendar across the actual stored range, gaps included", () => 
 
 it("leaves the calendar empty when no match carries a usable timestamp", () => {
   const sample = buildPlayerAnalytics([game(1, { playedAt: 0 }), game(2, { playedAt: -5 })], now);
-  expect(sample.calendar).toEqual({ days: [], start: null, end: null, totalGames: 0, totalHours: 0 });
+  expect(sample.calendar).toEqual({ days: [], start: null, end: null, totalGames: 0, totalHours: 0, timedGames: 0 });
 });

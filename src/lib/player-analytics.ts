@@ -157,6 +157,7 @@ function utcDayKey(time: number) {
 function activityCalendar(matches: readonly MatchSummary[], now: number) {
   const byDay = new Map<string, ActivityDay>();
   const secondsByDay = new Map<string, number>();
+  const timedByDay = new Map<string, number>();
   let first = Infinity, last = -Infinity;
   for (const match of matches) {
     if (!timeKnown(match.playedAt, now)) continue;
@@ -172,21 +173,23 @@ function activityCalendar(matches: readonly MatchSummary[], now: number) {
     byDay.set(key, day);
     if (measuredCount(match.durationSec) && match.durationSec > 0) {
       secondsByDay.set(key, (secondsByDay.get(key) ?? 0) + match.durationSec);
+      timedByDay.set(key, (timedByDay.get(key) ?? 0) + 1);
     }
   }
-  const empty = { days: [] as ActivityDay[], start: null as string | null, end: null as string | null, totalGames: 0, totalHours: 0 };
+  const empty = { days: [] as ActivityDay[], start: null as string | null, end: null as string | null, totalGames: 0, totalHours: 0, timedGames: 0 };
   if (!byDay.size) return empty;
   const start = Math.max(first, last - (MAX_CALENDAR_DAYS - 1) * DAY_MS);
   const days: ActivityDay[] = [];
-  let totalGames = 0, totalSeconds = 0;
+  let totalGames = 0, totalSeconds = 0, timedGames = 0;
   for (let time = start; time <= last; time += DAY_MS) {
     const key = utcDayKey(time);
     const day = byDay.get(key) ?? { date: key, games: 0, wins: 0, losses: 0 };
     days.push(day);
     totalGames += day.games;
     totalSeconds += secondsByDay.get(key) ?? 0;
+    timedGames += timedByDay.get(key) ?? 0;
   }
-  return { days, start: utcDayKey(start), end: utcDayKey(last), totalGames, totalHours: totalSeconds / 3600 };
+  return { days, start: utcDayKey(start), end: utcDayKey(last), totalGames, totalHours: totalSeconds / 3600, timedGames };
 }
 
 export type ActivityCalendar = ReturnType<typeof activityCalendar>;
