@@ -66,7 +66,14 @@ export async function POST(req: Request) {
     || !await consumeWindow("guest-vote-ip:" + ipDigest, 60, 15)) {
     return authError("Too many votes. Please try again in a few minutes.", 429);
   }
-  const response = voteResult(await castGuestPollVote(guestKey, postId, optionIdx));
+  // The per-ballot cap (distinct guest identities per connection on one
+  // poll) is enforced inside castGuestPollVote, which alone can tell a new
+  // vote from a replay, a change, or an ineligible attempt.
+  const result = await castGuestPollVote(guestKey, postId, optionIdx, ipDigest);
+  if (result === "capped") {
+    return authError("Too many guest votes from this connection on this poll — sign in to vote instead.", 429);
+  }
+  const response = voteResult(result);
   if (issuedCookie && response.status === 200) {
     response.cookies.set(GUEST_VOTER_COOKIE, issuedCookie, {
       httpOnly: true,

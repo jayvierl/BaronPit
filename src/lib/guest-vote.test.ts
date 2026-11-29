@@ -158,6 +158,64 @@ describe("signup reconciliation", () => {
   });
 });
 
+describe("per-ballot guest cap", () => {
+  // The cap keys on the connection's IP digest, passed the way the route
+  // passes it. Each test uses its own digest so buckets never interact.
+  const capHits = async (digest: string, postId: number) =>
+    q`SELECT array_length(hits,1) AS n FROM wp_action_windows WHERE bucket=${`guest-vote-post:${digest}:${postId}`}`;
+
+  it("caps new guest votes per connection on one ballot at three per day", async () => {
+    const digest = "cap-digest-a";
+    const guests = [newGuest(), newGuest(), newGuest(), newGuest()];
+    expect(await castGuestPollVote(guests[0].guestKey, 20, 0, digest)).toBe("recorded");
+    expect(await castGuestPollVote(guests[1].guestKey, 20, 1, digest)).toBe("recorded");
+    expect(await castGuestPollVote(guests[2].guestKey, 20, 2, digest)).toBe("recorded");
+    expect(await castGuestPollVote(guests[3].guestKey, 20, 3, digest)).toBe("capped");
+    // The rejected vote left no row, and exactly three cap hits were counted.
+    expect(await q`SELECT post_id FROM wp_guest_poll_votes WHERE post_id=20 AND guest_key=${guests[3].guestKey}`).toEqual([]);
+    expect(await capHits(digest, 20)).toEqual([{ n: 3 }]);
+    // The same connection still votes as a guest on a different poll.
+    expect(await castGuestPollVote(guests[3].guestKey, 12, 0, digest)).toBe("recorded");
+  });
+
+  it("never counts a guest's own replay or change against the cap", async () => {
+    const digest = "cap-digest-b";
+    const guest = newGuest();
+    expect(await castGuestPollVote(guest.guestKey, 20, 0, digest)).toBe("recorded");
+    for (const option of [0, 1, 2, 3, 0]) {
+      expect(await castGuestPollVote(guest.guestKey, 20, option, digest)).toBe("recorded");
+    }
+    expect(await capHits(digest, 20)).toEqual([{ n: 1 }]);
+    // Two more distinct guests from this connection still fit; a third caps.
+    expect(await castGuestPollVote(newGuest().guestKey, 20, 1, digest)).toBe("recorded");
+    expect(await castGuestPollVote(newGuest().guestKey, 20, 1, digest)).toBe("recorded");
+    expect(await castGuestPollVote(newGuest().guestKey, 20, 1, digest)).toBe("capped");
+  });
+
+  it("does not consume cap on closed ballots or invalid options", async () => {
+    const digest = "cap-digest-c";
+    const guest = newGuest();
+    expect(await castGuestPollVote(guest.guestKey, 21, 0, digest)).toBe("closed");
+    expect(await castGuestPollVote(guest.guestKey, 20, 9, digest)).toBe("unavailable");
+    expect(await castGuestPollVote(guest.guestKey, 23, 0, digest)).toBe("unavailable");
+    // All three slots remain for genuine new votes from this connection.
+    expect(await castGuestPollVote(newGuest().guestKey, 20, 0, digest)).toBe("recorded");
+    expect(await castGuestPollVote(newGuest().guestKey, 20, 0, digest)).toBe("recorded");
+    expect(await castGuestPollVote(newGuest().guestKey, 20, 0, digest)).toBe("recorded");
+    expect(await castGuestPollVote(newGuest().guestKey, 20, 0, digest)).toBe("capped");
+  });
+
+  it("leaves account votes untouched once the cap is hit", async () => {
+    const digest = "cap-digest-d";
+    for (let i = 0; i < 3; i++) {
+      expect(await castGuestPollVote(newGuest().guestKey, 20, 0, digest)).toBe("recorded");
+    }
+    expect(await castGuestPollVote(newGuest().guestKey, 20, 0, digest)).toBe("capped");
+    expect(await castPollVote(viewer, 20, 1)).toBe("recorded");
+    expect(await q`SELECT option_idx FROM wp_poll_votes WHERE post_id=20 AND user_id=1`).toEqual([{ option_idx: 1 }]);
+  });
+});
+
 describe("daily call freeze", () => {
   it("freezes a combined account + guest tally", async () => {
     const guestA = newGuest();

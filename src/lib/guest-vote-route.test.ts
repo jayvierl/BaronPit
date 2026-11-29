@@ -40,10 +40,15 @@ beforeAll(async () => {
     INSERT INTO wp_posts(id,author_id,kind,body,status,room_id,data) VALUES
       (12,2,'poll','plain poll','visible',1,'{"options":["A","B"]}'),
       (20,2,'poll','open ballot','visible',1,'{"options":["A","B","C","D"]}'),
-      (21,2,'poll','closed ballot','visible',1,'{"options":["A","B","C","D"]}');
+      (21,2,'poll','closed ballot','visible',1,'{"options":["A","B","C","D"]}'),
+      (25,2,'poll','reconciliation ballot','visible',1,'{"options":["A","B","C","D"]}'),
+      (26,2,'poll','cap ballot','visible',1,'{"options":["A","B","C","D"]}'),
+      (27,2,'poll','other poll','visible',1,'{"options":["A","B"]}');
     INSERT INTO wp_daily_calls(day,post_id,title,opens_at,closes_at) VALUES
       ('2026-11-28',20,'Open ballot',now()-interval '1 hour',now()+interval '1 hour'),
-      ('2026-11-27',21,'Closed ballot',now()-interval '2 days',now()-interval '1 day');
+      ('2026-11-27',21,'Closed ballot',now()-interval '2 days',now()-interval '1 day'),
+      ('2026-11-26',25,'Reconciliation ballot',now()-interval '1 hour',now()+interval '1 hour'),
+      ('2026-11-25',26,'Cap ballot',now()-interval '1 hour',now()+interval '1 hour');
   `);
   await q`INSERT INTO wp_sessions(user_id,token_hash,expires_at)
     VALUES(1,${createHash("sha256").update(SESSION_TOKEN).digest("hex")},now()+interval '1 day')`;
@@ -111,14 +116,38 @@ describe("guest voting route", () => {
   });
 
   it("an account vote through the route supersedes the browser's guest vote", async () => {
-    const guestRes = await vote(request({ postId: 20, optionIdx: 0 }));
+    // Ballot 25, not 20: the shared "local" test connection's per-ballot
+    // guest cap on 20 is already spent by the three guests above.
+    const guestRes = await vote(request({ postId: 25, optionIdx: 0 }));
     const cookie = guestCookieOf(guestRes)!;
     const guestKey = guestKeyForCookie(cookie);
     jar.map.set("wp_guest_voter", cookie);
     jar.map.set("wp_session", SESSION_TOKEN);
-    expect((await vote(request({ postId: 20, optionIdx: 2 }))).status).toBe(200);
-    expect(await q`SELECT post_id FROM wp_guest_poll_votes WHERE post_id=20 AND guest_key=${guestKey}`).toEqual([]);
-    expect(await q`SELECT option_idx FROM wp_poll_votes WHERE post_id=20 AND user_id=1`).toEqual([{ option_idx: 2 }]);
+    expect((await vote(request({ postId: 25, optionIdx: 2 }))).status).toBe(200);
+    expect(await q`SELECT post_id FROM wp_guest_poll_votes WHERE post_id=25 AND guest_key=${guestKey}`).toEqual([]);
+    expect(await q`SELECT option_idx FROM wp_poll_votes WHERE post_id=25 AND user_id=1`).toEqual([{ option_idx: 2 }]);
+  });
+
+  it("caps a connection at three new guest votes on one ballot, then points to sign-in", async () => {
+    // Every request below arrives without a guest cookie, so each mints a
+    // fresh guest identity from the same connection — the stuffing pattern.
+    for (let i = 0; i < 3; i++) {
+      jar.map.clear();
+      expect((await vote(request({ postId: 26, optionIdx: 0 }))).status).toBe(200);
+    }
+    jar.map.clear();
+    const fourth = await vote(request({ postId: 26, optionIdx: 0 }));
+    expect(fourth.status).toBe(429);
+    expect(await fourth.json()).toMatchObject({
+      error: "Too many guest votes from this connection on this poll — sign in to vote instead.",
+    });
+    // A different poll is unaffected for the same connection.
+    expect((await vote(request({ postId: 27, optionIdx: 1 }))).status).toBe(200);
+    // And signing in remains a working path on the capped ballot.
+    jar.map.clear();
+    jar.map.set("wp_session", SESSION_TOKEN);
+    expect((await vote(request({ postId: 26, optionIdx: 2 }))).status).toBe(200);
+    expect(await q`SELECT option_idx FROM wp_poll_votes WHERE post_id=26 AND user_id=1`).toEqual([{ option_idx: 2 }]);
   });
 
   it("keeps the plain account path working with no guest cookie present", async () => {

@@ -151,13 +151,15 @@ const pollEligibility = `eligible AS MATERIALIZED (
 const pollVoteOutcome = `SELECT CASE WHEN EXISTS (SELECT 1 FROM recorded) THEN 'recorded'
     WHEN EXISTS (SELECT 1 FROM eligible WHERE tally IS NOT NULL OR closes_at<=clock_timestamp()) THEN 'closed'
     ELSE 'unavailable' END AS result`;
-type PollVoteResult = "recorded" | "closed" | "unavailable";
+type PollVoteResult = "recorded" | "closed" | "unavailable" | "capped";
+/** Account votes are never capped; only the guest store returns "capped". */
+type AccountPollVoteResult = Exclude<PollVoteResult, "capped">;
 const asPollVoteResult = (rows: { result?: unknown }[]): PollVoteResult => {
   const result = rows[0]?.result;
-  return result === "recorded" || result === "closed" ? result : "unavailable";
+  return result === "recorded" || result === "closed" || result === "capped" ? result : "unavailable";
 };
 
-export async function castPollVote(user: User, postId: number, optionIdx: number, guestKey: string | null = null): Promise<PollVoteResult> {
+export async function castPollVote(user: User, postId: number, optionIdx: number, guestKey: string | null = null): Promise<AccountPollVoteResult> {
   if (!validId(postId) || !Number.isInteger(optionIdx) || optionIdx < 0 || optionIdx > 3) return "unavailable";
   const rows = await queryRows(`WITH ${HIDDEN_AUTHORS}, ${pollEligibility}, recorded AS (
     INSERT INTO wp_poll_votes (post_id, user_id, option_idx)
@@ -173,8 +175,27 @@ export async function castPollVote(user: User, postId: number, optionIdx: number
       AND EXISTS (SELECT 1 FROM recorded) RETURNING post_id
   ) ${pollVoteOutcome}`,
   [user.id, postId, optionIdx, guestKey]);
-  return asPollVoteResult(rows);
+  // The account query's outcome CASE has no 'capped' branch; the cast
+  // narrows the shared result type to the account-only union.
+  return asPollVoteResult(rows) as AccountPollVoteResult;
 }
+
+/**
+ * Per-ballot guest cap: at most GUEST_POST_CAP distinct guest identities
+ * from one connection (IP digest) may cast a NEW vote on a single poll per
+ * GUEST_POST_CAP_HOURS hours. The route's per-key and per-IP 15-minute
+ * buckets count attempts and cannot express this — they fire before the
+ * outcome is known — so the cap lives here, in the same statement as the
+ * vote itself, where "new" is decidable: only an insert that creates a
+ * (post_id, guest_key) row appends a hit to the cap bucket. Replays and
+ * option changes upsert the existing row and never consume cap, and an
+ * attempt the eligibility CTE rejects records nothing at all. The bucket
+ * reuses wp_action_windows keyed by digest + post (never a raw IP). A
+ * null ipDigest (no signing secret configured) skips the cap; the route
+ * fails closed before casting in that configuration anyway.
+ */
+const GUEST_POST_CAP = 3;
+const GUEST_POST_CAP_HOURS = 24;
 
 /**
  * Server-authoritative guest vote, keyed by the signed guest cookie's
@@ -182,17 +203,39 @@ export async function castPollVote(user: User, postId: number, optionIdx: number
  * the (post_id, guest_key) primary key makes replays and option changes
  * upserts of a single counted vote.
  */
-export async function castGuestPollVote(guestKey: string, postId: number, optionIdx: number): Promise<PollVoteResult> {
+export async function castGuestPollVote(guestKey: string, postId: number, optionIdx: number, ipDigest: string | null = null): Promise<PollVoteResult> {
   if (!validId(postId) || !Number.isInteger(optionIdx) || optionIdx < 0 || optionIdx > 3) return "unavailable";
-  const rows = await queryRows(`WITH ${HIDDEN_AUTHORS}, ${pollEligibility}, recorded AS (
+  const capBucket = ipDigest ? `guest-vote-post:${ipDigest}:${postId}` : null;
+  const rows = await queryRows(`WITH ${HIDDEN_AUTHORS}, ${pollEligibility}, existing AS MATERIALIZED (
+    SELECT 1 AS present FROM wp_guest_poll_votes WHERE post_id = $2 AND guest_key = $4
+  ), cap AS MATERIALIZED (
+    SELECT count(*)::int AS used FROM wp_action_windows w, unnest(w.hits) AS t
+    WHERE w.bucket = $5 AND t > now() - make_interval(hours => ${GUEST_POST_CAP_HOURS})
+  ), recorded AS (
     INSERT INTO wp_guest_poll_votes (post_id, guest_key, option_idx)
-    SELECT id,$4,$3::int FROM eligible WHERE closes_at IS NULL
-      OR (tally IS NULL AND opens_at<=clock_timestamp() AND closes_at>clock_timestamp())
+    SELECT id,$4,$3::int FROM eligible WHERE (closes_at IS NULL
+      OR (tally IS NULL AND opens_at<=clock_timestamp() AND closes_at>clock_timestamp()))
+      AND (EXISTS (SELECT 1 FROM existing) OR (SELECT used FROM cap) < ${GUEST_POST_CAP})
     ON CONFLICT (post_id, guest_key) DO UPDATE SET option_idx = EXCLUDED.option_idx, updated_at = now() RETURNING post_id
-  ) ${pollVoteOutcome}`,
+  ), cap_hit AS (
+    INSERT INTO wp_action_windows (bucket, hits, expires_at)
+    SELECT $5, ARRAY[now()], now() + make_interval(hours => ${GUEST_POST_CAP_HOURS})
+    WHERE $5 IS NOT NULL AND EXISTS (SELECT 1 FROM recorded) AND NOT EXISTS (SELECT 1 FROM existing)
+    ON CONFLICT (bucket) DO UPDATE SET
+      hits = ARRAY(SELECT t FROM unnest(wp_action_windows.hits) AS t
+        WHERE t > now() - make_interval(hours => ${GUEST_POST_CAP_HOURS})) || ARRAY[now()],
+      expires_at = now() + make_interval(hours => ${GUEST_POST_CAP_HOURS})
+    RETURNING bucket
+  )
+  SELECT CASE WHEN EXISTS (SELECT 1 FROM recorded) THEN 'recorded'
+    WHEN NOT EXISTS (SELECT 1 FROM existing) AND (SELECT used FROM cap) >= ${GUEST_POST_CAP}
+      AND EXISTS (SELECT 1 FROM eligible WHERE closes_at IS NULL
+        OR (tally IS NULL AND opens_at<=clock_timestamp() AND closes_at>clock_timestamp())) THEN 'capped'
+    WHEN EXISTS (SELECT 1 FROM eligible WHERE tally IS NOT NULL OR closes_at<=clock_timestamp()) THEN 'closed'
+    ELSE 'unavailable' END AS result`,
   // $1 is the shared fragments' viewer slot: a guest has no account, so it
   // stays null (no blocks/mutes to honor) and the guest_key rides as $4.
-  [null, postId, optionIdx, guestKey]);
+  [null, postId, optionIdx, guestKey, capBucket]);
   return asPollVoteResult(rows);
 }
 
