@@ -25,6 +25,8 @@ function hoursText(hours: number) {
   return hours >= 10 ? String(Math.round(hours)) : String(Math.round(hours * 10) / 10);
 }
 
+const WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
 /** GitHub-style week columns (Monday first) over the stored sample's own
  * date range. The first week is padded so weekday rows line up. */
 function ActivityGrid({ days }: { days: readonly ActivityDay[] }) {
@@ -35,6 +37,10 @@ function ActivityGrid({ days }: { days: readonly ActivityDay[] }) {
   for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
   let lastMonth = "";
   return <div className={styles.weeks}>
+    <div className={styles.weekLabels} aria-hidden="true">
+      <span className={styles.month} />
+      {WEEKDAY_LABELS.map(label => <span key={label} className={styles.weekday}>{label}</span>)}
+    </div>
     {weeks.map((week, index) => {
       const dated = week.find((day): day is ActivityDay => day !== null);
       const month = dated ? monthFormat.format(dayDate(dated.date)) : "";
@@ -74,6 +80,9 @@ function RecentActivity({ analytics, partial }: Props) {
       <p className={styles.totals}>
         <span><strong>{gameCount(calendar.totalGames)} played</strong></span>
         <span><strong>{hoursText(calendar.totalHours)} hours played</strong></span>
+        {calendar.timedGames < calendar.totalGames && (
+          <span className={styles.totalsNote}>timed in {gameCount(calendar.timedGames)} of {calendar.totalGames}</span>
+        )}
       </p>
     </> : <p className={styles.meta}>Match dates are unavailable in this sample.</p>}
   </section>;
@@ -93,12 +102,15 @@ function TopRoles({ analytics, partial }: Props) {
             {record.preferred && <span className={styles.preferred}>Preferred</span>}
           </span>
           <span className={styles.roleRecord}>
-            {gameCount(record.games)} · {record.wins}W–{record.losses}L · {record.games ? Math.round(100 * record.wins / record.games) : 0}% WR
+            {gameCount(record.games)} · {record.games ? Math.round(100 * record.wins / record.games) : 0}% WR
           </span>
         </span>
-        <span className={styles.track} aria-hidden="true">
-          <i className={styles.wins} style={{ width: `${record.wins * 100 / max}%` }} />
-          <i className={styles.losses} style={{ width: `${record.losses * 100 / max}%` }} />
+        <span className={styles.roleBar}>
+          <span className={styles.track} aria-hidden="true">
+            <i className={styles.wins} style={{ width: `${record.wins * 100 / max}%` }} />
+            <i className={styles.losses} style={{ width: `${record.losses * 100 / max}%` }} />
+          </span>
+          <span className={styles.roleWL}>{record.wins}W–{record.losses}L</span>
         </span>
       </li>)}
     </ul>

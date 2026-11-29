@@ -16,6 +16,7 @@ import { matchLoadout } from "@/lib/match-loadout";
 import { isPlatform, playerStatsHref } from "@/lib/platforms";
 import { isPublicMatchQueue } from "@/lib/public-match-queues";
 import { gameCount, type MatchParticipantSummary, type MatchSummary } from "@/lib/pure";
+import type { MatchTeamForms, TeamFormFigure } from "@/lib/team-form";
 import { MatchFragmentFocus } from "./match-fragment-focus";
 import { MatchReviewCard } from "@/components/match-review-card";
 import { anchoredMatchHref, matchFilterPath, olderMatchHref, olderMatchPage } from "./older-match-page";
@@ -171,13 +172,25 @@ function ParticipantDamage({ player }: { player: MatchParticipantSummary }) {
   </span>;
 }
 
-function Teams({ match, platform, fromMatch }: { match: MatchSummary; platform: string; fromMatch: string }) {
+function TeamFormLine({ figure }: { figure?: TeamFormFigure }) {
+  if (!figure) return null;
+  return <p className={styles.teamForm}>
+    Team form · {figure.avgWinRate}% avg WR (last 10)
+    <span> ({figure.covered} of {figure.of} with stored games)</span>
+  </p>;
+}
+
+function Teams({ match, platform, fromMatch, form }: { match: MatchSummary; platform: string; fromMatch: string; form?: MatchTeamForms }) {
   if (!match.teams || match.queueId === 0) return <p className="meta">Full team details unavailable for this match.</p>;
-  const teams = [{ label: "Allied team", players: match.teams.allies }, { label: "Opposing team", players: match.teams.opponents }];
+  const teams = [
+    { label: "Allied team", players: match.teams.allies, figure: form?.allies },
+    { label: "Opposing team", players: match.teams.opponents, figure: form?.opponents },
+  ];
   return <div className={styles.teams}>
-    {teams.map(({ label, players }) => (
+    {teams.map(({ label, players, figure }) => (
       <div key={label} className={styles.teamPanel}>
         <h4>{label}</h4>
+        <TeamFormLine figure={figure} />
         <div className={`${styles.scoreRow} ${styles.scoreHead}`} aria-hidden="true">
           <span>Player</span><span className={styles.damageCell}>Damage</span><span className={styles.ratingCell}>Rating</span>
         </div>
@@ -206,9 +219,10 @@ type MatchRowProps = {
   match: MatchSummary; patch: string; platform: string; lookupHref: string;
   discussion?: Pick<QuestionMatch, "platform" | "riotId">;
   expanded?: boolean; timeline?: boolean;
+  teamForm?: MatchTeamForms;
 };
 
-function MatchRow({ match, patch, platform, lookupHref, expanded, discussion, timeline }: MatchRowProps) {
+function MatchRow({ match, patch, platform, lookupHref, expanded, discussion, timeline, teamForm }: MatchRowProps) {
   const matchId = matchSectionId(match.matchId);
   const reference = discussion && matchRegion(match.matchId) && isPublicMatchQueue(match.queueId)
     ? { ...discussion, matchId: match.matchId } : null;
@@ -247,7 +261,7 @@ function MatchRow({ match, patch, platform, lookupHref, expanded, discussion, ti
       <MatchReviewCard match={match}
         discussHref={expanded && reference ? questionHref(reference, undefined, { discuss: true, fromMatch: matchPath }) : undefined}
         sharePath={isPublicMatchQueue(match.queueId) ? sharePath : undefined}/>
-      <Teams match={match} platform={participantPlatform} fromMatch={fromMatch}/>
+      <Teams match={match} platform={participantPlatform} fromMatch={fromMatch} form={teamForm}/>
       {match.performanceRating !== undefined && <p className={styles.scoreReason}><strong>Why this score?</strong> {ratingExplanation(match)}</p>}
       <p className={styles.matchNumbers}>
         {match.championLevel != null && <span>Level {match.championLevel}</span>}
@@ -300,22 +314,25 @@ async function MatchItems({ ids, catalog }: { ids: number[]; catalog: Catalog })
   </ul>;
 }
 
-export function LatestGames({ matches, patch, platform, riotId, persisted, lookupHref, queueFilter, championFilter, roleFilter = "", rawMatch, showTimeline }: {
+export function LatestGames({ matches, patch, platform, riotId, persisted, lookupHref, queueFilter, championFilter, roleFilter = "", rawMatch, showTimeline, teamForms }: {
   matches: MatchSummary[]; patch: string; platform: string; riotId: string; persisted: boolean;
   lookupHref: string; queueFilter: string; championFilter: string; roleFilter?: string; rawMatch?: string; showTimeline?: boolean;
+  teamForms?: ReadonlyMap<string, MatchTeamForms>;
 }) {
   const base = matchFilterPath(lookupHref, queueFilter, championFilter, roleFilter);
   const groups = groupMatchesByDay(matches.slice(0, MATCH_DETAIL_LIMIT));
   return groups.map(group => <div key={`${group.key}:${group.matches[0].matchId}`} className={styles.dayGroup}>
     <MatchDayHeader group={group}/>
     {group.matches.map(match => <MatchRow key={match.matchId} match={match} patch={patch} platform={platform} lookupHref={base} expanded={rawMatch === match.matchId} timeline={showTimeline && rawMatch === match.matchId}
+      teamForm={teamForms?.get(match.matchId)}
       discussion={persisted && isPlatform(platform) ? { platform, riotId } : undefined}/>)}
   </div>);
 }
 
-export function OlderGames({ matches, patch, platform, riotId, persisted, lookupHref, rawPage, rawMatch, queueFilter, championFilter, roleFilter = "", showTimeline }: {
+export function OlderGames({ matches, patch, platform, riotId, persisted, lookupHref, rawPage, rawMatch, queueFilter, championFilter, roleFilter = "", showTimeline, teamForms }: {
   matches: MatchSummary[]; patch: string; platform: string; riotId: string; persisted: boolean; lookupHref: string; rawPage?: string; rawMatch?: string; showTimeline?: boolean;
   queueFilter: string; championFilter: string; roleFilter?: string;
+  teamForms?: ReadonlyMap<string, MatchTeamForms>;
 }) {
   const page = olderMatchPage(matches, rawPage, rawMatch);
   const base = matchFilterPath(lookupHref, queueFilter, championFilter, roleFilter);
@@ -330,6 +347,7 @@ export function OlderGames({ matches, patch, platform, riotId, persisted, lookup
         <MatchDayHeader group={group}/>
         {group.matches.map(match => page.selected === match.matchId
           ? <MatchRow key={match.matchId} match={match} patch={patch} platform={platform} lookupHref={olderMatchHref(base, page.page, match.matchId)} expanded timeline={showTimeline && rawMatch === match.matchId}
+            teamForm={teamForms?.get(match.matchId)}
             discussion={persisted && isPlatform(platform) ? { platform, riotId } : undefined}/>
           : <div key={match.matchId} id={matchSectionId(match.matchId)} tabIndex={-1} className={`${styles.archiveRow} ${styles.matchTarget}`}>
             <MatchGlance match={match} patch={patch}/>

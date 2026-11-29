@@ -74,6 +74,8 @@
   .teams { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .teams > *, .scoreRow > * { min-inline-size: 0; }
+.teamForm { margin: 0 0 .4rem; color: var(--ink-mid); font-size: .76rem; font-variant-numeric: tabular-nums; }
+.teamForm span { color: var(--ink-soft); }
 .loadout, .teamMembers, .legacyTeam ul { padding: 0; margin: 0; list-style: none; }
 .loadout { display: flex; flex-wrap: wrap; gap: .3rem .55rem; }
 .loadout li, .legacyTeam li {

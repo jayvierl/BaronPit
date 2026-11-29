@@ -1,0 +1,47 @@
+/* Recent summary panel: one bordered card at the top of the history column.
+   Monochrome + Baron violet, matching the rail's split-bar language. */
+.panel {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  padding: .95rem 1rem 1rem;
+  margin-block-start: 1rem;
+}
+.heading { margin: 0; font-size: 1.02rem; letter-spacing: -.025em; }
+.scope { color: var(--ink-mid); font-weight: 500; }
+
+.headline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .8rem 2rem;
+  margin-top: .7rem;
+}
+.record { display: grid; gap: .3rem; min-width: 10rem; flex: 1 1 12rem; }
+.record strong { font-size: 1.25rem; font-weight: 680; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.winRate { color: var(--ink-mid); font-size: .82rem; font-variant-numeric: tabular-nums; }
+.track { display: flex; overflow: hidden; block-size: 7px; border-radius: 8px; background: var(--field); max-inline-size: 16rem; }
+.track i { display: block; }
+.wins { background: var(--accent); }
+.losses { background: var(--border-strong); }
+
+.kda { display: grid; gap: .3rem; align-content: start; }
+.kda strong { font-size: 1.25rem; font-weight: 680; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.kda span { color: var(--ink-mid); font-size: .82rem; font-variant-numeric: tabular-nums; }
+
+.splits {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: .9rem 1.6rem;
+  margin-top: .95rem;
+  border-top: 1px solid var(--border);
+  padding-top: .8rem;
+}
+.splitTitle { margin: 0 0 .45rem; font-size: .78rem; font-weight: 640; color: var(--ink-mid); letter-spacing: .02em; }
+.rows { list-style: none; margin: 0; padding: 0; display: grid; gap: .42rem; }
+.rows li {
+  display: flex; align-items: center; gap: .6rem; min-width: 0;
+  font-size: .84rem; font-variant-numeric: tabular-nums;
+}
+.splitName { display: inline-flex; align-items: center; gap: .45rem; font-weight: 600; min-width: 0; margin-inline-end: auto; }
+.splitRecord { color: var(--ink-mid); white-space: nowrap; }
+.splitKda { color: var(--ink-mid); white-space: nowrap; min-inline-size: 4.6rem; text-align: end; }
