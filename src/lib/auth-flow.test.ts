@@ -196,8 +196,12 @@ describe("passwordless account lifecycle",()=>{
     await q`UPDATE wp_action_windows SET hits=ARRAY[now()-interval '25 hours'] WHERE bucket='user:1:fixture-endorsement'`;
     expect(await rateLimit(1,"fixture-endorsement",3,1440)).toBe(true);
   });
-  it("rejects signed-out contributions before validating the post body",async()=>{
-    expect((await vote(request("/api/social/vote",null))).status).toBe(401);
+  it("rejects a signed-out vote with an invalid body before recording anything",async()=>{
+    // Guest voting is enabled in this fixture (a signing secret is stubbed),
+    // so a signed-out vote reaches body validation as a guest and is
+    // rejected there; the fail-closed 401 lives in guest-vote-route.test.ts.
+    expect((await vote(request("/api/social/vote",null))).status).toBe(400);
+    expect(await q`SELECT post_id FROM wp_guest_poll_votes`).toHaveLength(0);
   });
   it("keeps staff and participation unavailable for held accounts while preserving safety and photo withdrawal", async () => {
     const email = "held-staff@example.test", token = "1".repeat(64);

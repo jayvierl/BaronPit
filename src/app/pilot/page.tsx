@@ -35,6 +35,11 @@ export default async function PilotPage({ searchParams }: { searchParams: Promis
           another conversation. Participation is optional.
         </p>
         <p>
+          Answers come from volunteer community hosts, so a response isn’t guaranteed. Unanswered questions
+          are reviewed by the site team — Lyris monitors the pilot queue — but please treat the day-one
+          answer above as a goal we’re testing, not a promise.
+        </p>
+        <p>
           For 28 days, we record whether you viewed social pages, viewed a selected answer, or checked a
           player’s stats that day. We count visible posts, replies and follow-ups you make during that window.
           Pilot records contain your account reference, role and recruitment channel. They omit viewed page

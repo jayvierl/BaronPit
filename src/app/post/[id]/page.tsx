@@ -15,6 +15,7 @@ import { notFound } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { publicAvatarIdentity } from "@/lib/author-identity";
 import { getPost, listComments } from "@/lib/social";
+import { currentGuestKey } from "@/lib/guest-vote";
 import { currentPatch } from "@/lib/riot";
 import { getRoom } from "@/lib/rooms";
 import { DecisionThread } from "@/components/decision-thread";
@@ -36,7 +37,7 @@ export default async function PostPage({ params, searchParams }: { params: Promi
   const postId = Number(id);
   if (!/^\d+$/.test(id) || !validId(postId)) notFound();
   const result = await Promise.all([
-    getCurrentUser().then(async (user) => ({ user, post: await getPost(postId, user) })),
+    getCurrentUser().then(async (user) => ({ user, post: await getPost(postId, user, await currentGuestKey().catch(() => null)) })),
     currentPatch(),
   ]).catch(() => null);
   if (!result)

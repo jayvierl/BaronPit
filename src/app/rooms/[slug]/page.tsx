@@ -14,6 +14,7 @@ import { JoinButton } from "@/components/social-ui";
 import { RoomBanner } from "@/components/room-artwork";
 import { WardEmptyState } from "@/components/ward-mascot";
 import { getCurrentUser } from "@/lib/auth";
+import { currentGuestKey } from "@/lib/guest-vote";
 import { publicAvatarIdentity } from "@/lib/author-identity";
 import { buildsHref } from "@/lib/build-sharing";
 import { readChampionDirectoryReturn } from "@/lib/champion-navigation";
@@ -80,10 +81,11 @@ export default async function RoomPage({ params, searchParams }: {
   const allThreads = championSection ? championRoomHref(room.slug, "discussions", from)
     : withSearchReturn(roomFeedHref(room.slug, "all"), from);
   const roomBuilds = championSection === "builds" && room.championId ? room.championId : null;
+  const guestKey = await currentGuestKey().catch(() => null);
   const [patch, champions, posts, sample] = await Promise.all([
     currentPatch(), championList(),
-    (roomBuilds ? buildFeed(user, { champion: roomBuilds }, 12)
-      : readRoomFeed(room.id, viewerId, view, championSection === "overview" ? 4 : undefined)).catch(() => null),
+    (roomBuilds ? buildFeed(user, { champion: roomBuilds }, 12, guestKey)
+      : readRoomFeed(room.id, viewerId, view, championSection === "overview" ? 4 : undefined, guestKey)).catch(() => null),
     room.championId && championSection === "overview" ? championRoomPulse(room.championId, viewerId).catch(() => null) : null,
   ]);
   const champInfo = room.championId ? champions.find(c => c.id === room.championId) : null;

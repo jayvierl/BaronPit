@@ -28,7 +28,7 @@ import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
 type Sql = NeonQueryFunction<false, false>;
 // Keep the deployed pre-generation bundle from replaying old DDL during a rolling release.
 const LEGACY_SCHEMA_REVISION = "baron-profile-avatar-20261126-1";
-const SCHEMA_GENERATION = 9;
+const SCHEMA_GENERATION = 10;
 let client: Sql | undefined;
 let ready: Promise<void> | undefined;
 
@@ -231,6 +231,14 @@ export function schemaStatements(sql: Sql, checkAfterLock = false) {
     option_idx INT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (post_id, user_id)
+  )`,
+    sql`CREATE TABLE IF NOT EXISTS wp_guest_poll_votes (
+    post_id INT NOT NULL REFERENCES wp_posts(id) ON DELETE CASCADE,
+    guest_key TEXT NOT NULL,
+    option_idx INT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (post_id, guest_key)
   )`,
     sql`CREATE TABLE IF NOT EXISTS wp_rooms (
     id SERIAL PRIMARY KEY,

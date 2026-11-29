@@ -85,8 +85,10 @@ export async function runDailyCall(asOf = new Date()) {
     // separate statement so a vote committing before cutoff enters our snapshot.
     sql`SELECT day FROM wp_daily_calls WHERE closes_at <= ${cutoff}::timestamptz AND tally IS NULL ORDER BY day FOR UPDATE`,
     sql`UPDATE wp_daily_calls AS ballot SET tally=ARRAY(
-      SELECT count(v.user_id)::integer FROM generate_series(0,3) AS option(option_idx)
-      LEFT JOIN wp_poll_votes v ON v.post_id=ballot.post_id AND v.option_idx=option.option_idx
+      SELECT count(v.one)::integer FROM generate_series(0,3) AS option(option_idx)
+      LEFT JOIN (SELECT post_id, option_idx, 1 AS one FROM wp_poll_votes
+        UNION ALL SELECT post_id, option_idx, 1 AS one FROM wp_guest_poll_votes) v
+        ON v.post_id=ballot.post_id AND v.option_idx=option.option_idx
       GROUP BY option.option_idx ORDER BY option.option_idx
     ) WHERE closes_at <= ${cutoff}::timestamptz AND tally IS NULL RETURNING day`,
     sql`WITH due AS (
@@ -110,7 +112,7 @@ export async function runDailyCall(asOf = new Date()) {
         WHEN total=0 THEN 'No one voted in this round.'
         WHEN number>1 THEN labels||' tied at '||round(100.0*highest/total,1)||'% each ('||total||' votes in total).'
         ELSE labels||' led with '||round(100.0*highest/total,1)||'% ('||highest||' of '||total||CASE WHEN total=1 THEN ' vote).' ELSE ' votes).' END
-        END||' These are community votes on a hypothetical scenario.',room_id,jsonb_build_object('dailyCallPayoff',day::text),'visible'
+        END||' These are votes on a hypothetical scenario.',room_id,jsonb_build_object('dailyCallPayoff',day::text),'visible'
       FROM stats ORDER BY day RETURNING id,data
     ) UPDATE wp_daily_calls d SET payoff_post_id=i.id,payoff_published_at=clock_timestamp() FROM inserted i
       WHERE d.day=(i.data->>'dailyCallPayoff')::date RETURNING d.day`,

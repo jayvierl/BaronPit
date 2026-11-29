@@ -15,6 +15,7 @@ import { notFound } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { currentPatch } from "@/lib/riot";
 import { feedByAuthor, followCounts, isFollowing, endorsementCounts, dailyHighlight, ENDORSE_KINDS } from "@/lib/social";
+import { currentGuestKey } from "@/lib/guest-vote";
 import { earnedBadges } from "@/lib/pure";
 import { linkedPlayers as readLinkedPlayers, publicProfile } from "@/lib/player-insights";
 import { isPlatform, playerStatsHref } from "@/lib/platforms";
@@ -86,7 +87,7 @@ export default async function ProfilePage({ params, searchParams }: {
   const content = await Promise.all([
     activeTab === "posts" ? currentPatch() : "", followCounts(userId), endorsementCounts(userId), readLinkedPlayers(userId, viewer?.id ?? null, activeTab === "stats"),
     viewer && viewer.id !== userId ? isFollowing(viewer.id,userId) : false,
-    activeTab === "posts" ? feedByAuthor(userId,viewer,20).catch(() => null) : [],
+    activeTab === "posts" ? feedByAuthor(userId,viewer,20, await currentGuestKey().catch(() => null)).catch(() => null) : [],
     profile.link ? readProfileLink(profile.link, viewer?.id ?? null) : null,
     viewer && viewer.id !== userId ? pinnedDuoIds(viewer.id, [userId]).catch(() => null) : null,
     activeTab === "discussions" ? profileMatchDiscussions(userId, viewer?.id ?? null, discussionsCursor).catch(() => null) : null,

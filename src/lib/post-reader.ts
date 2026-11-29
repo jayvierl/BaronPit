@@ -106,7 +106,7 @@ function recentDiscussionActivity(asOf: string) { return `, candidates AS (
     ORDER BY c.post_id,c.created_at DESC,c.id DESC
   )`; }
 
-async function queryPosts(viewerId: number | null, filter: Filter, limit: number): Promise<PagingPost[]> {
+async function queryPosts(viewerId: number | null, filter: Filter, limit: number, guestKey: string | null = null): Promise<PagingPost[]> {
   const asOfSql = filter.page ? "$12::timestamptz" : "now()";
   const activityAt = `greatest(p.created_at, ${filter.following ? "s.first_shared_at" : filter.activeReplies ? "a.answered_at" : "NULL::timestamptz"})`;
   // Bound expensive flair and legacy-card lookups to the selected page.
@@ -209,8 +209,12 @@ async function queryPosts(viewerId: number | null, filter: Filter, limit: number
     reactionsFor("post", ids, viewerId),
     queryRows(`WITH RECURSIVE ${HIDDEN_AUTHORS}, ${visibleCommentsFor("posts")}
       SELECT post_id, count(*)::int AS n FROM thread GROUP BY post_id`, [viewerId, ids]),
-    polls.length ? queryRows(`SELECT post_id, option_idx, count(*)::int AS n, bool_or(user_id = $1) AS mine
-      FROM wp_poll_votes WHERE post_id = ANY($2::int[]) GROUP BY post_id, option_idx`, [viewerId, polls]) : [],
+    polls.length ? queryRows(`SELECT post_id, option_idx, count(*)::int AS n,
+        bool_or(user_id = $1 OR guest_key = $3) AS mine
+      FROM (SELECT post_id, option_idx, user_id, NULL::text AS guest_key FROM wp_poll_votes WHERE post_id = ANY($2::int[])
+        UNION ALL
+        SELECT post_id, option_idx, NULL::int AS user_id, guest_key FROM wp_guest_poll_votes WHERE post_id = ANY($2::int[])) v
+      GROUP BY post_id, option_idx`, [viewerId, polls, guestKey]) : [],
     rows.some(r => r.kind === "card" || r.kind === "build") ? buildCatalog() : null,
   ]);
   const commentCounts = new Map(counts.map(r => [Number(r.post_id), Number(r.n)]));
@@ -272,14 +276,14 @@ async function queryPosts(viewerId: number | null, filter: Filter, limit: number
   });
 }
 
-export function readPosts(viewerId: number | null, filter: Filter, limit: number): Promise<PostView[]> {
-  return queryPosts(viewerId, filter, limit);
+export function readPosts(viewerId: number | null, filter: Filter, limit: number, guestKey: string | null = null): Promise<PostView[]> {
+  return queryPosts(viewerId, filter, limit, guestKey);
 }
 
-export async function readHomeFeedPage(viewerId: number | null, tab: HomeFeedTab, before: FeedCursor | null, now: number, limit = 30) {
+export async function readHomeFeedPage(viewerId: number | null, tab: HomeFeedTab, before: FeedCursor | null, now: number, limit = 30, guestKey: string | null = null) {
   if (tab === "following" && viewerId === null) return { posts: [], next: null };
   const asOf = before?.asOf ?? new Date(now).toISOString();
-  const rows = await queryPosts(viewerId, { following: tab === "following", activeReplies: tab === "everyone", page: { asOf, before } }, limit + 1);
+  const rows = await queryPosts(viewerId, { following: tab === "following", activeReplies: tab === "everyone", page: { asOf, before } }, limit + 1, guestKey);
   const last = rows[limit - 1];
   const next = rows.length > limit && last?.cursorAt ? feedCursor(tab, asOf, last.cursorAt, last.id) : null;
   const posts = rows.slice(0, limit).map(row => {

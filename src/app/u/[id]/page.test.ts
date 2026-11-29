@@ -84,7 +84,7 @@ describe("profile tab queries", () => {
   });
   it("loads the post feed on the default tab even with linked players", async () => {
     await visit();
-    expect(feedByAuthor).toHaveBeenCalledWith(42, null, 20);
+    expect(feedByAuthor).toHaveBeenCalledWith(42, null, 20, null);
     expect(profileMatchDiscussions).not.toHaveBeenCalled();
   });
   it("keeps detailed League form collapsed and opens the exact highlight from a verified profile", async () => {

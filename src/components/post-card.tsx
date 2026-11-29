@@ -110,10 +110,9 @@ export function PostCard({
     setReactions((current) => ({ ...current, [emoji]: Math.max(0, (current[emoji] ?? 0) + (next ? 1 : -1)) }));
   };
   const vote = async (idx: number) => {
-    if (!signedIn) {
-      router.push(signInHref(threadHref));
-      return;
-    }
+    // Guests vote directly: the server records the vote against the signed
+    // guest cookie and returns the same recorded/closed/unavailable result
+    // as an account vote, so the optimistic update below is shared.
     if (callClosed || myVote === idx) return;
     if (!(await action.send("/api/social/vote", { postId: post.id, optionIdx: idx }))) {
       if (callCutoff) router.refresh();
@@ -273,6 +272,10 @@ export function PostCard({
               {callCutoff && <span>{callClosed
                 ? post.dailyCall?.finalized ? "Final tally" : "Voting closed. Tally pending."
                 : <>Vote until <LocalTime iso={callCutoff} format={{ hour: "numeric", minute: "2-digit" }} /></>}</span>}
+              {!signedIn && myVote !== null && !callClosed && (
+                <span>Counted as a guest vote. <Link href={signInHref(threadHref)}>Sign in</Link> on this
+                  browser and vote to replace it — it still counts just once.</span>
+              )}
             </div>}
           </div>
         )}
