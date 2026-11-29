@@ -1,5 +1,6 @@
 .link, .railLink { position: relative; }
 .pending { position: absolute; inset: auto auto 2px; width: 16px; border-bottom: 2px dotted currentColor; }
+.alertDot { position: absolute; top: 6px; inset-inline-end: calc(50% - 14px); width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
 
 .exploreTrigger, .profileShortcut {
   display: inline-grid; place-items: center;

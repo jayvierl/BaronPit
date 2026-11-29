@@ -158,9 +158,29 @@ function LfgForm({ fit, now, rankedPilot }: { fit: DuoFit | null; now: number; r
     </form>
   );
 }
-export function LfgBoard({ listings, requests, fit, onlyFit, asOf, requestsOnly = false, pinnedIds = null, hosting }: {
+export interface DuoBoardFilters {
+  role: string;
+  champ: string;
+  sort: "new" | "soon";
+  page: number;
+}
+
+const emptyFilters: DuoBoardFilters = { role: "", champ: "", sort: "new", page: 0 };
+
+function boardHref(filters: DuoBoardFilters, view: "fit" | "all", page: number) {
+  const params = new URLSearchParams();
+  params.set("view", view);
+  if (filters.role) params.set("role", filters.role);
+  if (filters.champ) params.set("champ", filters.champ);
+  if (filters.sort !== "new") params.set("sort", filters.sort);
+  if (page > 0) params.set("page", String(page));
+  return `/lfg?${params.toString()}#open-listings`;
+}
+
+export function LfgBoard({ listings, requests, fit, onlyFit, asOf, requestsOnly = false, pinnedIds = null, hosting, filters = emptyFilters, hasMore = false }: {
   listings: DuoListing[]; requests: DuoRequest[]; fit: DuoFit | null; onlyFit: boolean; asOf:number; requestsOnly?: boolean; pinnedIds?: number[] | null;
   hosting?: { riotId: string; rankedPilot: boolean };
+  filters?: DuoBoardFilters; hasMore?: boolean;
 }) {
   const now = useSessionClock(asOf);
   const browserZone = useBrowserTimeZone();
@@ -275,15 +295,38 @@ export function LfgBoard({ listings, requests, fit, onlyFit, asOf, requestsOnly 
       {!requestsOnly && <>
       <h2 id="open-listings">Open listings</h2>
       <nav className="duo-list-views" aria-label="Open listing views">
-        {fit && <Link href="/lfg?view=fit#open-listings" aria-current={onlyFit ? "page" : undefined}>Matches my plan</Link>}
-        <Link href="/lfg?view=all#open-listings" aria-current={!onlyFit || !fit ? "page" : undefined}>All eligible listings</Link>
+        {fit && <Link href={boardHref(filters, "fit", 0)} aria-current={onlyFit ? "page" : undefined}>Matches my plan</Link>}
+        <Link href={boardHref(filters, "all", 0)} aria-current={!onlyFit || !fit ? "page" : undefined}>All eligible listings</Link>
         <Link href="#duo-plan">{fit ? "Edit my plan" : "Set my preferences"}</Link>
       </nav>
-      <p className="meta">Ranked sessions appear first. Times shown in {viewZone}.</p>
+      <form key={JSON.stringify(filters)} className="duo-filters" method="get" action="/lfg" aria-label="Filter listings">
+        {!onlyFit && <input type="hidden" name="view" value="all" />}
+        <label>Partner plays
+          <select name="role" defaultValue={filters.role}>
+            <option value="">Any role</option>
+            {DUO_ROLES.map(r => <option key={r} value={r}>{r}</option>)}
+          </select>
+        </label>
+        <label>Recent champion
+          <input type="text" name="champ" defaultValue={filters.champ} maxLength={30} placeholder="e.g. Ashe" autoComplete="off" />
+        </label>
+        <label>Sort
+          <select name="sort" defaultValue={filters.sort}>
+            <option value="new">Newest first</option>
+            <option value="soon">Starting soon</option>
+          </select>
+        </label>
+        <button className="btn small secondary" type="submit">Filter</button>
+        {(filters.role || filters.champ || filters.sort !== "new") && (
+          <Link href={boardHref(emptyFilters, onlyFit ? "fit" : "all", 0)}>Clear filters</Link>
+        )}
+      </form>
+      <p className="meta">{filters.sort === "soon" ? "Sessions starting soonest appear first." : "Ranked sessions appear first."} Times shown in {viewZone}.</p>
       {onlyFit && fit?.blocks.length && !fit.timeZone ? <p className="meta">Save a time zone in <Link href="#duo-plan">your duo plan</Link> to match your play times.</p> : null}
       {!displayed.some(listing => !listing.own) && (
         <p className="empty">
-          {fit && onlyFit ? "No upcoming sessions match your plan. Browse all sessions or choose a time to host."
+          {filters.role || filters.champ ? "No upcoming sessions match those filters. Clear them or choose a time to host."
+             : fit && onlyFit ? "No upcoming sessions match your plan. Browse all sessions or choose a time to host."
              : "No upcoming sessions for your region and age group. You can choose a time to host."}
         </p>
       )}
@@ -291,7 +334,7 @@ export function LfgBoard({ listings, requests, fit, onlyFit, asOf, requestsOnly 
         const hasSharedTime = l.start !== null && coversSession(preferred, sessionWindow(l.start));
         const playTime = l.start !== null ? sessionTime(l.start, viewZone) : "Earlier listing · choose a new session to receive invitations";
         return (
-          <article key={l.id} className="card">
+          <article key={l.id} className="card" id={"duo-listing-" + l.id}>
             <strong>{l.own ? (l.held ? "Your listing is in review" : "Your listing") : <RankBadge tier={l.rankTier}>{l.rank}</RankBadge>}</strong>
             <p className="meta">{l.queue && sessionQueues[l.queue]}{l.queue === RANKED_QUEUE && !l.own && " · Compatible Solo/Duo ranks"}</p>
             <p>
@@ -301,6 +344,8 @@ export function LfgBoard({ listings, requests, fit, onlyFit, asOf, requestsOnly 
               {playTime} · {l.voice ? "Open to voice" : "Text only"} ·{" "}
               {l.vibe === "both" ? "Flexible" : l.vibe === "tryhard" ? "Competitive" : "Chill"}
             </p>
+            {!!l.languages.length && <p className="meta">Languages · {l.languages.join(", ")}</p>}
+            {!l.own && l.thanksCount >= 1 && <p className="meta">Thanked by {l.thanksCount} past duo partner{l.thanksCount === 1 ? "" : "s"}</p>}
             {fit && !l.own && <FitReasons fit={fit} listing={l} sharedTime={hasSharedTime} />}
             {l.soloRecord && <p>Ranked Solo/Duo this season · {l.soloRecord}</p>}
             {l.form && <p>Recent form, all queues · {l.form}</p>}
@@ -326,6 +371,12 @@ export function LfgBoard({ listings, requests, fit, onlyFit, asOf, requestsOnly 
           </article>
         );
       })}
+      {(hasMore || filters.page > 0) && (
+        <nav className="duo-list-views" aria-label="More listings">
+          {filters.page > 0 && <Link href={boardHref(filters, onlyFit ? "fit" : "all", 0)}>First page</Link>}
+          {hasMore && <Link href={boardHref(filters, onlyFit ? "fit" : "all", filters.page + 1)}>Show more listings</Link>}
+        </nav>
+      )}
       {hosting && !displayed.some(listing => listing.own) &&
         <LfgForm key={JSON.stringify([fit, hosting.riotId, hosting.rankedPilot])} fit={fit} now={now} rankedPilot={hosting.rankedPilot}/>}
       </>}

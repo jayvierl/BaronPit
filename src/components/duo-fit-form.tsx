@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { DUO_ROLES, SCHEDULE_BLOCKS } from "@/lib/pure";
-import { communications, partnerRoles, parseDuoFit, playstyles, type DuoFit } from "@/lib/duo-fit";
+import { communications, duoLanguages, MAX_DUO_LANGUAGES, partnerRoles, parseDuoFit, playstyles, type DuoFit } from "@/lib/duo-fit";
 import { beginDraftSignIn, restoreAfterMount } from "@/lib/auth-draft";
 import { signInHref } from "@/lib/signin-return";
 import { DuoTimeZone, useBrowserTimeZone } from "./duo-time-zone";
@@ -16,11 +16,14 @@ const draftScope = "private-duo-plan";
 
 function formChoices(form: HTMLFormElement) {
   const blocks: string[] = [];
-  const choices: Record<string, unknown> = { blocks };
+  const languages: string[] = [];
+  const choices: Record<string, unknown> = { blocks, languages };
   for (const field of form.querySelectorAll<HTMLInputElement | HTMLSelectElement>("[data-duo-field]")) {
     const name = field.dataset.duoField;
     if (name === "blocks") {
       if (field.matches("input:checked")) blocks.push(field.value);
+    } else if (name === "languages") {
+      if (field.matches("input:checked")) languages.push(field.value);
     } else if (name) choices[name] = field.value;
   }
   return choices;
@@ -33,6 +36,7 @@ export function DuoFitForm({ saved, signedIn, returnTo }: { saved: DuoFit | null
   const [initial, setInitial] = useState({ fit: saved, key: 0 });
   const [role, setRole] = useState<string>(saved?.role ?? "");
   const [blockCount, setBlockCount] = useState(saved?.blocks.length ?? 0);
+  const [selectedLanguages, setSelectedLanguages] = useState<string[]>(saved?.languages ?? []);
   const [notice, setNotice] = useState("");
   const [directSignIn, setDirectSignIn] = useState<string | null>(null);
   const action = usePostAction();
@@ -45,6 +49,7 @@ export function DuoFitForm({ saved, signedIn, returnTo }: { saved: DuoFit | null
       const choices = formChoices(current);
       setRole(typeof choices.role === "string" ? choices.role : "");
       setBlockCount(Array.isArray(choices.blocks) ? choices.blocks.length : 0);
+      setSelectedLanguages(Array.isArray(choices.languages) ? choices.languages as string[] : []);
     });
     return () => cancelAnimationFrame(frame);
   }, [hydrated]);
@@ -56,6 +61,7 @@ export function DuoFitForm({ saved, signedIn, returnTo }: { saved: DuoFit | null
         setInitial(previous => ({ fit, key: previous.key + 1 }));
         setRole(fit.role);
         setBlockCount(fit.blocks.length);
+        setSelectedLanguages(fit.languages);
         setNotice("Your choices are ready. Save them to your account.");
       }
     });
@@ -89,6 +95,7 @@ export function DuoFitForm({ saved, signedIn, returnTo }: { saved: DuoFit | null
       setInitial(previous => ({ fit: null, key: previous.key + 1 }));
       setRole("");
       setBlockCount(0);
+      setSelectedLanguages([]);
       setNotice("Your saved duo plan was cleared.");
       router.refresh();
     }
@@ -141,6 +148,16 @@ export function DuoFitForm({ saved, signedIn, returnTo }: { saved: DuoFit | null
               </label>)}
             </div>
           </details>
+          <div className="duo-times">
+            <p><strong>Languages I speak</strong> <span className="meta">· up to {MAX_DUO_LANGUAGES}, shown on your listings so partners know how you can coordinate</span></p>
+            <div className="duo-checks">
+              {duoLanguages.map(language => <label key={language}>
+                <input type="checkbox" value={language} data-duo-field="languages" defaultChecked={initial.fit?.languages.includes(language)}
+                  disabled={selectedLanguages.length >= MAX_DUO_LANGUAGES && !selectedLanguages.includes(language)}
+                  onChange={e => setSelectedLanguages([...(e.currentTarget.form?.querySelectorAll<HTMLInputElement>('[data-duo-field="languages"]:checked') ?? [])].map(input => input.value))} /> {language}
+              </label>)}
+            </div>
+          </div>
           <div className="duo-controls">
             <button className="btn gold" type="submit" disabled={!hydrated}>
               {action.busy ? "Saving…" : !signedIn || action.authStep === "signin" ? "Sign in to save my plan"

@@ -49,10 +49,10 @@ it("counts zero fits and available fits once per day, only after separate curren
   expect(readDuoBoard).not.toHaveBeenCalled();
   await q`UPDATE wp_duo_pilot_members SET study_version=${DUO_STUDY_VERSION} WHERE user_id=1`;
   for(const id of [1,2]) expect(await setArrivalConsent(id,true)).toBe(true);
-  vi.mocked(readDuoBoard).mockResolvedValue({listings:[],requests:[]});
+  vi.mocked(readDuoBoard).mockResolvedValue({listings:[],requests:[],hasMore:false});
   await recordFitBoardDay(1);
   expect(await arrivalConsent(1,true)).toBe(false);
-  vi.mocked(readDuoBoard).mockResolvedValue({listings:[{own:false,held:false,requestState:null} as Awaited<ReturnType<typeof readDuoBoard>>["listings"][number]],requests:[]});
+  vi.mocked(readDuoBoard).mockResolvedValue({listings:[{own:false,held:false,requestState:null} as Awaited<ReturnType<typeof readDuoBoard>>["listings"][number]],requests:[],hasMore:false});
   await recordFitBoardDay(1);
   await recordFitBoardDay(2);
   expect(await eveningTotals(start)).toMatchObject({days:2,available:1});

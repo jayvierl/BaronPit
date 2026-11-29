@@ -10,7 +10,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
 const now = Date.UTC(2026, 10, 26, 21);
 const listing: DuoListing = { id: 1, roles: ["Support"], champs: [], start: now + 15 * 60_000,
   queue: RANKED_QUEUE, partnerRole: "Any", voice: false, vibe: "both", note: "Play the wave", rank: "Gold II",
-  form: null, soloRecord: null, expiresAt: new Date(now + 75 * 60_000).toISOString(), platform: "NA1",
+  form: null, soloRecord: null, languages: [], thanksCount: 0, expiresAt: new Date(now + 75 * 60_000).toISOString(), platform: "NA1",
   own: true, requestState: null, held: false };
 
 function render(listings: DuoListing[], time = now, requests: DuoRequest[] = []) {

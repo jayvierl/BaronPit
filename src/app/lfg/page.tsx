@@ -5,10 +5,12 @@ import "./duo.css";
 import Link from "next/link";
 import Image from "next/image";
 import { getCurrentUser } from "@/lib/auth";
-import { duoEnabled, readDuoBoard, type DuoListing, type DuoRequest } from "@/lib/duo";
+import { duoEnabled, readDuoBoard, type DuoBoardOptions, type DuoListing, type DuoRequest } from "@/lib/duo";
 import { privateDuoReadiness, type DuoReadiness } from "@/lib/duo-readiness";
 import { loadDuoFit } from "@/lib/duo-fit-store";
-import { LfgBoard } from "@/components/lfg-ui";
+import { readPastDuos, type PastDuo } from "@/lib/duo-activity";
+import { LfgBoard, type DuoBoardFilters } from "@/components/lfg-ui";
+import { RankBadge } from "@/components/rank-badge";
 import { DuoGameChecks } from "@/components/duo-game-checks";
 import { DuoFitForm } from "@/components/duo-fit-form";
 import { pinnedDuoIds } from "@/lib/duo-shortlist";
@@ -18,9 +20,9 @@ type BoardState =
   | { status: "guest" | "error" }
   | { status: "paused"; readiness?: DuoReadiness }
   | { status: "ineligible"; asOf: number; earlierRequests?: DuoRequest[]; readiness: Extract<DuoReadiness,{ready:false}> }
-  | { status: "ready"; riotId: string; rankedPilot: boolean; listings: DuoListing[]; requests: DuoRequest[]; asOf: number };
+  | { status: "ready"; riotId: string; rankedPilot: boolean; listings: DuoListing[]; requests: DuoRequest[]; hasMore: boolean; asOf: number };
 
-async function loadBoard(userId: number | undefined, onlyFit: boolean): Promise<BoardState> {
+async function loadBoard(userId: number | undefined, onlyFit: boolean, options: DuoBoardOptions): Promise<BoardState> {
   const enabled = duoEnabled();
   if (!userId) return { status: enabled ? "guest" : "paused" };
   try {
@@ -31,21 +33,38 @@ async function loadBoard(userId: number | undefined, onlyFit: boolean): Promise<
       status: "ineligible", readiness, asOf,
       ...(readiness.regionOutsidePilot ? { earlierRequests: (await readDuoBoard(userId)).requests } : {}),
     };
-    return { status: "ready", riotId: readiness.riotId, rankedPilot: readiness.rankedPilot, asOf, ...(await readDuoBoard(userId, onlyFit, asOf)) };
+    return { status: "ready", riotId: readiness.riotId, rankedPilot: readiness.rankedPilot, asOf, ...(await readDuoBoard(userId, onlyFit, asOf, options)) };
   } catch {
     return { status: "error" };
   }
 }
 
-export default async function LfgPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
+type LfgQuery = { view?: string; role?: string; champ?: string; sort?: string; page?: string };
+
+export default async function LfgPage({ searchParams }: { searchParams: Promise<LfgQuery> }) {
   const [query, viewer] = await Promise.all([searchParams, getCurrentUser()]);
   const onlyFit = query.view !== "all";
+  const filters: DuoBoardFilters = {
+    role: query.role ?? "",
+    champ: query.champ?.trim().slice(0, 30) ?? "",
+    sort: query.sort === "soon" ? "soon" : "new",
+    page: Math.max(0, Number.parseInt(query.page ?? "", 10) || 0),
+  };
+  const boardOptions: DuoBoardOptions = {
+    role: filters.role || null,
+    champ: filters.champ || null,
+    sort: filters.sort,
+    page: filters.page,
+  };
   const boardHref = onlyFit ? "/lfg" : "/lfg?view=all";
   const [state, stored, measuring] = await Promise.all([
-    loadBoard(viewer?.id, onlyFit),
+    loadBoard(viewer?.id, onlyFit, boardOptions),
     viewer ? loadDuoFit(viewer.id).catch(() => undefined) : null,
     viewer && onlyFit && duoEnabled() ? arrivalConsent(viewer.id,true).catch(() => false) : false,
   ]);
+  const pastDuos: PastDuo[] = state.status === "ready" && viewer
+    ? await readPastDuos(viewer.id).catch(() => [])
+    : [];
   const fit = stored ?? null;
   const readiness = state.status === "paused" || state.status === "ineligible" ? state.readiness : undefined;
   const requests = state.status === "ready" ? state.requests : state.status === "ineligible" ? state.earlierRequests ?? [] : [];
@@ -86,7 +105,31 @@ export default async function LfgPage({ searchParams }: { searchParams: Promise<
         <>
           <p>Matching as <strong>{state.riotId}</strong> · NA · <Link href="/me">Manage Riot accounts</Link></p>
           <p className="meta">Choose an hour of Ranked Solo/Duo or Normal Draft on NA. Ranked listings match compatible Solo/Duo placements from Iron through Emerald. League confirms final queue eligibility.</p>
+          {!!pastDuos.length && (
+            <section aria-labelledby="past-duos-title">
+              <h2 id="past-duos-title">Past duos</h2>
+              <p className="meta">Players you actually shared a game with in the last 30 days.</p>
+              {pastDuos.map(duo => (
+                <article className="card duo-past" key={duo.requestId}>
+                  <p>
+                    {duo.riotId ? <strong>{duo.riotId}</strong> : <strong>Duo partner</strong>}
+                    {" · "}<RankBadge tier={duo.rankTier}>{duo.rank}</RankBadge>
+                    {duo.matchedAt && <span className="meta"> · Matched {new Date(duo.matchedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span>}
+                  </p>
+                  {duo.requeue && <p className="meta">{duo.requeue === "mutual"
+                    ? "Both of you want another game."
+                    : duo.requeue === "waiting"
+                      ? "You’d queue again — your choice stays private until you both opt in."
+                      : "You can opt in to queue together again from your duo requests."}</p>}
+                  {duo.openListingId !== null && (
+                    <p><Link href={`/lfg?view=all#duo-listing-${duo.openListingId}`} prefetch={false}>They have an open listing</Link></p>
+                  )}
+                </article>
+              ))}
+            </section>
+          )}
           <LfgBoard listings={state.listings} requests={state.requests} fit={fit} onlyFit={onlyFit} asOf={state.asOf} pinnedIds={pins}
+            filters={filters} hasMore={state.hasMore}
             hosting={{ riotId: state.riotId, rankedPilot: state.rankedPilot }}/>
           <p className="meta"><Link href="/pilot#duo-study">Volunteer for the Duo Finder study</Link></p>
         </>
