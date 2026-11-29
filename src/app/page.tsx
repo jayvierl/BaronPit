@@ -32,7 +32,7 @@ import { PLATFORMS } from "@/lib/platforms";
 import { MatchCard } from "@/components/match-card";
 import { MatchReviewCard } from "@/components/match-review-card";
 import { ReviewHero } from "@/components/review-hero";
-import { EXAMPLE_REVIEW_EYEBROW, EXAMPLE_REVIEW_HREF, EXAMPLE_REVIEW_MATCH, EXAMPLE_REVIEW_QUESTION } from "@/lib/match-review";
+import { EXAMPLE_REVIEW_DISCUSS_HREF, EXAMPLE_REVIEW_EYEBROW, EXAMPLE_REVIEW_HREF, EXAMPLE_REVIEW_MATCH, EXAMPLE_REVIEW_QUESTION } from "@/lib/match-review";
 import { ChampionPortrait } from "@/components/champion-portrait";
 import { PostCard } from "@/components/post-card";
 import { socialRankLabel } from "@/lib/player-summary";
@@ -41,7 +41,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
-export default async function HomePage({ searchParams }: { searchParams: Promise<{ tab?: string; before?: string; summary?: string; example?: string }> }) {
+export default async function HomePage({ searchParams }: { searchParams: Promise<{ tab?: string; before?: string; summary?: string; example?: string; kind?: string }> }) {
   const [params,user] = await Promise.all([searchParams,getCurrentUser()]);
   const activeTab: HomeFeedTab = params.tab === "following" ? "following" : "everyone";
   // The example review's deep link (EXAMPLE_REVIEW_HREF): render the hero
@@ -75,7 +75,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         <ReviewHero platforms={PLATFORMS.map(({id,label}) => ({id,label}))} initialExampleOpen={exampleRequested}>
           <MatchReviewCard match={EXAMPLE_REVIEW_MATCH} eyebrow={EXAMPLE_REVIEW_EYEBROW}
             question={EXAMPLE_REVIEW_QUESTION} id="example-review"
-            discussHref={signInHref("/questions")} discussLabel="See live discussions ↗"
+            discussHref={EXAMPLE_REVIEW_DISCUSS_HREF} discussLabel="See live discussions ↗"
             sharePath={EXAMPLE_REVIEW_HREF} shareLabel="Copy example link"
             viewHref={EXAMPLE_REVIEW_HREF} viewLabel="Open this example"/>
         </ReviewHero>
@@ -102,7 +102,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           </details>
         </header>
         <section id="home-feed" tabIndex={-1} className={styles.feed} aria-label="Conversations">
-          <HomeComposer viewerId={user?.id ?? null} patch={patch} champions={champions.map(c => c.id)} viewerIdentity={viewerIdentity}/>
+          <HomeComposer viewerId={user?.id ?? null} patch={patch} champions={champions.map(c => c.id)} viewerIdentity={viewerIdentity}
+            initialKind={params.kind === "build" ? "build" : undefined}/>
           {(unread || duoInvite) && <nav className={styles.activity} aria-label="New activity">
             {unread && <Link href="/activity">New replies</Link>}
             {duoInvite && <Link href="/activity?tab=duos">New duo request</Link>}

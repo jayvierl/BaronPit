@@ -3,7 +3,7 @@ import { postgres, testQueries } from "../../test/postgres";
 import { q } from "./db";
 import { setRoomMembership } from "./rooms";
 import type { User } from "./auth";
-import { addComment, buildFeed, feed, feedByAuthor, getPost, listComments, reconfirmBuild, toggleReaction, votePoll } from "./social";
+import { addComment, buildFeed, feed, feedByAuthor, getPost, listComments, reconfirmBuild, searchAll, toggleReaction, votePoll } from "./social";
 import { linkedPlayers, publicProfile, publicRiotOwner } from "./player-insights";
 import { publicAvatarIdentity } from "./author-identity";
 import { BARON_CALL_OPTIONS } from "./poll";
@@ -278,6 +278,23 @@ describe("feed and conversation read contracts", () => {
       await postgres.exec("UPDATE wp_rooms SET safety_status='visible' WHERE id=1");
     }
     expect(await getPost(14, own)).toBeNull();
+  });
+  it("keeps Daily Call results posts out of listings but reachable directly and findable by text search", async () => {
+    // Mirrors the production shape (daily-call.ts): a visible ballot poll by
+    // the same author in the same room, linked from wp_daily_calls.
+    await q`INSERT INTO wp_posts(id,author_id,kind,body,status,room_id,data) VALUES
+      (22,2,'poll','River fight','visible',1,'{"options":["A","B","C","D"],"call":true}'),
+      (21,2,'text','Daily Call results · River fight','visible',1,'{"dailyCallPayoff":"2026-11-28"}')`;
+    await q`INSERT INTO wp_daily_calls(day,post_id,payoff_post_id,title,opens_at,closes_at)
+      VALUES ('2026-11-28',22,21,'River fight',now()-interval '2 days',now()-interval '1 day')`;
+    try {
+      expect((await feed(null, "everyone", undefined, 20)).map(p => p.id)).not.toContain(21);
+      expect((await getPost(21, null))?.id).toBe(21);
+      expect((await searchAll("river fight", null, "posts")).posts.map(p => p.id)).toContain(21);
+    } finally {
+      await q`DELETE FROM wp_daily_calls WHERE day='2026-11-28'`;
+      await q`DELETE FROM wp_posts WHERE id IN (21,22)`;
+    }
   });
 
 });

@@ -63,6 +63,12 @@ it("rotates at UTC midnight independently of server and database time zones", ()
   });
 });
 
+it("carries the build objective's mode through its continuation href", () => {
+  expect(objectiveDay(at(24)).goal).toMatchObject({
+    kind: "builds", href: "/?kind=build#compose", action: "Open the build composer",
+  });
+});
+
 it("counts distinct visible people sharing validated cards, with half-open dates and immediate moderation", async () => {
   expect(await readCommunityObjective(1, at(23))).toMatchObject({ kind: "cards", count: 1 });
   expect(await readCommunityObjective(null, at(23))).toMatchObject({ count: 3, target: 3 });
@@ -76,7 +82,7 @@ it("counts distinct visible people sharing validated cards, with half-open dates
 
 it("queries only the selected action on build day and never reads private duo listings", async () => {
   const start = testQueries.length;
-  expect(await readCommunityObjective(1, at(24))).toMatchObject({ kind: "builds", count: 1, href: "/#compose" });
+  expect(await readCommunityObjective(1, at(24))).toMatchObject({ kind: "builds", count: 1, href: "/?kind=build#compose" });
   const statements = testQueries.slice(start);
   expect(statements).toHaveLength(1);
   expect(statements[0]).not.toMatch(/wp_comments|wp_reactions|wp_decisions|wp_lfg|created_at::date/);

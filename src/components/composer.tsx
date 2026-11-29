@@ -28,6 +28,7 @@ export function Composer({
   anchorId = "compose",
   onDraftChange,
   buildContext,
+  initialKind,
 }: {
   roomId?: number;
   patch: string;
@@ -37,6 +38,7 @@ export function Composer({
   anchorId?: string | null;
   onDraftChange?: (hasDraft: boolean) => void;
   buildContext?: { scope: string; champion?: string; item?: number; offMeta: boolean; returnHref: string; roomSlug?: string };
+  initialKind?: PostKind;
 }) {
   const router = useRouter();
   const buildScope = buildContext?.scope;
@@ -45,7 +47,7 @@ export function Composer({
   const presetOffMeta = buildContext?.offMeta;
   const initialDraft = useMemo<PostDraft>(() => buildScope ? {
     ...emptyPostDraft, kind: "build", champion: presetChampion ?? "", items: presetItem ? [presetItem] : [], offMeta: presetOffMeta === true,
-  } : emptyPostDraft, [buildScope, presetChampion, presetItem, presetOffMeta]);
+  } : initialKind ? { ...emptyPostDraft, kind: initialKind } : emptyPostDraft, [buildScope, presetChampion, presetItem, presetOffMeta, initialKind]);
   const [draft, setDraft] = useState(initialDraft);
   const live = useRef(draft);
   const storage = useRef<ReturnType<typeof openTabDraft> | null>(null);

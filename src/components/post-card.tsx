@@ -252,7 +252,7 @@ export function PostCard({
               const outcome = <>
                 {showPercentages && <span className={styles.pollFill} style={{ width: `${pct}%` }} aria-hidden="true" />}
                 <span>{opt}{myVote === i && <span aria-hidden="true"> ✓</span>}</span>
-                {showPercentages && <span className={styles.percent}>{pct}%</span>}
+                {showPercentages && <span className={styles.percent}>{pct}% ({n} of {pollTotal} {pollTotal === 1 ? "vote" : "votes"})</span>}
               </>;
               return callClosed ? <div key={i} className="poll-option">{outcome}</div> : (
                 <button key={i} type="button" disabled={action.busy} aria-pressed={myVote === i}

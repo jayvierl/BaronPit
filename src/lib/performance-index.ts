@@ -9,7 +9,9 @@ import { validRating } from "./match-performance";
  *   players, so per-dimension opponent splits do not exist. Dimension scores
  *   are therefore percentiles against a pool of stored games sampled from
  *   other players' snapshots (see performance-pool.ts), split by role first.
- * - No damage figure is stored for anyone, so there is no Damage dimension;
+ * - The owner's own damage and team damage share are stored per match
+ *   (damageVersion 1), but the other nine participants' damage is not
+ *   retained, so there is no Damage dimension in this cross-player index;
  *   Aggression is kill participation only. Dimensions without an adequate
  *   pool are omitted rather than estimated.
  */

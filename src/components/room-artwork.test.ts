@@ -34,7 +34,7 @@ it("keeps champion splashes and actual member and post data", () => {
   expect(latest).toContain("1 member");
   expect(latest).toContain('href="/post/42"');
   expect(latest).toContain('class="sr-only"> in Off-Meta Lab');
-  expect(renderToStaticMarkup(createElement(RoomActivity, { name: "Off-Meta Lab", members: 0 }))).toContain("0 members · No posts yet");
+  expect(renderToStaticMarkup(createElement(RoomActivity, { name: "Off-Meta Lab", members: 0 }))).toContain("Be the first to join · No posts yet");
 });
 
 it("includes the visible offline abbreviation in the item link's accessible name", () => {

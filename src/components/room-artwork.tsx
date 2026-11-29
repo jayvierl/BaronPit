@@ -27,7 +27,7 @@ export function RoomThumbnail({ slug, asOf }: { slug: string; asOf: Date }) {
 
 export function RoomActivity({ name, members, latestPost }: Pick<Room, "name" | "members" | "latestPost">) {
   return <small className="meta">
-    {number.format(members)} {members === 1 ? "member" : "members"}{" · "}
+    {members === 0 ? (latestPost ? "No members yet" : "Be the first to join") : <>{number.format(members)} {members === 1 ? "member" : "members"}</>}{" · "}
     {latestPost ? <Link href={`/post/${latestPost.id}`} prefetch={false}>
       Latest post <time dateTime={latestPost.createdAt}>{timeAgo(latestPost.createdAt)}</time>
       <span className="sr-only"> in {name}</span>

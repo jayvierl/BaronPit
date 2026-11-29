@@ -145,6 +145,14 @@ async function queryPosts(viewerId: number | null, filter: Filter, limit: number
             AND older.kind='text' AND older.data @> '{"briefing":true}' AND older.status='visible' AND older.id<p.id
             AND split_part(older.data->>'patch','.',1)=split_part(p.data->>'patch','.',1)
             AND split_part(older.data->>'patch','.',2)=split_part(p.data->>'patch','.',2))))
+      -- A Daily Call's results post duplicates its closed poll in listings:
+      -- the poll card already carries the final tally and the breakdown, so
+      -- feeds list the poll only. The results post itself stays reachable
+      -- by direct thread view ($4) and from the sidebar's Latest results,
+      -- and findable by text/tag search: $9 is set only by searchAll's
+      -- text/tag filters — no listing caller passes them — so a search
+      -- term ($9 IS NOT NULL) also lifts the exclusion.
+      AND ($4::int IS NOT NULL OR $9::text IS NOT NULL OR NOT (p.kind='text' AND p.data ? 'dailyCallPayoff'))
     ORDER BY sort_at DESC, p.id DESC LIMIT $10
     ), flair AS MATERIALIZED (
       SELECT authors.author_id, player.* FROM (SELECT DISTINCT author_id FROM chosen) authors

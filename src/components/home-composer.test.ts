@@ -27,3 +27,13 @@ it("keeps the room editor's local anchor and generic controls", () => {
   expect(html).toMatch(/<fieldset\b[^>]*id="compose"[^>]*aria-label="Post in this room"/);
   expect(html).toContain(">Post</button>");
 });
+
+it("opens in Build kind when the home composer receives a build intent", async () => {
+  const stream = await renderToReadableStream(createElement(HomeComposer, {
+    viewerId: 7, patch: "16.23.1", champions: ["Ahri"], viewerIdentity: { name: "Arc", hue: 80 }, initialKind: "build",
+  }));
+  await stream.allReady;
+  const html = await new Response(stream).text();
+  expect(html).toContain("Publish build");
+  expect(html).toContain('aria-label="Build reasoning"');
+});

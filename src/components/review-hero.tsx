@@ -85,7 +85,7 @@ export function ReviewHero({
         <input type="hidden" name="review" value="1" />
         <div className={styles.fieldWrap}>
           <PlayerNameInput
-            name="riotId" label="Riot ID" scope="players" region={platform} value={riotId}
+            name="riotId" label="Riot ID" scope="players" region={platform} value={riotId} visibleLabel
             onChange={value => {
               setRiotId(value);
               setError("");

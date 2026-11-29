@@ -150,10 +150,15 @@ export default async function Questions({ searchParams }: { searchParams: Promis
       {mode === "mine" && !saved ? null : rows === null ? (
         <p role="status">Community questions are temporarily unavailable.</p>
       ) : rows.length === 0 ? (
-        <WardEmptyState text={mode === "answered" ? "No answered matchups here yet."
-          : mode === "mine" ? "No open questions match your preferences yet." : "No questions awaiting a helpful answer here."}
-          action={mode === "mine" ? <Link href="/questions?mode=unanswered">Browse open questions</Link>
-            : <Link href="/questions/new">Ask about a decision</Link>}/>
+        query.size > 0 ? (
+          <WardEmptyState text="No questions match those filters."
+            action={<Link href={"/questions?mode=" + mode}>Clear filters</Link>}/>
+        ) : (
+          <WardEmptyState text={mode === "answered" ? "No answered matchups here yet."
+            : mode === "mine" ? "No open questions match your preferences yet." : "No questions awaiting a helpful answer here."}
+            action={mode === "mine" ? <Link href="/questions?mode=unanswered">Browse open questions</Link>
+              : <Link href="/questions/new">Ask about a decision</Link>}/>
+        )
       ) : (
         rows.slice(0, 20).map((d) => (
           <article key={d.postId} className={styles.entry}>

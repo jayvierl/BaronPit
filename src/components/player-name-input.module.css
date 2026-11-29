@@ -1,5 +1,6 @@
 .field { position: relative; min-width: 0; flex: 1; }
 .field input { width: 100%; }
+.visibleLabel { display: block; font-size: .85rem; font-weight: 600; color: var(--ink-mid); margin-bottom: .35rem; }
 :global(.lookup-form) .field { flex: 1 1 200px; }
 .popup {
   position: absolute; z-index: 12; inset-block-start: calc(100% + 5px); inset-inline-start: 0;
