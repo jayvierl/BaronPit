@@ -14,11 +14,12 @@ function focusEditor(panel: HTMLDetailsElement) {
   if (field && document.activeElement !== field) field.focus({ preventScroll: true });
 }
 
-export function HomeComposer({ viewerId, patch, champions, viewerIdentity }: {
+export function HomeComposer({ viewerId, patch, champions, viewerIdentity, initialKind }: {
   viewerId: number | null;
   patch: string;
   champions: string[];
   viewerIdentity: AvatarIdentity | null;
+  initialKind?: "build";
 }) {
   const details = useRef<HTMLDetailsElement>(null);
   const trigger = useRef<HTMLElement>(null);
@@ -69,9 +70,9 @@ export function HomeComposer({ viewerId, patch, champions, viewerIdentity }: {
         <span className={`${styles.open} ${styles.close}`}>Close editor</span>
       </summary>
       {viewerId === null
-        ? <GuestPostDraft key="guest" destination="/#compose" label="Your post" onDraftChange={onDraftChange}/>
+        ? <GuestPostDraft key="guest" destination={initialKind === "build" ? "/?kind=build#compose" : "/#compose"} label="Your post" onDraftChange={onDraftChange}/>
         : <Composer key={viewerId} viewerId={viewerId} patch={patch} champions={champions} viewerIdentity={viewerIdentity}
-            onDraftChange={onDraftChange}/>}
+            initialKind={initialKind} onDraftChange={onDraftChange}/>}
     </details>
   );
 }

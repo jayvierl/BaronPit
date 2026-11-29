@@ -103,7 +103,7 @@ export default async function RoomPage({ params, searchParams }: {
           <div>
             <h1>{roomTitle}</h1>
             <span className="meta">
-              {room.members} member{room.members === 1 ? "" : "s"}
+              {room.members === 0 ? (posts && posts.length > 0 ? "No members yet" : "Be the first to join") : <>{room.members} member{room.members === 1 ? "" : "s"}</>}
               {champInfo && <> · {champInfo.title}</>}
             </span>
           </div>

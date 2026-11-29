@@ -96,6 +96,17 @@ export const EXAMPLE_REVIEW_EYEBROW = "EXAMPLE REVIEW · RANKED SOLO/DUO";
  * fresh — never the homepage with the example hidden. */
 export const EXAMPLE_REVIEW_HREF = "/?example=1#example-review";
 
+/** Where the example's "See live discussions" action leads: the public
+ * questions list, filtered to the example's champion. Discussions are
+ * public reading, so the link goes straight there for guests and
+ * signed-in readers alike — no sign-in detour — and the example's context
+ * (Annie) survives as the list's filter. Champion only, deliberately:
+ * the questions page defaults a filtered URL to unanswered mode, so
+ * champion + role + unanswered would triple-narrow the landing to a
+ * likely empty list. */
+export const EXAMPLE_REVIEW_DISCUSS_HREF =
+  `/questions?champion=${EXAMPLE_REVIEW_MATCH.champion}`;
+
 /** The concept's exact question for the example card. The example stores no
  * vision score, so the generic selector would not name vision; the concept
  * wording is carried explicitly instead of inventing a stored stat. */

@@ -155,7 +155,7 @@ export function LookupForm({
       {searchReturn && <input type="hidden" name="from" value={searchReturn} />}
       {playerReturn && <input type="hidden" name="fromPlayer" value={playerReturn} />}
       <PlayerNameInput
-        name="riotId" label="Riot ID" scope="players" region={platform} value={riotId}
+        name="riotId" label="Riot ID" scope="players" region={platform} value={riotId} visibleLabel
         onChange={value => {
           setRiotId(value);
           setError("");

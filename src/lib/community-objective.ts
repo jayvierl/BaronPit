@@ -5,7 +5,7 @@ import { PATCH_PUBLISHER } from "./patch-notes";
 
 const goals = [
   { kind: "cards", label: "Share recent game cards", target: 3, href: "/player", action: "Look up a game to share" },
-  { kind: "builds", label: "Share a champion build", target: 3, href: "/#compose", action: "Open the composer and choose Build" },
+  { kind: "builds", label: "Share a champion build", target: 3, href: "/?kind=build#compose", action: "Open the build composer" },
   { kind: "fixes", label: "Give a player one fix to try", target: 3, href: "/", action: "Review a game card" },
   { kind: "questions", label: "Ask a match question", target: 3, href: "/questions/new", action: "Ask a question" },
   { kind: "reactions", label: "React to a community post", target: 5, href: "/", action: "Open a discussion" },

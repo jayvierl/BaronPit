@@ -100,7 +100,16 @@ export default async function BuildsPage({ searchParams }: { searchParams: Promi
         {(filteredChampion || offMeta || itemId) && <Link href={buildsHref({ from: browseReturn })} className="btn small secondary">Clear</Link>}
       </form>
       {builds === null ? <p className="notice warn" role="status">Community builds are temporarily unavailable. Try again shortly.</p> : builds.length === 0
-        ? <p className={styles.empty}>No builds match yet.</p>
+        ? <div className={styles.empty}>
+            <p>{filteredChampion || offMeta || itemId || roomRequested
+              ? "No builds match those filters yet."
+              : "No builds shared yet. Share the first one, or compare build paths to plan yours."}</p>
+            <div className={styles.links}>
+              <BuildsLink className="btn" href={destination}>{shareLabel}</BuildsLink>
+              <BuildsLink className={styles.inlineLink} href={item?.shop ? `/builds/compare?item=${item.id}` : "/builds/compare"}>Compare build paths</BuildsLink>
+              {(filteredChampion || offMeta || itemId || roomRequested) && <Link href={buildsHref({ from: browseReturn })} className="btn secondary">Clear filters</Link>}
+            </div>
+          </div>
         : builds.map(post => <PostCard key={post.id} post={post} patch={patch} signedIn={Boolean(user)} viewerId={user?.id ?? null} viewerIdentity={viewerIdentity} fromBuild={collectionHref}/>)}
     </div>
   );

@@ -57,6 +57,13 @@ async function seed(tx) {
     "INSERT INTO wp_sessions(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval '1 hour')",
     [discussionDemo ? 552 : 502, helperDigest],
   );
+  // An already-expired sign-in link for the expired-link smoke journey. The
+  // token is fixture-known ("e7" x32) so the run can present it; only its
+  // sha256 hash is stored, exactly like a real issued link.
+  await tx.query(
+    "INSERT INTO wp_magic_links(email,token_hash,expires_at) VALUES($1,$2,now()-interval '1 minute')",
+    ["viewer@example.invalid", createHash("sha256").update("e7".repeat(32)).digest("hex")],
+  );
   const snapshot = {
     games: 1,
     wins: 1,

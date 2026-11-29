@@ -110,7 +110,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       {roomResults.length > 0 && <section>
         <h2 className="section">Rooms</h2>
         {roomResults.map(r => <Link key={r.id} href={withSearchReturn(`/rooms/${r.slug}`, searchReturn)} className={styles.result}>
-          <strong className={styles.identity}>{r.name}</strong><span className="meta">{r.members} {r.members === 1 ? "member" : "members"}</span>
+          <strong className={styles.identity}>{r.name}</strong><span className="meta">{r.members === 0 ? (r.latestPost ? "No members yet" : "Be the first to join") : `${r.members} ${r.members === 1 ? "member" : "members"}`}</span>
         </Link>)}
       </section>}
       {results.players.length > 0 && <section>

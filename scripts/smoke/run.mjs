@@ -8,6 +8,7 @@ import { checkProfileEditor } from "./profile-editor.mjs";
 import { checkPersonalSafety } from "./personal-safety.mjs";
 import { checkDuoShortlist } from "./duo-shortlist.mjs";
 import { checkCommunityWorkflows } from "./community-workflows.mjs";
+import { checkJourneyEdges } from "./journey-edges.mjs";
 import { startFixtureServer } from "./fixture-server.mjs";
 import { checkImage, publicArtwork } from "../public-art.mjs";
 
@@ -220,6 +221,7 @@ try {
   await checkProfileEditor(journey);
   await checkPersonalSafety(journey);
   await checkDuoShortlist(journey);
+  await checkJourneyEdges(journey);
   console.log(completed + " production HTTP journeys passed against the local PostgreSQL fixture.");
 } catch (error) {
   console.error(output());
