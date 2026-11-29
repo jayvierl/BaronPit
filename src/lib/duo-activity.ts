@@ -1,6 +1,8 @@
 import { TERMS_VERSION } from "./account-policy";
-import { queryRows } from "./db";
+import { q, queryRows } from "./db";
 import { duoActivityPairsCte, duoEnabled, duoPairsCte } from "./duo";
+import { placedRank } from "./player-summary";
+import type { LeagueTier } from "./rank";
 
 export interface DuoActivityItem {
   id: number;
@@ -21,6 +23,66 @@ export async function hasIncomingDuoRequest(userId: number): Promise<boolean> {
     [userId, TERMS_VERSION],
   );
   return rows.length > 0;
+}
+
+export interface PastDuo {
+  requestId: number;
+  // The partner's Riot ID exactly when the pair scope grants contact for this pair; otherwise null.
+  riotId: string | null;
+  rank: string;
+  rankTier: LeagueTier | null;
+  requeue: "available" | "waiting" | "mutual" | null;
+  matchedAt: string | null;
+  openListingId: number | null;
+}
+
+/**
+ * Distinct partners from accepted sessions in the last 30 days with a verified shared game.
+ * Names come only from the pair scope's contact field, so this never widens Riot ID exposure:
+ * a pair whose contact window has closed still appears, just without the name.
+ */
+export async function readPastDuos(userId: number): Promise<PastDuo[]> {
+  if (!duoEnabled()) return [];
+  const rows = await queryRows(
+    duoPairsCte +
+      `
+    SELECT id, sender_id, owner_id, contact, rank_tier, rank_div, accepted_at, can_requeue, my_choice, mutual
+    FROM pairs
+    WHERE status='accepted' AND cancelled_at IS NULL AND played AND accepted_at>now()-interval '30 days'
+    ORDER BY accepted_at DESC, id DESC LIMIT 40`,
+    [userId, TERMS_VERSION],
+  );
+  const seen = new Set<number>();
+  const past: PastDuo[] = [];
+  const partnerIds: number[] = [];
+  for (const row of rows) {
+    const partnerId = Number(row.sender_id) === userId ? Number(row.owner_id) : Number(row.sender_id);
+    if (seen.has(partnerId)) continue;
+    seen.add(partnerId);
+    partnerIds.push(partnerId);
+    const rank = placedRank({
+      rankTier: typeof row.rank_tier === "string" ? row.rank_tier : null,
+      rankDiv: typeof row.rank_div === "string" ? row.rank_div : null,
+    });
+    past.push({
+      requestId: Number(row.id),
+      riotId: typeof row.contact === "string" ? row.contact : null,
+      rank: rank.rank,
+      rankTier: rank.tier,
+      requeue: !row.can_requeue ? null : row.mutual ? "mutual" : row.my_choice ? "waiting" : "available",
+      matchedAt: row.accepted_at ? new Date(String(row.accepted_at)).toISOString() : null,
+      openListingId: null,
+    });
+    if (past.length >= 10) break;
+  }
+  if (past.length) {
+    const open = await q`SELECT user_id, id FROM wp_lfg
+      WHERE user_id = ANY(${partnerIds}::int[]) AND status='open' AND safe_listing AND expires_at>now()
+      ORDER BY session_start ASC NULLS LAST, id DESC`;
+    const byUser = new Map(open.map(r => [Number(r.user_id), Number(r.id)]));
+    past.forEach((entry, i) => { entry.openListingId = byUser.get(partnerIds[i]) ?? null; });
+  }
+  return past;
 }
 
 /** Derive notices from the current relationship. No copied identities, notification records, or extended retention. */
