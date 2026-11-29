@@ -306,7 +306,7 @@ describe("verified duo and relationship controls", () => {
   it("does not expose the board during an operator pause or show a stale snapshot", async () => {
     vi.stubEnv("DUO_MATCHING_ENABLED", "false");
     expect(await duoEligible(1)).toBe(false);
-    expect(await readDuoBoard(1)).toEqual({ listings: [], requests: [] });
+    expect(await readDuoBoard(1)).toEqual({ listings: [], requests: [], hasMore: false });
     vi.stubEnv("DUO_MATCHING_ENABLED", "true");
     await q`UPDATE wp_players SET fetched_at=now()-interval '25 hours' WHERE puuid='private-puuid-7'`;
     expect(await duoEligible(7)).toBe(false);

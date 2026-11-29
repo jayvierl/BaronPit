@@ -28,7 +28,7 @@ import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
 type Sql = NeonQueryFunction<false, false>;
 // Keep the deployed pre-generation bundle from replaying old DDL during a rolling release.
 const LEGACY_SCHEMA_REVISION = "baron-profile-avatar-20261126-1";
-const SCHEMA_GENERATION = 6;
+const SCHEMA_GENERATION = 7;
 let client: Sql | undefined;
 let ready: Promise<void> | undefined;
 

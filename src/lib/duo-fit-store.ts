@@ -3,16 +3,17 @@ import { q } from "./db";
 import { parseDuoFit, type DuoFit } from "./duo-fit";
 
 export const loadDuoFit = cache(async (userId: number): Promise<DuoFit | null> => {
-  const [row] = await q`SELECT role, partner_role AS "partnerRole", blocks, vibe, communication, time_zone AS "timeZone"
+  const [row] = await q`SELECT role, partner_role AS "partnerRole", blocks, vibe, communication, time_zone AS "timeZone", languages
     FROM wp_duo_fit WHERE user_id=${userId}`;
   return row ? parseDuoFit(row) : null;
 });
 
 export async function saveDuoFit(userId: number, fit: DuoFit) {
-  await q`INSERT INTO wp_duo_fit(user_id,role,partner_role,blocks,vibe,communication,time_zone)
-    VALUES(${userId},${fit.role},${fit.partnerRole},${fit.blocks}::text[],${fit.vibe},${fit.communication},${fit.timeZone ?? null})
+  await q`INSERT INTO wp_duo_fit(user_id,role,partner_role,blocks,vibe,communication,time_zone,languages)
+    VALUES(${userId},${fit.role},${fit.partnerRole},${fit.blocks}::text[],${fit.vibe},${fit.communication},${fit.timeZone ?? null},${fit.languages}::text[])
     ON CONFLICT(user_id) DO UPDATE SET role=excluded.role, partner_role=excluded.partner_role,
-    blocks=excluded.blocks, vibe=excluded.vibe, communication=excluded.communication, time_zone=excluded.time_zone`;
+    blocks=excluded.blocks, vibe=excluded.vibe, communication=excluded.communication, time_zone=excluded.time_zone,
+    languages=excluded.languages`;
 }
 
 export async function clearDuoFit(userId: number) {

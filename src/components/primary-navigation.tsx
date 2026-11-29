@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { POST_TO_THE_PIT } from "@/lib/brand";
 import { composeDestination } from "@/lib/navigation-context";
 import styles from "./navigation.module.css";
@@ -34,13 +34,41 @@ function routeCurrent(pathname: string, href: string): Current {
   return undefined;
 }
 
-function NavigationLink({ destination, current, className, textClass }: {
-  destination: Destination; current?: Current; className: string; textClass?: string;
+function NavigationLink({ destination, current, className, textClass, alert = false }: {
+  destination: Destination; current?: Current; className: string; textClass?: string; alert?: boolean;
 }) {
   const { href, label, path, title = label } = destination;
-  return <Link href={href} prefetch={false} className={className} title={title} aria-label={label} aria-current={current}>
+  return <Link href={href} prefetch={false} className={className} title={title}
+    aria-label={alert ? `${label} (new duo request)` : label} aria-current={current}>
     <Icon path={path}/><span className={textClass}>{label}</span><PendingMark/>
+    {alert && <span className={styles.alertDot} aria-hidden="true"/>}
   </Link>;
+}
+
+// Concurrent mounts share one in-flight probe; once it settles the next navigation
+// probes again, so the dot clears after the request is handled. The endpoint is a
+// single bounded check for signed-in users and answers false for everyone else.
+let incomingProbe: Promise<boolean> | undefined;
+function probeIncomingDuoRequest(): Promise<boolean> {
+  if (!incomingProbe) {
+    const probe = fetch("/api/lfg/incoming", { headers: { accept: "application/json" } })
+      .then(response => response.ok ? response.json() : { pending: false })
+      .then(data => data?.pending === true)
+      .catch(() => false);
+    incomingProbe = probe;
+    void probe.then(() => { if (incomingProbe === probe) incomingProbe = undefined; });
+  }
+  return incomingProbe;
+}
+
+function useIncomingDuoRequest(pathname: string) {
+  const [pending, setPending] = useState(false);
+  useEffect(() => {
+    let live = true;
+    probeIncomingDuoRequest().then(value => { if (live) setPending(value); });
+    return () => { live = false; };
+  }, [pathname]);
+  return pending;
 }
 
 function focusComposer() {
@@ -84,6 +112,7 @@ function ComposeLink({ pathname, mobile }: { pathname: string; mobile?: boolean 
 
 export function PrimaryNavigation({ brand, explore }: { brand: string; explore: ReactNode }) {
   const pathname = usePathname();
+  const duoAlert = useIncomingDuoRequest(pathname);
   useEffect(() => {
     let observer: MutationObserver | undefined;
     let timeout: number | undefined;
@@ -116,6 +145,7 @@ export function PrimaryNavigation({ brand, explore }: { brand: string; explore: 
         className={`primary-nav-link ${styles.link}`} textClass="sr-only" current={routeCurrent(pathname, destination.href)}/>)}
       <ComposeLink pathname={pathname} mobile/>
       {[activity, duos].map(destination => <NavigationLink key={destination.href} destination={destination}
+        alert={destination === duos && duoAlert}
         className={`primary-nav-link ${styles.link}`} textClass="sr-only" current={routeCurrent(pathname, destination.href)}/>)}
       <NavigationLink destination={playerStats} current={routeCurrent(pathname, playerStats.href)}
         className={`primary-nav-link ${styles.link} ${styles.statsShortcut}`} textClass={styles.statsLabel}/>
@@ -128,6 +158,7 @@ export function PrimaryNavigation({ brand, explore }: { brand: string; explore: 
       <nav className={styles.railGroup} aria-label="Primary desktop">
         {[home, search, playerStats, duos, activity, profile].map(destination =>
           <NavigationLink key={destination.href} destination={destination} className={styles.railLink}
+            alert={destination === duos && duoAlert}
             textClass="sr-only" current={routeCurrent(pathname, destination.href)}/>)}
       </nav>
       <div className={styles.railActions}>

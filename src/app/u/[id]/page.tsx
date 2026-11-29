@@ -33,6 +33,7 @@ import { PlayerOverview, RecentResults } from "@/components/player-overview";
 import { EndorseRow, FollowButton, UserSafetyMenu } from "@/components/social-ui";
 import { DuoPinButton } from "@/components/duo-shortlist";
 import { pinnedDuoIds } from "@/lib/duo-shortlist";
+import { duoEnabled, duoThanksCounts } from "@/lib/duo";
 import { publicAvatarIdentity } from "@/lib/author-identity";
 import { PostCard } from "@/components/post-card";
 import { SafetyReport } from "@/components/safety-report";
@@ -88,9 +89,10 @@ export default async function ProfilePage({ params, searchParams }: {
     profile.link ? readProfileLink(profile.link, viewer?.id ?? null) : null,
     viewer && viewer.id !== userId ? pinnedDuoIds(viewer.id, [userId]).catch(() => null) : null,
     activeTab === "discussions" ? profileMatchDiscussions(userId, viewer?.id ?? null, discussionsCursor).catch(() => null) : null,
+    duoEnabled() ? duoThanksCounts([userId]).then(map => map.get(userId) ?? 0).catch(() => 0) : 0,
   ]).catch(() => null);
   if (!content) return <ProfileUnavailable retryHref={retryHref} />;
-  const [patch,counts,endorsements,linkedPlayers,following,posts,featuredLink,pins,discussions] = content;
+  const [patch,counts,endorsements,linkedPlayers,following,posts,featuredLink,pins,discussions,duoThanks] = content;
   const player = linkedPlayers[0] ?? null;
   const badges = player?.verified ? earnedBadges(player.snapshot) : [];
   if (profile.featured && player?.verified) badges.unshift("Hand of Baron · featured today");
@@ -140,7 +142,7 @@ export default async function ProfilePage({ params, searchParams }: {
           <ShareLink path={profilePath} kind="profile"/>
           {!isSelf && (viewer ? <UserSafetyMenu userId={userId}/> : <SafetyReport kind="user" targetId={userId}/>)}
         </div>
-        {(badges.length > 0 || visibleEndorsements.length > 0 || (viewer && !isSelf)) && <details className={styles.endorse}>
+        {(badges.length > 0 || visibleEndorsements.length > 0 || duoThanks > 0 || (viewer && !isSelf)) && <details className={styles.endorse}>
           <summary>Teammate details</summary>
           {badges.length > 0 && <ul className={styles.badges} aria-label="Earned badges">
             {badges.map(b => <li key={b}>{b}</li>)}
@@ -149,6 +151,10 @@ export default async function ProfilePage({ params, searchParams }: {
             <span>Endorsements · last 90 days</span>
             {visibleEndorsements.map(k => <strong key={k.id}>{k.label} · {endorsements[k.id]}</strong>)}
           </div>}
+          {duoThanks > 0 && <p className={styles.endorsements}>
+            <span>Duo partners</span>
+            <strong>Thanked by {duoThanks} past duo partner{duoThanks === 1 ? "" : "s"}</strong>
+          </p>}
           {viewer && !isSelf && <EndorseRow userId={userId}/>}
         </details>}
       </header>

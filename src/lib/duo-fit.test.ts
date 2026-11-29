@@ -20,7 +20,7 @@ vi.mock("./auth", async load => ({
   ...(await load<typeof import("./auth")>()), getCurrentUser: vi.fn(), rateLimit: vi.fn(async () => true),
 }));
 
-const fit: DuoFit = { role: "Support", partnerRole: "ADC", timeZone: "UTC", blocks: ["Weekend mornings"], vibe: "chill", communication: "text" };
+const fit: DuoFit = { role: "Support", partnerRole: "ADC", timeZone: "UTC", blocks: ["Weekend mornings"], languages: [], vibe: "chill", communication: "text" };
 const request = (body: unknown, origin = "https://ward.test") => new Request("https://ward.test/api/lfg/preferences", {
   method: "POST", headers: { origin, "content-type": "application/json" }, body: JSON.stringify(body),
 });
@@ -45,6 +45,30 @@ it("accepts structured partner choices, resolves Fill and allows any schedule wi
   expect(parseDuoFit({ ...fit, blocks: [] })).toMatchObject({ blocks: [] });
   expect(duoFitReasons(fit, { roles: ["Fill"], partnerRole: "Support", vibe: "both", voice: false }, true))
     .toEqual(["Can fill ADC", "Looking for Support", "Overlapping play times", "Flexible playstyle", "Text only"]);
+});
+it("validates duo languages as a capped, canonical subset of the fixed list", () => {
+  expect(parseDuoFit({ ...fit, languages: ["Spanish", "English"] })?.languages).toEqual(["English", "Spanish"]);
+  expect(parseDuoFit({ ...fit, languages: [] })?.languages).toEqual([]);
+  expect(parseDuoFit({ ...fit, languages: undefined })?.languages).toEqual([]);
+  expect(parseDuoFit({ ...fit, languages: ["Klingon"] })).toBeNull();
+  expect(parseDuoFit({ ...fit, languages: ["English", "English"] })).toBeNull();
+  expect(parseDuoFit({ ...fit, languages: ["English", "Spanish", "French", "German", "Korean"] })).toBeNull();
+  expect(parseDuoFit({ ...fit, languages: "English" })).toBeNull();
+});
+it("adds a shared-language fit reason only when both sides list one", () => {
+  const viewer = { ...fit, languages: ["English", "Spanish"] };
+  const base = { roles: ["Mid"], partnerRole: null, vibe: "tryhard", voice: true };
+  expect(duoFitReasons(viewer, { ...base, languages: ["Spanish"] }, false)).toContain("Shares a language");
+  expect(duoFitReasons(viewer, { ...base, languages: ["Korean"] }, false)).not.toContain("Shares a language");
+  expect(duoFitReasons(viewer, { ...base, languages: [] }, false)).not.toContain("Shares a language");
+  expect(duoFitReasons(fit, { ...base, languages: ["Spanish"] }, false)).not.toContain("Shares a language");
+});
+it("round-trips saved languages through the private fit store", async () => {
+  const withLanguages = { ...fit, languages: ["Korean", "English"] };
+  await saveDuoFit(2, withLanguages);
+  expect(await loadDuoFit(2)).toEqual({ ...withLanguages, languages: ["English", "Korean"] });
+  await saveDuoFit(2, fit);
+  expect((await loadDuoFit(2))?.languages).toEqual([]);
 });
 it("compares real instants across DST gaps, folds, fractional offsets and day boundaries", () => {
   const intervals = (date: string) => scheduleWindows(["Weekend late nights"], "America/Chicago", Date.parse(date), 1)
@@ -78,7 +102,7 @@ it("saves private intent during a matching pause, scopes writes to the session, 
   expect((await POST(request(body))).status).toBe(200);
   expect(await loadDuoFit(4)).toEqual(fit);
   expect(await loadDuoFit(1)).toBeNull();
-  expect(await readDuoBoard(4, true)).toEqual({ listings: [], requests: [] });
+  expect(await readDuoBoard(4, true)).toEqual({ listings: [], requests: [], hasMore: false });
   expect(await q`SELECT id FROM wp_lfg`).toHaveLength(0);
   vi.mocked(getCurrentUser).mockResolvedValue({ ...user, bannedUntil: "2099-01-01" });
   expect((await POST(request(body))).status).toBe(403);

@@ -9,6 +9,7 @@ import type { LeagueTier } from "./rank";
 import { placedRank } from "./player-summary";
 import { rateLimit, type User } from "./auth";
 import { duoPreferences } from "./duo-input";
+import { DUO_ROLES } from "./pure";
 import { screenText } from "./managed-text-screen";
 
 export const duoEnabled = () => process.env.DUO_MATCHING_ENABLED === "true";
@@ -35,6 +36,8 @@ export interface DuoListing {
   rankTier?: LeagueTier | null;
   form: string | null;
   soloRecord: string | null;
+  languages: string[];
+  thanksCount: number;
   expiresAt: string;
   platform: string;
   own: boolean;
@@ -134,6 +137,7 @@ function pairScope(recentlyExpired = false) {
   SELECT r.id,r.status,r.sender_id,l.user_id AS owner_id,r.listing_id,r.created_at,r.accepted_at,r.cancelled_at,l.expires_at,
     l.session_start,l.session_queue,r.offered_role,r.offered_voice,r.offered_vibe,l.roles,l.vibe,l.voice,
     ${sessionCompatible("l.session_queue","owner","sender")} AS compatible,
+    game.played AS played,
     ${ownRequeue} AS my_choice,
     (${acceptedBooking} AND r.accepted_at IS NOT NULL AND ${activeBookingWindow}) AS can_cancel,
     ${acceptedBooking} AND game.played AND NOT EXISTS (SELECT 1 FROM wp_reports f WHERE f.status='open'
@@ -176,7 +180,7 @@ export async function duoEligible(userId: number) {
   if (!duoEnabled()) return false;
   return (await queryRows(eligible + " SELECT 1 FROM me WHERE platform='na1'", params(userId))).length > 0;
 }
-function listing(row: Row, userId: number): DuoListing {
+function listing(row: Row, userId: number, thanksCount = 0): DuoListing {
   const wins = Number(row.wins),
     games = Number(row.games);
   return {
@@ -195,25 +199,80 @@ function listing(row: Row, userId: number): DuoListing {
       ? `${wins}W · ${games - wins}L in ${games} games` : null,
     soloRecord: typeof row.rank_wins === "number" && row.rank_wins >= 0 && typeof row.rank_losses === "number" && row.rank_losses >= 0
       ? `${row.rank_wins}W · ${row.rank_losses}L` : null,
+    languages: Array.isArray(row.languages) ? (row.languages as unknown[]).filter((l): l is string => typeof l === "string") : [],
+    thanksCount,
     expiresAt: new Date(String(row.expires_at)).toISOString(),
     own: Number(row.user_id) === userId,
     requestState: row.request_status === "pending" ? "pending" : typeof row.request_status === "string" ? "closed" : null,
     held: row.status === "held",
   };
 }
-export async function readDuoBoard(userId: number, onlyFit = false, asOf = Date.now()) {
-  if (!duoEnabled()) return { listings: [], requests: [] };
-  const [rows, requests] = await Promise.all([
+export interface DuoBoardOptions {
+  // Listings whose player plays this role (a Fill listing matches every role), on top of the fit filter.
+  role?: string | null;
+  // Case-insensitive champion-name prefix matched against the listing's recent champions.
+  champ?: string | null;
+  sort?: "new" | "soon";
+  page?: number;
+}
+export const DUO_BOARD_PAGE_SIZE = 40;
+
+/**
+ * Distinct past partners who thanked each given player after an accepted session with a
+ * verified shared game. Both sides must still pass the same fresh eligibility the board
+ * itself applies, so a thanks disappears exactly when the pair would leave the pair scope.
+ */
+export async function duoThanksCounts(userIds: number[]): Promise<Map<number, number>> {
+  const ids = [...new Set(userIds.filter(id => Number.isInteger(id) && id > 0))];
+  if (!ids.length || !duoEnabled()) return new Map();
+  const rows = await queryRows(
+    eligibility(true, null, "$1") + `,
+    thanked AS (
+      SELECT r.id, l.user_id AS owner_id, r.sender_id, r.sender_thanked, r.owner_thanked
+      FROM wp_duo_requests r JOIN wp_lfg l ON l.id=r.listing_id
+      JOIN eligible owner ON owner.id=l.user_id AND owner.puuid=l.puuid
+      JOIN eligible sender ON sender.id=r.sender_id AND sender.puuid=r.sender_puuid
+      WHERE r.status='accepted' AND r.cancelled_at IS NULL AND r.accepted_at IS NOT NULL AND l.safe_listing
+        AND (r.sender_thanked OR r.owner_thanked)
+        AND (l.user_id = ANY($2::int[]) OR r.sender_id = ANY($2::int[]))
+        AND ${sharedGame}
+    )
+    SELECT lister, count(DISTINCT partner)::int AS thanks FROM (
+      SELECT owner_id AS lister, sender_id AS partner FROM thanked WHERE sender_thanked
+      UNION ALL
+      SELECT sender_id AS lister, owner_id AS partner FROM thanked WHERE owner_thanked
+    ) received WHERE lister = ANY($2::int[]) GROUP BY lister`,
+    [TERMS_VERSION, ids],
+  );
+  return new Map(rows.map(r => [Number(r.lister), Number(r.thanks)]));
+}
+
+export async function readDuoBoard(userId: number, onlyFit = false, asOf = Date.now(), options: DuoBoardOptions = {}) {
+  if (!duoEnabled()) return { listings: [], requests: [], hasMore: false };
+  const role = options.role && (DUO_ROLES as readonly string[]).includes(options.role) ? options.role : null;
+  const champ = options.champ?.replace(/[^A-Za-z0-9]/g, "").slice(0, 30) || null;
+  const page = Number.isInteger(options.page) && (options.page as number) > 0 ? (options.page as number) : 0;
+  const [boardRows, requests] = await Promise.all([
     (async () => {
       const fit = onlyFit ? await loadDuoFit(userId) : null;
       const windows = fit?.blocks.length ? encodeWindows(scheduleWindows(fit.blocks, fit.timeZone, asOf, 1)) : null;
-      return queryRows(
+      const rows = await queryRows(
         board +
           ` SELECT b.id,b.user_id,b.roles,b.champs,b.session_queue,b.session_start,b.partner_role,b.voice,b.vibe,b.note,b.rank_tier,b.rank_div,b.rank_wins,b.rank_losses,b.wins,b.games,b.platform,b.expires_at,b.status,
+        (SELECT f.languages FROM wp_duo_fit f WHERE f.user_id=b.user_id) AS languages,
         (SELECT r.status FROM wp_duo_requests r WHERE r.listing_id=b.id AND r.sender_id=$1) AS request_status
-        FROM board b ${filterByDuoFit} ORDER BY (b.user_id=$1) DESC,(b.session_queue='${RANKED_QUEUE}') DESC NULLS LAST,b.created_at DESC,b.id DESC LIMIT 40`,
-        [...params(userId), fit ? JSON.stringify(fit) : null, windows],
+        FROM board b ${filterByDuoFit}
+        AND ($5::text IS NULL OR $5 = ANY(b.roles) OR 'Fill' = ANY(b.roles))
+        AND ($6::text IS NULL OR EXISTS (SELECT 1 FROM unnest(b.champs) c WHERE lower(c) LIKE lower($6) || '%'))
+        ORDER BY (b.user_id=$1) DESC,${options.sort === "soon"
+          ? "b.session_start ASC NULLS LAST,b.id DESC"
+          : `(b.session_queue='${RANKED_QUEUE}') DESC NULLS LAST,b.created_at DESC,b.id DESC`}
+        LIMIT ${DUO_BOARD_PAGE_SIZE + 1} OFFSET $7`,
+        [...params(userId), fit ? JSON.stringify(fit) : null, windows, role, champ, page * DUO_BOARD_PAGE_SIZE],
       );
+      const pageRows = rows.slice(0, DUO_BOARD_PAGE_SIZE);
+      const thanks = await duoThanksCounts(pageRows.map(r => Number(r.user_id)));
+      return { listings: pageRows.map(r => listing(r, userId, thanks.get(Number(r.user_id)) ?? 0)), hasMore: rows.length > DUO_BOARD_PAGE_SIZE };
     })(),
     queryRows(
       pairs +
@@ -231,7 +290,8 @@ export async function readDuoBoard(userId: number, onlyFit = false, asOf = Date.
     ),
   ]);
   return {
-    listings: rows.map((r) => listing(r, userId)),
+    listings: boardRows.listings,
+    hasMore: boardRows.hasMore,
     requests: requests.map(
       (r): DuoRequest => ({
         id: Number(r.id),
