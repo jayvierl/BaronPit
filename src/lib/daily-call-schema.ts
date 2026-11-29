@@ -23,4 +23,6 @@ export const dailyCallSchema = [
   $guard$`,
   `CREATE OR REPLACE TRIGGER wp_daily_call_vote_cutoff BEFORE INSERT OR UPDATE ON wp_poll_votes
     FOR EACH ROW EXECUTE FUNCTION wp_guard_daily_call_vote()`,
+  `CREATE OR REPLACE TRIGGER wp_daily_call_guest_vote_cutoff BEFORE INSERT OR UPDATE ON wp_guest_poll_votes
+    FOR EACH ROW EXECUTE FUNCTION wp_guard_daily_call_vote()`,
 ];

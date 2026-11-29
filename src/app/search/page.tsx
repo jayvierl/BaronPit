@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { publicAvatarIdentity } from "@/lib/author-identity";
 import { searchAll } from "@/lib/social";
+import { currentGuestKey } from "@/lib/guest-vote";
 import { searchGameData } from "@/lib/game-search";
 import { SearchGameResults } from "@/components/search-game-results";
 import { SearchNameFields } from "@/components/search-name-fields";
@@ -43,7 +44,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const wantsSocial = searched && scope !== "league";
   const wantsCatalog = searched && (scope === "all" || scope === "league") && !term.includes("#");
   const [results, gameData, patch] = await Promise.all([
-    wantsSocial ? searchAll(term, user, scope, region).catch(() => {
+    wantsSocial ? searchAll(term, user, scope, region, await currentGuestKey().catch(() => null)).catch(() => {
       console.error("Community search failed", { scope });
       return null;
     }) : null,

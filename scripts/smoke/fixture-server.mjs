@@ -46,6 +46,10 @@ export async function startFixtureServer({ demo = false } = {}) {
         __NEXT_PROCESSED_ENV: "true",
         CRON_SECRET: "",
         RESEND_API_KEY: demo === true ? "fixture-only" : "",
+        // Guest voting signs its cookie with the same fallback secret chain
+        // as auth; the non-demo fixture leaves RESEND empty, so pin the
+        // dedicated key to keep guest voting enabled (never a real secret).
+        AUTH_RATE_KEY: "fixture-only",
         BLOB_READ_WRITE_TOKEN: "",
         ...fixturePhotoEnv,
         VERCEL_ENV: "development",

@@ -15,15 +15,16 @@ export default function PrivacyPage() {
   return (
     <div style={{ maxWidth: 720, margin: "0 auto" }} className="card">
       <h1 className="page-title">Privacy Policy</h1>
-      <p className="meta">Last updated: November 26, 2026</p>
+      <p className="meta">Last updated: November 29, 2026</p>
       <h2 className="section">What we store</h2>
       <ul>
         <li><strong>Account:</strong> your sign-in email, display name, bio, picture choice, optional featured discussion or room, privately declared age band, and the terms version you accepted. Your public profile does not show your age group.</li>
-        <li><strong>Social content:</strong> posts, comments, reactions, follows, room memberships, endorsements, time-limited duo listings, structured duo requests, private choices about playing together again, and reports you make or receive. After an eligible duo session, both players must opt in before either sees that the other wants another game.</li>
+        <li><strong>Social content:</strong> posts, comments, reactions, poll votes (from accounts and from signed-out browsers), follows, room memberships, endorsements, time-limited duo listings, structured duo requests, private choices about playing together again, and reports you make or receive. After an eligible duo session, both players must opt in before either sees that the other wants another game.</li>
         <li><strong>Riot data:</strong> when someone looks up a player, we replace their recent snapshot with up to 100 matches, current rank and top champion mastery. Public game views only show ranked Solo/Duo and Flex, normal Draft, Blind Pick, ARAM, Swiftplay and Quickplay. Social profiles use the newest 20-game sample. Looking up a match does not publish a post. Sharing a public match adds its selected scoreboard and source date to the conversation. You can withdraw your post. Copies already shared outside the site may remain. A separate rank record keeps at most one observation per day and ranked queue, with tier, division, LP, wins, losses and the time observed. Rank history starts when we first record a rank for that player.</li>
         <li><strong>Moderation records:</strong> filter scores, held/removed content, reports, and sanctions, kept so enforcement is consistent and appealable. When U.S. law requires preservation after a qualifying CyberTipline report, the one-year period runs from the completed submission. A legal hold can require longer retention. Designated responders handle urgent evidence.</li>
         <li><strong>Safety signals:</strong> sign-in and participation rate limits use time-limited counters. Staff keep restricted records of enforcement and appeals. We use these records to review abuse and correct mistakes.</li>
       </ul>
+      <p>If you vote without signing in, this browser keeps a random voter cookie for up to 30 days so one browser counts once per poll; we store only a hash of it with your choice.</p>
       <h2 className="section">Your profile picture</h2>
       <p>Your saved picture appears alongside your name on your public profile, posts and replies. You can change it or return to your initials in Edit profile. Choosing a champion portrait or a linked League icon uses existing game artwork.</p>
       <p>When personal photo uploads are available, the editor prepares the crop on your device. On save, it sends the cropped image for private safety screening. A processor checks the submitted image and its display copy. Some pictures also need human review. Only an approved picture you select can appear publicly. Safety evidence can be retained when a report or legal hold requires it.</p>

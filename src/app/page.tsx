@@ -27,6 +27,7 @@ import { joinedRoomIds, listFeaturedRooms } from "@/lib/rooms";
 import { todaysSpotlight, dailyHighlight } from "@/lib/social";
 import { homeFeedHref, readFeedCursor, type HomeFeedTab } from "@/lib/feed-pagination";
 import { readHomeFeedPage } from "@/lib/post-reader";
+import { currentGuestKey } from "@/lib/guest-vote";
 import { currentPatch, championList } from "@/lib/riot";
 import { PLATFORMS } from "@/lib/platforms";
 import { MatchCard } from "@/components/match-card";
@@ -60,9 +61,10 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const available = dbAvailable();
   const rooms = available ? listFeaturedRooms(user?.id).catch(() => []) : Promise.resolve([]);
   const interests = user && available ? joinedRoomIds(user.id).catch(() => []) : Promise.resolve([]);
+  const guestKey = await currentGuestKey().catch(() => null);
   const [patch, page, champions, unread, duoInvite, tonight] = await Promise.all([
     currentPatch(),
-    available ? readHomeFeedPage(user?.id ?? null, activeTab, before, now.getTime()).catch(() => null) : null,
+    available ? readHomeFeedPage(user?.id ?? null, activeTab, before, now.getTime(), 30, guestKey).catch(() => null) : null,
     user ? championList() : [],
     user && available ? hasUnreadReplies(user.id).catch(() => false) : false,
     user && available ? hasIncomingDuoRequest(user.id).catch(() => false) : false,

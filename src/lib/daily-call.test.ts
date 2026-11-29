@@ -21,6 +21,10 @@ beforeAll(async () => {
   vi.stubEnv("DATABASE_URL", "postgresql://fixture.invalid/daily-call");
   vi.stubEnv("VERCEL_ENV", "development");
   vi.stubEnv("SAFETY_PAUSE_PUBLICATION", "false");
+  // Pin the guest-voting secret off so the signed-out vote below exercises
+  // the fail-closed contract (401) deterministically in any environment.
+  vi.stubEnv("AUTH_RATE_KEY", "");
+  vi.stubEnv("RESEND_API_KEY", "");
   for (const [index, token] of tokens.entries()) {
     const id = 701 + index;
     await q`INSERT INTO wp_users(id,email,display_name,age_band,terms_version,terms_accepted_at)
@@ -88,7 +92,7 @@ it("posts only once under concurrent delivery, changes open votes, atomically ro
   const payoffId = Number(closed.payoff_post_id);
   expect(closed.tally).toEqual([1,1,0,0]);
   expect(await getPost(payoffId, null)).toMatchObject({ dailyCallPayoffFor: original,
-    body: expect.stringContaining(`${window.scenario.options[0]} / ${window.scenario.options[1]} tied at 50.0% each (2 votes in total). These are community votes on a hypothetical scenario.`),
+    body: expect.stringContaining(`${window.scenario.options[0]} / ${window.scenario.options[1]} tied at 50.0% each (2 votes in total). These are votes on a hypothetical scenario.`),
   });
   const rejected = await sendVote(original, 2);
   expect(rejected.status).toBe(409);

@@ -52,7 +52,7 @@ it("shows real sample counts, classes, observed roles and a bounded discussion p
   expect(html).toContain('href="/player?platform=na1&amp;riotId=Fixture+Player%23NA1&amp;champion=Ashe#match-history"');
   expect(html).toMatch(/aria-current="page"[^>]*>Overview<\/a>/);
   expect(html).not.toContain("Sample win rate");
-  expect(reads.feed).toHaveBeenCalledWith(41, null, expect.objectContaining({ key:"all" }), 4);
+  expect(reads.feed).toHaveBeenCalledWith(41, null, expect.objectContaining({ key:"all" }), 4, null);
   expect(reads.sample).toHaveBeenCalledOnce();
 });
 
@@ -71,7 +71,7 @@ it("keeps the search return through discussion filters and loads only the select
   expect(builds).toContain('href="/builds?champ=Ashe&amp;compose=1&amp;room=1&amp;from=%2Fsearch%3Fscope%3Drooms%26q%3DAshe#compose"');
   expect(builds).not.toContain("Recent match sample");
   expect(reads.feed).toHaveBeenCalledOnce();
-  expect(reads.builds).toHaveBeenCalledWith(null, { champion:"Ashe" }, 12);
+  expect(reads.builds).toHaveBeenCalledWith(null, { champion:"Ashe" }, 12, null);
 });
 
 it("leaves general room filters intact and only allows local directory returns", async () => {

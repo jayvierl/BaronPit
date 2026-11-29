@@ -13,6 +13,8 @@ if (process.env.DATABASE_URL !== fixtureDsn || !/^[a-f0-9]{64}$/.test(process.en
 const db = new PGlite();
 // The first feed request can establish its cutoff before the lazy fixture transaction.
 const feedSeededAt = new Date(Date.now() - 60_000).toISOString();
+// Ballots sit a little older than the feed posts so they never reorder it.
+const ballotSeededAt = new Date(Date.now() - 120_000).toISOString();
 const realFetch = globalThis.fetch;
 const rawParsers = Object.fromEntries(
   [
@@ -36,6 +38,12 @@ async function seed(tx) {
       (521,502,'text','Fixture win condition',541,'${feedSeededAt}'),
       (522,503,'text','Fixture blocked discussion',541,'${feedSeededAt}'),
       (523,504,'text','Fixture offrole question',541,'${feedSeededAt}');
+    INSERT INTO wp_posts (id,author_id,kind,body,room_id,created_at,data) VALUES
+      (524,502,'poll','Fixture Daily Call',541,'${ballotSeededAt}','{"options":["Fixture call A","Fixture call B","Fixture call C","Fixture call D"]}'),
+      (525,502,'poll','Fixture Closed Call',541,'${ballotSeededAt}','{"options":["Fixture call A","Fixture call B","Fixture call C","Fixture call D"]}');
+    INSERT INTO wp_daily_calls (day,post_id,title,opens_at,closes_at) VALUES
+      (CURRENT_DATE,524,'Fixture Daily Call',now()-interval '1 hour',now()+interval '1 hour'),
+      (CURRENT_DATE-1,525,'Fixture Closed Call',now()-interval '2 days',now()-interval '1 day');
     INSERT INTO wp_comments (id,post_id,author_id,body,created_at) VALUES
       (531,521,502,'Fixture followup','${feedSeededAt}'),
       (532,521,503,'Fixture blocked reply','${feedSeededAt}'),
