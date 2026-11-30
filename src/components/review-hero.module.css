@@ -86,7 +86,7 @@
   background: var(--field);
 }
 
-.primary, .secondary {
+.primary {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
@@ -104,10 +104,6 @@
 .primary:hover { opacity: .9; }
 
 .primary:disabled { opacity: .65; cursor: wait; }
-
-.secondary { background: transparent; color: var(--ink); border: 1px solid var(--border-strong); }
-
-.secondary:hover { background: var(--hover); }
 
 .note { position: relative; display: block; margin-top: .5rem; color: var(--ink-soft); }
 
