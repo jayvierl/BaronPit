@@ -137,6 +137,49 @@ it("summarizes form with a last-five delta only when six rated games exist", () 
   expect(formCurve([game(1), game(2)])).toBeNull();
 });
 
+it("adds most-damage and fastest-win records, with coverage counted only over damage-bearing games", () => {
+  const matches = [
+    game(1, { damageVersion: 1, damage: 18250, durationSec: 1500 }),
+    game(2, { damageVersion: 1, damage: 24100, durationSec: 1700, champion: "Zed", win: false }),
+    game(3, { durationSec: 1325, champion: "Lux" }),
+    // A damage figure without the version marker is not stored damage data.
+    game(4, { damage: 99999, durationSec: 1800 }),
+    game(5, { durationSec: 240 }),
+  ];
+  const bests = personalBests(matches);
+  expect(bests.find(b => b.key === "damage")).toMatchObject({
+    value: "24,100 damage", champion: "Zed", win: false, matchId: "NA1_2",
+    coverage: { measured: 2, sample: 5, basis: "games with damage data" },
+  });
+  // The 240-second win is below the five-minute floor; the 1325-second win stands.
+  expect(bests.find(b => b.key === "fastest")).toMatchObject({ value: "22m 05s", champion: "Lux", matchId: "NA1_3" });
+});
+
+it("carries rating coverage and omits the damage record when no game stores damage", () => {
+  const matches = [
+    game(1, { performanceRating: 6.2 }), game(2, { performanceRating: 9.4, win: false }),
+    game(3), game(4), game(5),
+  ];
+  const bests = personalBests(matches);
+  expect(bests.find(b => b.key === "rating")!.coverage).toEqual({ measured: 2, sample: 5, basis: "games with a rating" });
+  expect(bests.find(b => b.key === "damage")).toBeUndefined();
+});
+
+it("counts records and duo partners across a 100-game stored sample with no damage data", () => {
+  // Profile-depth fixture shape: mixed queues, one identified teammate in
+  // every game, and no damageVersion anywhere in the sample.
+  const mate = { champion: "Sivir", name: "Fixture Archer", tag: "NA1" };
+  const oneOff = { champion: "Lulu", name: "One Off", tag: "NA1" };
+  const queues = [420, 420, 440, 400, 450];
+  const matches = Array.from({ length: 100 }, (_, i) => game(i + 1, {
+    win: i % 2 === 0, queueId: queues[i % queues.length], gamePatch: "16.23",
+    teammates: i === 0 ? [mate, oneOff] : [mate],
+  }));
+  expect(personalBests(matches).find(b => b.key === "damage")).toBeUndefined();
+  const partners = teammateRecords(matches).filter(record => record.games >= 2);
+  expect(partners).toEqual([{ name: "Fixture Archer", tag: "NA1", games: 100, wins: 50, losses: 50 }]);
+});
+
 it("counts duo records once per game with wins and losses, gated at three games", () => {
   const mate = { champion: "Thresh", name: "Duo", tag: "NA1" };
   const matches = [

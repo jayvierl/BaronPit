@@ -1,4 +1,5 @@
 import { ObjectiveTimeline } from "./objective-timeline";
+import { MatchMoments } from "./match-moments";
 import Link from "next/link";
 import { cache, Suspense } from "react";
 import { GameAssetIcon } from "@/components/game-asset-icon";
@@ -238,12 +239,12 @@ function MatchDayHeader({ group }: { group: MatchDayGroup }) {
 type MatchRowProps = {
   match: MatchSummary; patch: string; platform: string; lookupHref: string;
   discussion?: Pick<QuestionMatch, "platform" | "riotId">;
-  expanded?: boolean; timeline?: boolean;
+  expanded?: boolean; timeline?: boolean; timelineMode?: "objectives" | "moments";
   teamForm?: MatchTeamForms;
   participantRanks?: MatchParticipantRanks;
 };
 
-function MatchRow({ match, patch, platform, lookupHref, expanded, discussion, timeline, teamForm, participantRanks }: MatchRowProps) {
+function MatchRow({ match, patch, platform, lookupHref, expanded, discussion, timeline, timelineMode = "objectives", teamForm, participantRanks }: MatchRowProps) {
   const matchId = matchSectionId(match.matchId);
   const reference = discussion && matchRegion(match.matchId) && isPublicMatchQueue(match.queueId)
     ? { ...discussion, matchId: match.matchId } : null;
@@ -257,6 +258,10 @@ function MatchRow({ match, patch, platform, lookupHref, expanded, discussion, ti
   timelineUrl.searchParams.set("timeline", "objectives");
   timelineUrl.searchParams.set("match", match.matchId);
   if (matchId) timelineUrl.hash = matchId;
+  const momentsUrl = new URL(lookupHref, "https://profile.invalid");
+  momentsUrl.searchParams.set("timeline", "moments");
+  momentsUrl.searchParams.set("match", match.matchId);
+  if (matchId) momentsUrl.hash = matchId;
   const returnUrl = new URL(timelineUrl);
   returnUrl.searchParams.delete("timeline");
   const fromMatch = encodeURIComponent(matchPath);
@@ -299,8 +304,14 @@ function MatchRow({ match, patch, platform, lookupHref, expanded, discussion, ti
           !duration && "Duration and CS/m unavailable", !match.items.length && "No item build recorded",
         ].filter(Boolean).join(" · ")}
       </p>}
-      {reference && (timeline ? <ObjectiveTimeline reference={reference} returnHref={returnUrl.pathname + returnUrl.search + returnUrl.hash}/> :
-        <Link className={styles.timelineLink} prefetch={false} href={timelineUrl.pathname + timelineUrl.search + timelineUrl.hash}>View objective timeline</Link>)}
+      {reference && (timeline
+        ? timelineMode === "moments"
+          ? <MatchMoments reference={reference} returnHref={returnUrl.pathname + returnUrl.search + returnUrl.hash}/>
+          : <ObjectiveTimeline reference={reference} returnHref={returnUrl.pathname + returnUrl.search + returnUrl.hash}/>
+        : <>
+          <Link className={styles.timelineLink} prefetch={false} href={timelineUrl.pathname + timelineUrl.search + timelineUrl.hash}>View objective timeline</Link>
+          <Link className={styles.timelineLink} prefetch={false} href={momentsUrl.pathname + momentsUrl.search + momentsUrl.hash}>View key moments</Link>
+        </>)}
     </details>
     {reference && <Link className={styles.discuss} prefetch={false}
       href={questionHref(reference, undefined, { discuss: true, fromMatch: matchPath })}>Discuss this match</Link>}
@@ -323,31 +334,31 @@ async function MatchItems({ ids, catalog }: { ids: number[]; catalog: Catalog })
   </ul>;
 }
 
-export function LatestGames({ matches, patch, platform, riotId, persisted, lookupHref, queueFilter, championFilter, roleFilter = "", rawMatch, showTimeline, teamForms, participantRanks }: {
+export function LatestGames({ matches, patch, platform, riotId, persisted, lookupHref, queueFilter, championFilter, roleFilter = "", patchFilter = "", resultFilter = "", rawMatch, showTimeline, timelineMode, teamForms, participantRanks }: {
   matches: MatchSummary[]; patch: string; platform: string; riotId: string; persisted: boolean;
-  lookupHref: string; queueFilter: string; championFilter: string; roleFilter?: string; rawMatch?: string; showTimeline?: boolean;
+  lookupHref: string; queueFilter: string; championFilter: string; roleFilter?: string; patchFilter?: string; resultFilter?: string; rawMatch?: string; showTimeline?: boolean; timelineMode?: "objectives" | "moments";
   teamForms?: ReadonlyMap<string, MatchTeamForms>;
   participantRanks?: ReadonlyMap<string, MatchParticipantRanks>;
 }) {
-  const base = matchFilterPath(lookupHref, queueFilter, championFilter, roleFilter);
+  const base = matchFilterPath(lookupHref, queueFilter, championFilter, roleFilter, patchFilter, resultFilter);
   const groups = groupMatchesByDay(matches.slice(0, MATCH_DETAIL_LIMIT));
   return groups.map(group => <div key={`${group.key}:${group.matches[0].matchId}`} className={styles.dayGroup}>
     <MatchDayHeader group={group}/>
-    {group.matches.map(match => <MatchRow key={match.matchId} match={match} patch={patch} platform={platform} lookupHref={base} expanded={rawMatch === match.matchId} timeline={showTimeline && rawMatch === match.matchId}
+    {group.matches.map(match => <MatchRow key={match.matchId} match={match} patch={patch} platform={platform} lookupHref={base} expanded={rawMatch === match.matchId} timeline={showTimeline && rawMatch === match.matchId} timelineMode={timelineMode}
       teamForm={teamForms?.get(match.matchId)}
       participantRanks={participantRanks?.get(match.matchId)}
       discussion={persisted && isPlatform(platform) ? { platform, riotId } : undefined}/>)}
   </div>);
 }
 
-export function OlderGames({ matches, patch, platform, riotId, persisted, lookupHref, rawPage, rawMatch, queueFilter, championFilter, roleFilter = "", showTimeline, teamForms, participantRanks }: {
-  matches: MatchSummary[]; patch: string; platform: string; riotId: string; persisted: boolean; lookupHref: string; rawPage?: string; rawMatch?: string; showTimeline?: boolean;
-  queueFilter: string; championFilter: string; roleFilter?: string;
+export function OlderGames({ matches, patch, platform, riotId, persisted, lookupHref, rawPage, rawMatch, queueFilter, championFilter, roleFilter = "", patchFilter = "", resultFilter = "", showTimeline, timelineMode, teamForms, participantRanks }: {
+  matches: MatchSummary[]; patch: string; platform: string; riotId: string; persisted: boolean; lookupHref: string; rawPage?: string; rawMatch?: string; showTimeline?: boolean; timelineMode?: "objectives" | "moments";
+  queueFilter: string; championFilter: string; roleFilter?: string; patchFilter?: string; resultFilter?: string;
   teamForms?: ReadonlyMap<string, MatchTeamForms>;
   participantRanks?: ReadonlyMap<string, MatchParticipantRanks>;
 }) {
   const page = olderMatchPage(matches, rawPage, rawMatch);
-  const base = matchFilterPath(lookupHref, queueFilter, championFilter, roleFilter);
+  const base = matchFilterPath(lookupHref, queueFilter, championFilter, roleFilter, patchFilter, resultFilter);
   const key = `${base}:${page.page}:${page.selected ?? ""}`;
   const unavailable = typeof rawMatch === "string" && Boolean(matchSectionId(rawMatch)) && !matches.some(match => match.matchId === rawMatch);
   return <>
@@ -358,7 +369,7 @@ export function OlderGames({ matches, patch, platform, riotId, persisted, lookup
       {groupMatchesByDay(page.matches).map(group => <div key={`${group.key}:${group.matches[0].matchId}`} className={styles.dayGroup}>
         <MatchDayHeader group={group}/>
         {group.matches.map(match => page.selected === match.matchId
-          ? <MatchRow key={match.matchId} match={match} patch={patch} platform={platform} lookupHref={olderMatchHref(base, page.page, match.matchId)} expanded timeline={showTimeline && rawMatch === match.matchId}
+          ? <MatchRow key={match.matchId} match={match} patch={patch} platform={platform} lookupHref={olderMatchHref(base, page.page, match.matchId)} expanded timeline={showTimeline && rawMatch === match.matchId} timelineMode={timelineMode}
             teamForm={teamForms?.get(match.matchId)}
             participantRanks={participantRanks?.get(match.matchId)}
             discussion={persisted && isPlatform(platform) ? { platform, riotId } : undefined}/>

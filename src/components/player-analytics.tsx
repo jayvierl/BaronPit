@@ -116,13 +116,17 @@ function RecordBar({ record, max }: { record: GameRecord; max: number }) {
   </span>;
 }
 
-function ActivityBars({ bins }: { bins: readonly (GameRecord & { name: string })[] }) {
+function ActivityBars({ bins }: { bins: readonly (GameRecord & { name: string; kda?: Metric; rating?: Metric })[] }) {
   const max = Math.max(0, ...bins.map(bin => bin.games));
   return <ul className={`${styles.bars} ${styles.activityBars}`}>
     {bins.map(bin => <li key={bin.name}>
       <span>{bin.name}</span>
       <RecordBar record={bin} max={max} />
-      <span className={styles.numbers}>{bin.games ? `${gameCount(bin.games)} · ${bin.wins}W · ${recordRate(bin)} WR` : "0 games"}</span>
+      <span className={styles.numbers}>{bin.games ? <>
+        {`${gameCount(bin.games)} · ${bin.wins}W · ${recordRate(bin)} WR`}
+        {bin.kda?.value != null && ` · avg KDA ${bin.kda.value.toFixed(1)}`}
+        {bin.rating?.value != null && ` · avg rating ${bin.rating.value.toFixed(1)}`}
+      </> : "0 games"}</span>
     </li>)}
   </ul>;
 }
@@ -152,6 +156,13 @@ export function PlayerActivity({ analytics, partial }: Props) {
       <h3>Day of week</h3>
       <ActivityBars bins={days} />
     </> : analytics.sampleGames > 0 && <p className={styles.meta}>Match timestamps are unavailable in this sample.</p>}
+    {analytics.sessions.timedGames > 0 && <>
+      <h3>Session position</h3>
+      <p className={styles.meta}>
+        Sessions split when more than 4 hours pass between games · {analytics.sessions.sessions} {analytics.sessions.sessions === 1 ? "session" : "sessions"} across {gameCount(analytics.sessions.timedGames)} with usable start times.
+      </p>
+      <ActivityBars bins={analytics.sessions.buckets.filter(bucket => bucket.games > 0).map(bucket => ({ ...bucket, name: bucket.label }))} />
+    </>}
   </section>;
 }
 

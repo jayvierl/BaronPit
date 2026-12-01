@@ -181,6 +181,14 @@
 .timeline ol { list-style: none; padding: 0; margin: .65rem 0; border-inline-start: 2px solid var(--border); }
 .timeline li { display: flex; gap: .65rem; flex-wrap: wrap; align-items: baseline; padding: .45rem .75rem; }
 .timeline li > span { min-width: 3.3rem; font-variant-numeric: tabular-nums; color: var(--ink-mid); }
+.timeline h5 { margin: .8rem 0 .35rem; }
+.goldGraph { margin: .6rem 0 .2rem; }
+.goldGraph figcaption { color: var(--ink-mid); font-size: .82rem; margin-bottom: .25rem; }
+.goldGraph svg { display: block; width: 100%; height: auto; }
+.goldGraph text { fill: var(--ink-mid); font-size: 11px; font-variant-numeric: tabular-nums; }
+.goldArea { fill: var(--accent); opacity: .14; }
+.goldLine { stroke: var(--accent); stroke-width: 2; fill: none; }
+.goldZero { stroke: var(--border); stroke-dasharray: 4 4; }
 @media (max-width: 520px) {
   .searchLink { min-height: 32px; }
   .history { margin-block-start: .65rem; }

@@ -26,4 +26,35 @@ export async function checkMatchFilters(journey, playerUrl) {
   assert.ok(summary(noMatches).includes("No matching games"));
   assert.deepEqual(matchRows(noMatches), []);
   assert.match(noMatches, /Clear filters/);
+  assert.ok(loss.includes('name="patch"') && loss.includes('name="result"'), "filter form offers patch and result selects");
+
+  // Result filter: total over the sample — wins and losses partition it.
+  const byResult = new URL(playerUrl, "http://fixture.invalid");
+  byResult.searchParams.set("result", "win");
+  const winsOnly = await journey(byResult.pathname + byResult.search, {html:true});
+  assert.deepEqual(matchRows(winsOnly), ["NA1_999999", "NA1_777001"]);
+  for (const sample of ["2 of 3 public games", "2W–0L", "100% win rate"]) assert.ok(summary(winsOnly).includes(sample), summary(winsOnly));
+  byResult.searchParams.set("result", "loss");
+  const lossesOnly = await journey(byResult.pathname + byResult.search, {html:true});
+  assert.deepEqual(matchRows(lossesOnly), ["NA1_777002"]);
+  assert.ok(summary(lossesOnly).includes("0W–1L"), summary(lossesOnly));
+
+  // This player's games predate patch capture: a patch filter matches
+  // nothing and the result line says the unpatched games were excluded.
+  const byPatch = new URL(playerUrl, "http://fixture.invalid");
+  byPatch.searchParams.set("patch", "16.23");
+  const unpatched = await journey(byPatch.pathname + byPatch.search, {html:true});
+  assert.deepEqual(matchRows(unpatched), []);
+  assert.ok(summary(unpatched).includes("No matching games"), summary(unpatched));
+  assert.ok(summary(unpatched).includes("3 games in this sample have no patch recorded and are not shown"), summary(unpatched));
+
+  // The depth player's games all carry patch 16.23, so the filter keeps the
+  // full sample and the newest rows.
+  const depth = new URL(playerUrl, "http://fixture.invalid");
+  depth.searchParams.set("riotId", "Synthetic Depth#LAB");
+  depth.searchParams.set("patch", "16.23");
+  const patched = await journey(depth.pathname + depth.search, {html:true});
+  assert.deepEqual(matchRows(patched).slice(0, 3), ["NA1_910000", "NA1_910001", "NA1_910002"]);
+  assert.ok(summary(patched).includes("100 of 100 public games"), summary(patched));
+  assert.ok(!summary(patched).includes("no patch recorded"), summary(patched));
 }

@@ -91,6 +91,13 @@ it("offers Discuss on the row itself and no review card or copy action", async (
   expect(html).not.toContain("What would you review first?");
 });
 
+it("carries patch and result filters through match filter paths", () => {
+  expect(matchFilterPath(base.lookupHref, "420", "Ashe", "BOTTOM", "16.23", "win"))
+    .toBe("/player?platform=na1&riotId=Fixture%23NA1&from=%2Fsearch%3Fq%3DFixture&queue=420&champion=Ashe&role=BOTTOM&patch=16.23&result=win");
+  expect(matchFilterPath(base.lookupHref, "420", "Ashe")).toBe(
+    "/player?platform=na1&riotId=Fixture%23NA1&from=%2Fsearch%3Fq%3DFixture&queue=420&champion=Ashe");
+});
+
 it("paginates a hundred matches on the server and expands exactly the selected older row", async () => {
   const matches = Array.from({ length: 100 }, (_, index) => game(index + 1));
   expect(olderMatchPage(matches, undefined, "NA1_86")).toMatchObject({ total: 97, page: 9, pages: 10, selected: "NA1_86", open: true });

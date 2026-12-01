@@ -28,7 +28,7 @@ import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
 type Sql = NeonQueryFunction<false, false>;
 // Keep the deployed pre-generation bundle from replaying old DDL during a rolling release.
 const LEGACY_SCHEMA_REVISION = "baron-profile-avatar-20261126-1";
-const SCHEMA_GENERATION = 10;
+const SCHEMA_GENERATION = 11;
 let client: Sql | undefined;
 let ready: Promise<void> | undefined;
 
@@ -356,6 +356,15 @@ export function schemaStatements(sql: Sql, checkAfterLock = false) {
       puuid TEXT NOT NULL REFERENCES wp_players(puuid) ON DELETE CASCADE,
       match_id TEXT NOT NULL,
       PRIMARY KEY (puuid, match_id)
+    )`,
+  // Distilled match timelines (Wave 2): one row per match, written once at
+  // first entitled read. The summary is viewer-independent (gold diff is
+  // stored relative to team 100); raw Riot timelines are never stored.
+    sql`CREATE TABLE IF NOT EXISTS wp_match_timelines (
+      match_id TEXT PRIMARY KEY,
+      platform TEXT NOT NULL,
+      summary JSONB NOT NULL,
+      fetched_at TIMESTAMPTZ NOT NULL DEFAULT now()
     )`,
     sql`ALTER TABLE wp_posts ADD COLUMN IF NOT EXISTS replies_closed boolean NOT NULL DEFAULT false`,
     ...[...ownershipSchema, ...decisionSchema, ...moderationDecisionsSchema, ...librarySchema, ...pilotSchema, ...duoExtraSchema, ...duoFitSchema, ...reviewHourSchema, ...communityObjectiveSchema, ...spotlightSchema, ...dailyCallSchema, ...quoteSchema].map(text => sql(text, [])),

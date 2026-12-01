@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { buildPlayerAnalytics, formComparison } from "./player-analytics";
+import { buildPlayerAnalytics, formComparison, sessionPositions } from "./player-analytics";
 import { EARLY_SURRENDER_REASON } from "./match-performance";
 import type { MatchSummary } from "./pure";
 
@@ -125,12 +125,55 @@ it("buckets only valid end timestamps by UTC hours and weekdays, leaving missing
     game(4,{playedAt:0}),
   ],now);
   expect(sample.activity.knownTimes).toBe(3);
-  expect(sample.activity.days[3]).toEqual({name:"Thursday",games:2,wins:1,losses:1});
-  expect(sample.activity.hours[15]).toEqual({hour:15,games:2,wins:1,losses:1});
-  expect(sample.activity.hours[0]).toEqual({hour:0,games:1,wins:1,losses:0});
+  expect(sample.activity.days[3]).toEqual({name:"Thursday",games:2,wins:1,losses:1,
+    kda:{value:6,count:2},rating:{value:null,count:0}});
+  expect(sample.activity.hours[15]).toEqual({hour:15,games:2,wins:1,losses:1,
+    kda:{value:6,count:2},rating:{value:null,count:0}});
+  expect(sample.activity.hours[0]).toEqual({hour:0,games:1,wins:1,losses:0,
+    kda:{value:6,count:1},rating:{value:null,count:0}});
   expect(sample.activity.hours[14].games).toBe(0);
   expect(sample.performance.latest.gameLength.count).toBe(3);
   expect(sample.performance.latest.killParticipation).toEqual({value:null,count:0});
+});
+
+it("adds per-bin average rating only over the bin's rated games", () => {
+  const sample = buildPlayerAnalytics([
+    game(1,{playedAt:Date.parse("2026-11-26T15:14:00Z"),performanceRating:8}),
+    game(2,{playedAt:Date.parse("2026-11-26T15:55:00Z"),win:false,performanceRating:6}),
+    game(3,{playedAt:Date.parse("2026-11-26T16:05:00Z")}),
+  ],now);
+  expect(sample.activity.hours[15].rating).toEqual({value:7,count:2});
+  expect(sample.activity.hours[15].kda).toEqual({value:6,count:2});
+  expect(sample.activity.hours[16].rating).toEqual({value:null,count:0});
+  expect(sample.activity.days[3].rating).toEqual({value:7,count:2});
+});
+
+it("groups games into sessions split by gaps over four hours and buckets by position", () => {
+  const start = Date.parse("2026-11-20T18:00:00Z");
+  const minute = 60_000;
+  const at = (id: number, startOffset: number, overrides: Partial<MatchSummary> = {}) => game(id, {
+    startedAt: start + startOffset * minute, playedAt: start + (startOffset + 30) * minute, ...overrides,
+  });
+  const matches = [
+    at(6, 490, { startedAt: undefined }), // end time only: starts 30m before its end
+    at(5, 450, { win: false }),
+    at(4, 120, { performanceRating: 4 }),
+    at(3, 80),
+    at(2, 40, { win: false, performanceRating: 6 }),
+    at(1, 0, { performanceRating: 8 }),
+    game(7, { playedAt: 0, startedAt: undefined }),
+  ];
+  // Session one: games at 0/40/80/120 minutes. Session two starts 300 minutes
+  // after game 4 ended (150), and the end-time-only game follows it directly.
+  const result = sessionPositions(matches, now);
+  expect(result.sessions).toBe(2);
+  expect(result.timedGames).toBe(6);
+  expect(result.buckets).toEqual([
+    { key: "first", label: "Game 1", games: 2, wins: 1, losses: 1, kda: { value: 6, count: 2 }, rating: { value: 8, count: 1 } },
+    { key: "early", label: "Games 2–3", games: 3, wins: 2, losses: 1, kda: { value: 6, count: 3 }, rating: { value: 6, count: 1 } },
+    { key: "deep", label: "Game 4+", games: 1, wins: 1, losses: 0, kda: { value: 6, count: 1 }, rating: { value: 4, count: 1 } },
+  ]);
+  expect(buildPlayerAnalytics(matches, now).sessions).toEqual(result);
 });
 
 it("builds a day calendar across the actual stored range, gaps included", () => {

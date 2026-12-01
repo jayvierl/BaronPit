@@ -72,4 +72,22 @@ export async function checkPlayerDepth(journey) {
   markers(detail, ["50% P/Kill", "Allied team", "Opposing team", "Teleport"]);
 
   await journey(profile + "&force=1", { includes: ["Checked recently.", "Last updated"], excludes: ["Stats updated."] });
+
+  // Wave 2: Key Moments on the first depth match (NA1_910000, the only match
+  // with a stubbed timeline + detail). First open distills and stores the
+  // timeline; the assertions cover all three features: the gold graph, the
+  // clustered teamfight with its objective fight, and the death reviews.
+  const moments = await journey(profile + "&match=" + depthMatchId(0) + "&timeline=moments", { html: true });
+  const detailStart = moments.indexOf('id="match-' + depthMatchId(0) + '"');
+  // Normalize React SSR text-node separators and the apostrophe entity so
+  // the word markers below read the section as a reader would.
+  const momentsSection = moments.slice(detailStart, moments.indexOf("</section>", detailStart))
+    .replaceAll("<!-- -->", "").replaceAll("&#x27;", "'");
+  markers(momentsSection, [
+    "Key moments", "Your team's gold lead",
+    "5 kills", "2–3 by team", "Katarina", "You were in this fight",
+    "Dragon", "Gold swing",
+    "Your deaths", "Killed by Lulu", "2 assists", "Outnumbered", "Part of a 5-kill fight",
+    "Killed by Warwick", "Then: Tower (Red team) 40s later",
+  ]);
 }
