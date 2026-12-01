@@ -24,6 +24,13 @@ export function playerStatsHref(platform: string, riotId: string): string {
   return "/player?" + new URLSearchParams({ platform, riotId });
 }
 
+/** A lookup typed without '#' is a bare game name: the server may resolve it
+ * against stored players before any default tag is assumed. */
+export function isBareRiotId(value: string): boolean {
+  const input = value.trim();
+  return input.length > 0 && !input.includes("#");
+}
+
 /** A North America lookup can use its default tag. Explicit tags always take precedence. */
 export function splitRiotId(value: string, platform: string): { gameName: string; tagLine: string } {
   const input = value.trim();

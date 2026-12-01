@@ -14,6 +14,8 @@
 .lookup { padding-block: clamp(1.5rem, 4vw, 3rem); }
 .lookup > div { display: grid; gap: .35rem; }
 .lookup p { margin: 0 0 .65rem; }
+.candidates { display: grid; gap: .45rem; margin: 0 0 .65rem; padding: 0; list-style: none; }
+.candidates a { font-weight: 580; }
 .header { padding: .9rem 0 1rem; border-bottom: 1px solid var(--border); }
 .identity { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: .85rem; }
 .identityText { min-width: 0; }

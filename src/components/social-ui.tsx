@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ENDORSE_KINDS } from "@/lib/pure";
-import { playerStatsHref, splitRiotId } from "@/lib/platforms";
+import { playerStatsHref, splitRiotId, isBareRiotId } from "@/lib/platforms";
 import { withSearchReturn } from "@/lib/search-scopes";
 import { ActionFeedback, usePostAction } from "./post-action";
 import { SafetyReport } from "./safety-report";
@@ -144,7 +144,18 @@ export function LookupForm({
       method="get"
       onSubmit={(e) => {
         e.preventDefault();
-        const { gameName, tagLine } = splitRiotId(riotId, platform);
+        const value = riotId.trim();
+        if (!value) {
+          setError("Enter the player’s Riot ID with its #tag.");
+          return;
+        }
+        // A bare name goes to the player page as typed: it resolves a
+        // stored player server-side instead of assuming a default tag here.
+        if (isBareRiotId(value)) {
+          openPlayer(value, platform);
+          return;
+        }
+        const { gameName, tagLine } = splitRiotId(value, platform);
         if (!gameName || !tagLine) {
           setError("Enter the player’s Riot ID with its #tag.");
           return;
@@ -176,9 +187,7 @@ export function LookupForm({
       <button type="submit" className="btn gold" disabled={lookingUp}>
         {lookingUp ? "Looking up…" : "Look up"}
       </button>
-      {platform === "na1" && (
-        <small className="meta">Names use #NA1 by default. Include a custom tag if needed.</small>
-      )}
+      <small className="meta">A name alone finds players already on Baron Pit. A first-time lookup needs the #tag.</small>
       <ActionFeedback error={error} />
     </form>
   );

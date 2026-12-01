@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { playerStatsHref, splitRiotId } from "@/lib/platforms";
+import { playerStatsHref, splitRiotId, isBareRiotId } from "@/lib/platforms";
 import { PlayerNameInput } from "./player-name-input";
 import { ActionFeedback } from "./post-action";
 import styles from "./review-hero.module.css";
@@ -46,7 +46,18 @@ export function ReviewHero({
         method="get"
         onSubmit={event => {
           event.preventDefault();
-          const { gameName, tagLine } = splitRiotId(riotId, platform);
+          const value = riotId.trim();
+          if (!value) {
+            setError("Enter the player’s Riot ID with its #tag.");
+            return;
+          }
+          // A bare name goes to the player page as typed: it resolves a
+          // stored player server-side instead of assuming a default tag here.
+          if (isBareRiotId(value)) {
+            openReview(value, platform);
+            return;
+          }
+          const { gameName, tagLine } = splitRiotId(value, platform);
           if (!gameName || !tagLine) {
             setError("Enter the player’s Riot ID with its #tag.");
             return;
@@ -78,7 +89,7 @@ export function ReviewHero({
           {lookingUp ? "Looking up…" : "Look up a player ↗"}
         </button>
       </form>
-      {platform === "na1" && <small className={styles.note}>Names use #NA1 by default. Include a custom tag if needed.</small>}
+      <small className={styles.note}>A name alone finds players already on Baron Pit. A first-time lookup needs the #tag.</small>
       <ActionFeedback error={error} />
     </section>
   );

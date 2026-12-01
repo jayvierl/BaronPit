@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { checkSubmissions } from "./submissions.mjs";
 import { checkCommunityDuo } from "./community-duo.mjs";
 import { checkPlayerProfiles } from "./profiles.mjs";
+import { checkNameLookup } from "./name-lookup.mjs";
 import { checkPlayerDepth } from "./profile-depth.mjs";
 import { checkNavigation } from "./navigation.mjs";
 import { checkProfileEditor } from "./profile-editor.mjs";
@@ -114,6 +115,7 @@ try {
     await journey(signedOutPage, {status:307, signInReturn:signedOutPage});
   }
   await checkPlayerProfiles(journey);
+  await checkNameLookup(journey);
   await checkPlayerDepth(journey);
   await checkNavigation(journey);
   await checkCommunityWorkflows(journey);

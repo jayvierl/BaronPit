@@ -4,8 +4,11 @@ import { depthMatchId, depthName, depthTag } from "./profile-depth-fixture.mjs";
 export async function checkCommunityWorkflows(journey) {
   await journey("/search?q=Ashe", { includes: ["Champions", "/rooms/champ-ashe"] });
   await journey("/search?scope=league&q=Infinity", { includes: ["Items", "Infinity Edge", "/items/3031"] });
-  await journey("/search?scope=players&q=Fixture+Support&region=na1", {
-    includes: ["Fixture Support#WAVE"], excludes: ["fixture-support"],
+  // A bare name with a region chosen now resolves like the player page:
+  // the one stored identity opens directly instead of listing results.
+  const playerSearch = "/search?scope=players&q=Fixture+Support&region=na1";
+  await journey(playerSearch, {
+    redirectTo: "/player?platform=na1&riotId=Fixture+Support%23WAVE&from=" + encodeURIComponent(playerSearch),
   });
   await journey("/rooms/champ-ashe?view=discussions", {
     includes: ['aria-label="Champion hub"', "Discussions", "/rooms/champ-ashe?feed=builds"],
