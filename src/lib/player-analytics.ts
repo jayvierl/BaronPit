@@ -328,3 +328,91 @@ export function buildPlayerAnalytics(matches: readonly MatchSummary[], now = Dat
 }
 
 export type PlayerAnalytics = ReturnType<typeof buildPlayerAnalytics>;
+
+/** The same bounded, de-duplicated sample buildPlayerAnalytics counts over:
+ * newest first, at most MAX_MATCHES, one row per match id. */
+function storedSample(matches: readonly MatchSummary[]): MatchSummary[] {
+  const ids = new Set<string>();
+  return matches.slice(0, MAX_MATCHES).filter(match => {
+    if (!match || typeof match.matchId !== "string" || !match.matchId || typeof match.win !== "boolean" || ids.has(match.matchId)) return false;
+    ids.add(match.matchId);
+    return true;
+  });
+}
+
+export type EnemyChampionRecord = GameRecord & { id: string; name: string };
+export type EnemyChampionRecords = {
+  records: EnemyChampionRecord[];
+  /** Sample games whose stored scoreboard names the full enemy team. */
+  coveredGames: number;
+  sampleGames: number;
+};
+
+/** Record against each champion seen on the ENEMY TEAM, from the stored
+ * scoreboard rosters (match.teams). This is not a lane-matchup record: the
+ * lane opponent is a separate stored field and is never used here. A game
+ * counts once per enemy champion no matter how the roster lists it, and
+ * only games whose roster survived storage count toward coverage — games
+ * without a stored roster are unavailable evidence, not zero appearances.
+ * Custom games (queue 0) are excluded, matching the other roster features. */
+export function enemyChampionRecords(matches: readonly MatchSummary[], minGames = 3): EnemyChampionRecords {
+  const sample = storedSample(matches);
+  const tally = new Map<string, { name: string; wins: number; games: number }>();
+  let coveredGames = 0;
+  for (const match of sample) {
+    if (match.queueId === 0) continue;
+    const opponents = match.teams?.opponents;
+    if (!Array.isArray(opponents) || !opponents.length) continue;
+    const seen = new Set<string>();
+    for (const opponent of opponents) {
+      if (typeof opponent?.champion !== "string" || !opponent.champion) continue;
+      const info = championsByName.get(champKey(opponent.champion));
+      const id = info?.id ?? opponent.champion;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const record = tally.get(id) ?? { name: info?.name ?? opponent.champion, wins: 0, games: 0 };
+      record.games++;
+      if (match.win) record.wins++;
+      tally.set(id, record);
+    }
+    if (seen.size) coveredGames++;
+  }
+  const records = [...tally].map(([id, record]) => ({ id, name: record.name, ...gameRecord(record.wins, record.games) }))
+    .filter(record => record.games >= minGames)
+    .sort((a, b) => b.games - a.games || b.wins - a.wins || a.name.localeCompare(b.name));
+  return { records, coveredGames, sampleGames: sample.length };
+}
+
+export type PersonalTierEntry = {
+  id: string; name: string; games: number; wins: number; losses: number;
+  winRate: Metric; kda: Metric; rating: Metric;
+};
+export type PersonalTierList = { entries: PersonalTierEntry[]; sampleGames: number };
+
+/** The player's own champions ranked by their own results across the full
+ * stored sample — a description of this player's history only, never a
+ * meta tier list. Champions below the game minimum are omitted rather than
+ * ranked on one or two games. Ordering is win rate, then games played. */
+export function personalTierList(matches: readonly MatchSummary[], minGames = 3): PersonalTierList {
+  const sample = storedSample(matches);
+  const championGames = new Map<string, { name: string; matches: MatchSummary[] }>();
+  for (const match of sample) {
+    if (typeof match.champion !== "string" || !match.champion || match.champion.length > 64) continue;
+    const info = championsByName.get(champKey(match.champion));
+    if (!info && !/^[A-Za-z0-9]+$/.test(match.champion)) continue;
+    const id = info?.id ?? match.champion;
+    const champion = championGames.get(id) ?? { name: info?.name ?? match.champion, matches: [] };
+    champion.matches.push(match);
+    championGames.set(id, champion);
+  }
+  const entries = [...championGames].map(([id, champion]) => {
+    const record = championRecord(id, champion.name, champion.matches);
+    return {
+      id, name: champion.name, games: record.games, wins: record.wins, losses: record.losses,
+      winRate: { value: record.games ? record.wins * 100 / record.games : null, count: record.games },
+      kda: record.kda, rating: record.rating,
+    };
+  }).filter(entry => entry.games >= minGames)
+    .sort((a, b) => (b.winRate.value ?? -1) - (a.winRate.value ?? -1) || b.games - a.games || a.name.localeCompare(b.name));
+  return { entries, sampleGames: sample.length };
+}

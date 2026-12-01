@@ -111,7 +111,7 @@ export async function PlayerRankHistory({ puuid, platform }: { puuid: string; pl
         : queues.length === 0
           ? <p className={styles.note}>History starts when {APP_NAME} records a ranked refresh for this player{region ? ` on ${region}` : ""}.</p>
           : <>
-              <p className={styles.note}>Showing {region ?? "this region’s"} ranked observations. {APP_NAME} keeps the latest successful observation per queue and UTC day, including when a player changes regions that day.</p>
+              <p className={styles.note}>Showing {region ?? "this region’s"} ranked observations — the rank at each check, sampled when this profile was viewed, not a continuous record. {APP_NAME} keeps the latest successful observation per queue and UTC day, including when a player changes regions that day.</p>
               {queues.map(history => <QueueHistory key={history.queue} history={history} />)}
             </>}
     </section>

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import {
-  buildPerformanceIndex, duoSynergy, formCurve, gameScalars, percentileOf, personalBests, teammateRecords,
+  buildPerformanceIndex, duoSynergy, formCurve, gameScalars, percentileOf, personalBests, ratingTrend, teammateRecords,
   type PoolGame,
 } from "./performance-index";
 import type { MatchSummary } from "./pure";
@@ -193,4 +193,35 @@ it("counts duo records once per game with wins and losses, gated at three games"
   expect(duoSynergy(matches)).toMatchObject({ name: "Duo", games: 3, wins: 2, losses: 1 });
   expect(duoSynergy(matches.slice(0, 2))).toBeNull();
   expect(duoSynergy([game(1, { teammates: [{ champion: "Sona", name: "NoTag" }] })])).toBeNull();
+});
+
+it("bins the rating trend by UTC week, excluding unrated games from every average", () => {
+  const now = Date.parse("2026-12-05T00:00:00Z");
+  const trend = ratingTrend([
+    // Newest first, as stored. Week of Mon Nov 23: ratings 8 and 6 (Sun Nov 29 is the same UTC week).
+    game(1, { playedAt: Date.parse("2026-11-29T20:00:00Z"), performanceRating: 6 }),
+    game(2, { playedAt: Date.parse("2026-11-24T20:00:00Z"), performanceRating: 8 }),
+    // Week of Mon Nov 16: one rated game; the unrated game that week is counted, never averaged.
+    game(3, { playedAt: Date.parse("2026-11-18T20:00:00Z"), performanceRating: 4 }),
+    game(4, { playedAt: Date.parse("2026-11-19T20:00:00Z") }),
+    // A rated game with no usable date cannot be binned and joins the unrated count.
+    game(5, { playedAt: 0, performanceRating: 9 }),
+  ], now);
+  expect(trend).toEqual({
+    bins: [
+      { weekStart: "2026-11-16", games: 1, average: 4 },
+      { weekStart: "2026-11-23", games: 2, average: 7 },
+    ],
+    ratedGames: 3, unratedGames: 2, sampleGames: 5,
+  });
+});
+
+it("returns no rating trend below three rated games", () => {
+  const now = Date.parse("2026-12-05T00:00:00Z");
+  expect(ratingTrend([
+    game(1, { playedAt: Date.parse("2026-11-24T20:00:00Z"), performanceRating: 8 }),
+    game(2, { playedAt: Date.parse("2026-11-25T20:00:00Z"), performanceRating: 6 }),
+    game(3, { playedAt: Date.parse("2026-11-26T20:00:00Z") }),
+  ], now)).toBeNull();
+  expect(ratingTrend([], now)).toBeNull();
 });

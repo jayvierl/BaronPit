@@ -13,10 +13,10 @@ import { LatestGames, OlderGames } from "./match-history-view";
 import { ChampionSummary } from "./champion-summary";
 import styles from "./history.module.css";
 import profileStyles from "./profile.module.css";
-import { buildPlayerAnalytics, formComparison } from "@/lib/player-analytics";
-import { buildPerformanceIndex, formCurve, personalBests, teammateRecords, type PoolGame } from "@/lib/performance-index";
+import { buildPlayerAnalytics, enemyChampionRecords, formComparison, personalTierList } from "@/lib/player-analytics";
+import { buildPerformanceIndex, formCurve, personalBests, ratingTrend, teammateRecords, type PoolGame } from "@/lib/performance-index";
 import { performancePool } from "@/lib/performance-pool";
-import { DuoSynergySection, FormCurveSparkline, FormDeltas, PerformanceIndexCard, PersonalBestsSection } from "@/components/player-insights";
+import { DuoSynergySection, EnemyCountersSection, FormCurveSparkline, FormDeltas, PerformanceIndexCard, PersonalBestsSection, PersonalTierListSection, RatingTrendSection } from "@/components/player-insights";
 import { PlayerActivity, PlayerChampionAnalytics, PlayerPerformance, PlayerPlayStyle, PlayerRoleBreakdown, type ChampionSort } from "@/components/player-analytics";
 import { masteryNeedsCatalog, PlayerMastery } from "@/components/player-mastery";
 import { PlayerRankHistory } from "@/components/player-rank-history";
@@ -226,6 +226,11 @@ export default async function PlayerPage({ searchParams }: {
   // Records and duo synergy run over the full stored sample (recent + older,
   // up to 100 games) and are labelled with that sample wherever they render.
   const bests = personalBests(matches);
+  // Wave 3 extras run over the same full stored sample as the records and
+  // duo sections, and carry that sample in their labels.
+  const counters = enemyChampionRecords(matches);
+  const tierList = personalTierList(matches);
+  const trend = ratingTrend(matches);
   const form = formCurve(insightWindow);
   const duoPartners = teammateRecords(matches).filter(record => record.games >= 2);
   const identifiedGames = matches.filter(match => (match.teammates ?? []).some(mate => mate.name && mate.tag)).length;
@@ -354,6 +359,9 @@ export default async function PlayerPage({ searchParams }: {
         <PlayerPerformance analytics={analytics} partial={incompleteHistory} />
         <PlayerActivity analytics={analytics} partial={incompleteHistory} />
         <DuoSynergySection partners={duoPartners} identifiedGames={identifiedGames} sampleGames={matches.length} />
+        <EnemyCountersSection counters={counters} />
+        <PersonalTierListSection tier={tierList} />
+        {trend && <RatingTrendSection trend={trend} />}
         {badges.length > 0 && <p className="meta">{badges.join(" · ")}</p>}
         {frequent.length > 0 && <p className="meta">Also on the same team recently · {frequent.map(([name,games]) => `${name} (${games} games)`).join(", ")}</p>}
       </details>
