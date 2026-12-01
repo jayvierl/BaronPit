@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { matchSectionId } from "@/lib/match-history";
-import type { FormComparison } from "@/lib/player-analytics";
-import type { DimensionScore, DuoPartner, FormCurve, PerformanceIndex, PersonalBest } from "@/lib/performance-index";
+import type { EnemyChampionRecords, FormComparison, PersonalTierList } from "@/lib/player-analytics";
+import type { DimensionScore, DuoPartner, FormCurve, PerformanceIndex, PersonalBest, RatingTrend } from "@/lib/performance-index";
 import styles from "./player-insights.module.css";
 
 const DIMENSION_FORMAT: Record<DimensionScore["key"], (value: number) => string> = {
@@ -206,6 +206,91 @@ export function DuoSynergySection({ partners, identifiedGames, sampleGames }: {
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+export function EnemyCountersSection({ counters }: { counters: EnemyChampionRecords }) {
+  if (!counters.records.length) return null;
+  return (
+    <section className={styles.panel} aria-labelledby="enemy-counters">
+      <h2 id="enemy-counters">Record vs enemy champions</h2>
+      <p className={styles.meta}>
+        {counters.coveredGames < counters.sampleGames
+          ? `Games with each champion on the enemy team, from the ${counters.coveredGames} of your ${counters.sampleGames} stored games with a full enemy team recorded. Only champions faced at least 3 times are listed. This counts enemy-team appearances, not lane matchups.`
+          : `Games with each champion on the enemy team, from all ${counters.sampleGames} stored games with a full enemy team recorded. Only champions faced at least 3 times are listed. This counts enemy-team appearances, not lane matchups.`}
+      </p>
+      <ul className={styles.deltas}>
+        {counters.records.map(record => (
+          <li key={record.id}>
+            <span>{record.name}</span>
+            <strong>{record.wins}W–{record.losses}L · {record.games} games against</strong>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export function PersonalTierListSection({ tier }: { tier: PersonalTierList }) {
+  if (!tier.entries.length) return null;
+  return (
+    <section className={styles.panel} aria-labelledby="personal-tier-list">
+      <h2 id="personal-tier-list">Your champions by your results</h2>
+      <p className={styles.meta}>
+        Champions with at least 3 games across your {tier.sampleGames} stored games, ordered by win rate.
+        This ranks your own history only — it is not a meta tier list. Averages use the games where each figure is stored.
+      </p>
+      <ul className={styles.bests}>
+        {tier.entries.map(entry => (
+          <li key={entry.id}>
+            <div className={styles.card}>
+            <small>{entry.name}</small>
+            <strong>{entry.winRate.value !== null ? `${Math.round(entry.winRate.value)}% win rate` : "—"}</strong>
+            <span>{entry.wins}W–{entry.losses}L · {entry.games} games</span>
+            {(entry.kda.value !== null || entry.rating.value !== null) && (
+              <span>
+                {entry.kda.value !== null && `${entry.kda.value.toFixed(2)} KDA`}
+                {entry.kda.value !== null && entry.rating.value !== null && " · "}
+                {entry.rating.value !== null && `${entry.rating.value.toFixed(1)} avg rating (${entry.rating.count} rated)`}
+              </span>
+            )}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+const trendDateFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+
+export function RatingTrendSection({ trend }: { trend: RatingTrend }) {
+  const width = 360;
+  const height = 64;
+  const gutter = 6;
+  const bins = trend.bins;
+  const x = (i: number) => gutter + ((width - 2 * gutter) * i) / Math.max(1, bins.length - 1);
+  const y = (rating: number) => height - gutter - ((height - 2 * gutter) * (rating - 1)) / 9;
+  const line = bins.map((bin, i) => `${x(i).toFixed(1)},${y(bin.average).toFixed(1)}`).join(" ");
+  const label = `Average Baron Match Rating by week across ${trend.ratedGames} rated games, oldest to newest.`;
+  return (
+    <section className={styles.panel} aria-labelledby="rating-trend">
+      <h2 id="rating-trend">Rating trend</h2>
+      <figure className={styles.form}>
+        <svg role="img" aria-label={label} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" className={styles.formPlot}>
+          {bins.length > 1 && <polyline points={line} className={styles.formLine} />}
+          {bins.map((bin, i) => (
+            <circle key={bin.weekStart} cx={x(i)} cy={y(bin.average)} r="3" className={styles.formWin}>
+              <title>{`Week of ${trendDateFormat.format(new Date(`${bin.weekStart}T00:00:00Z`))} · ${bin.average.toFixed(1)} average across ${bin.games} rated ${bin.games === 1 ? "game" : "games"}`}</title>
+            </circle>
+          ))}
+        </svg>
+        <figcaption className={styles.meta}>
+          Average match rating by week across {trend.ratedGames} rated games of your {trend.sampleGames} stored games.
+          {trend.unratedGames > 0 && ` ${trend.unratedGames} stored ${trend.unratedGames === 1 ? "game has" : "games have"} no rating and ${trend.unratedGames === 1 ? "is" : "are"} not counted.`}
+        </figcaption>
+      </figure>
     </section>
   );
 }

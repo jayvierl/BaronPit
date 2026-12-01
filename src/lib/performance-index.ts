@@ -350,6 +350,60 @@ export function formCurve(matches: readonly MatchSummary[]): FormCurve | null {
   return { points, average, lastFiveAvg, previousAvg, delta, sentence };
 }
 
+/* ---------------- Rating trend ---------------- */
+
+const TREND_DAY_MS = 86_400_000;
+
+export interface RatingTrendBin {
+  /** UTC Monday of the week, YYYY-MM-DD. */
+  weekStart: string;
+  /** Rated games in the week. */
+  games: number;
+  average: number;
+}
+
+export interface RatingTrend {
+  /** Chronological weekly bins; weeks with no rated game are absent, not zero. */
+  bins: RatingTrendBin[];
+  ratedGames: number;
+  /** Stored games with no usable rating (or no usable date) — never averaged in. */
+  unratedGames: number;
+  sampleGames: number;
+}
+
+function trendWeekStart(playedAt: number): number {
+  const date = new Date(playedAt);
+  const dayStart = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+  return dayStart - ((date.getUTCDay() + 6) % 7) * TREND_DAY_MS;
+}
+
+function trendDayLabel(time: number): string {
+  const date = new Date(time);
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}-${String(date.getUTCDate()).padStart(2, "0")}`;
+}
+
+/** Average Baron Match Rating per UTC week across the full stored sample.
+ * Unrated games are excluded from every average and reported separately;
+ * fewer than three rated games cannot support a trend and returns null. */
+export function ratingTrend(matches: readonly MatchSummary[], now = Date.now()): RatingTrend | null {
+  const weeks = new Map<number, number[]>();
+  let ratedGames = 0;
+  for (const match of matches) {
+    if (!validRating(match.performanceRating)) continue;
+    if (!isCount(match.playedAt) || match.playedAt <= 0 || match.playedAt > Math.min(now, 8.64e15)) continue;
+    const week = trendWeekStart(match.playedAt);
+    const ratings = weeks.get(week) ?? [];
+    ratings.push(match.performanceRating);
+    weeks.set(week, ratings);
+    ratedGames++;
+  }
+  if (ratedGames < 3) return null;
+  const bins = [...weeks].sort((a, b) => a[0] - b[0]).map(([week, ratings]) => ({
+    weekStart: trendDayLabel(week), games: ratings.length, average: mean(ratings)!,
+  }));
+  return { bins, ratedGames, unratedGames: matches.length - ratedGames, sampleGames: matches.length };
+}
+
 /* ---------------- Duo synergy ---------------- */
 
 export interface DuoPartner {

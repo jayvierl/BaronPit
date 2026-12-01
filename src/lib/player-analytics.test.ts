@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { buildPlayerAnalytics, formComparison, sessionPositions } from "./player-analytics";
+import { buildPlayerAnalytics, enemyChampionRecords, formComparison, personalTierList, sessionPositions } from "./player-analytics";
 import { EARLY_SURRENDER_REASON } from "./match-performance";
 import type { MatchSummary } from "./pure";
 
@@ -198,4 +198,66 @@ it("builds a day calendar across the actual stored range, gaps included", () => 
 it("leaves the calendar empty when no match carries a usable timestamp", () => {
   const sample = buildPlayerAnalytics([game(1, { playedAt: 0 }), game(2, { playedAt: -5 })], now);
   expect(sample.calendar).toEqual({ days: [], start: null, end: null, totalGames: 0, totalHours: 0, timedGames: 0 });
+});
+
+const rosterOf = (champions: string[]) => champions.map(champion => ({ champion }));
+const vsTeam = (...champions: string[]): Partial<MatchSummary> => ({
+  teams: { allies: rosterOf(["Ahri", "Vi", "Jinx", "Thresh", "LeeSin"]), opponents: rosterOf(champions) },
+});
+
+it("counts enemy-team appearances once per game, with the three-appearance floor and honest coverage", () => {
+  const result = enemyChampionRecords([
+    game(1, vsTeam("Zed", "Yasuo", "Lux", "Jinx", "Thresh")),
+    game(2, { win: false, ...vsTeam("Zed", "Yasuo", "Lux", "Jinx", "Thresh") }),
+    // The same champion listed twice in one roster still counts once.
+    game(3, vsTeam("Zed", "Zed", "Yasuo", "Lux", "Jinx")),
+    game(4, vsTeam("Yasuo", "Lux", "Jinx", "Thresh", "Vi")),
+    // No stored roster: unavailable evidence, never a zero-appearance game.
+    game(5),
+    // Customs sit outside the roster features even when a roster is stored.
+    game(6, { queueId: 0, ...vsTeam("Zed", "Yasuo", "Lux", "Jinx", "Thresh") }),
+    // A duplicate match id is one game, not two.
+    game(1, vsTeam("Zed", "Yasuo", "Lux", "Jinx", "Thresh")),
+  ]);
+  expect(result.sampleGames).toBe(6);
+  expect(result.coveredGames).toBe(4);
+  // Vi appears in 1 covered game and stays below the floor.
+  expect(result.records).toEqual([
+    { id: "Jinx", name: "Jinx", games: 4, wins: 3, losses: 1 },
+    { id: "Lux", name: "Lux", games: 4, wins: 3, losses: 1 },
+    { id: "Yasuo", name: "Yasuo", games: 4, wins: 3, losses: 1 },
+    { id: "Thresh", name: "Thresh", games: 3, wins: 2, losses: 1 },
+    { id: "Zed", name: "Zed", games: 3, wins: 2, losses: 1 },
+  ]);
+});
+
+it("returns no counter records when no stored game carries an enemy roster", () => {
+  const result = enemyChampionRecords([game(1), game(2), game(3)]);
+  expect(result).toEqual({ records: [], coveredGames: 0, sampleGames: 3 });
+});
+
+it("ranks the player's own champions by their own win rate, with a three-game floor", () => {
+  const result = personalTierList([
+    game(1, { champion: "Ahri", performanceRating: 8 }),
+    game(2, { champion: "Ahri", win: false, performanceRating: 6 }),
+    game(3, { champion: "Ahri" }),
+    game(4, { champion: "Ahri" }),
+    game(5, { champion: "Vi", role: "JUNGLE", win: false }),
+    game(6, { champion: "Vi", role: "JUNGLE", win: false }),
+    game(7, { champion: "Vi", role: "JUNGLE" }),
+    game(8, { champion: "Vi", role: "JUNGLE" }),
+    // Two games are below the floor and never ranked.
+    game(9, { champion: "Jinx", role: "BOTTOM" }),
+    game(10, { champion: "Jinx", role: "BOTTOM" }),
+  ]);
+  expect(result.sampleGames).toBe(10);
+  expect(result.entries.map(entry => entry.id)).toEqual(["Ahri", "Vi"]);
+  const ahri = result.entries[0];
+  expect(ahri).toMatchObject({ games: 4, wins: 3, losses: 1 });
+  expect(ahri.winRate).toEqual({ value: 75, count: 4 });
+  expect(ahri.kda).toEqual({ value: 6, count: 4 });
+  // Only the two rated Ahri games feed the rating average; unrated is excluded, not zero.
+  expect(ahri.rating).toEqual({ value: 7, count: 2 });
+  expect(result.entries[1]).toMatchObject({ id: "Vi", games: 4, wins: 2, losses: 2 });
+  expect(result.entries[1].rating).toEqual({ value: null, count: 0 });
 });
