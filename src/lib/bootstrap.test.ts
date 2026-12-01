@@ -13,7 +13,8 @@ it("brings an existing install forward atomically and retains its patch state",a
   const rows = await q`SELECT key,value FROM wp_meta ORDER BY key`;
   expect(rows).toContainEqual({key:"last_patch",value:"16.23.1"});
   expect(rows).toContainEqual({key:"schema_revision", value:"baron-profile-avatar-20261126-1"});
-  expect(rows).toContainEqual({key:"schema_generation", value:"10"});
+  expect(rows).toContainEqual({key:"schema_generation", value:"11"});
+  expect(await q`SELECT to_regclass('wp_match_timelines') IS NOT NULL AS installed`).toEqual([{installed:true}]);
   expect(await q`SELECT to_regclass('wp_mod_decisions') IS NOT NULL AS installed`).toEqual([{installed:true}]);
   expect(await q`SELECT to_regclass('wp_players_name_prefix_idx') IS NOT NULL AS players,
     to_regclass('wp_users_display_prefix_idx') IS NOT NULL AS people`).toEqual([{players:true,people:true}]);

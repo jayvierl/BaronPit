@@ -183,10 +183,45 @@ globalThis.fetch = async function fixtureFetch(input, init) {
     }
   }
   if (url.origin === "https://americas.api.riotgames.com" && url.pathname === "/lol/match/v5/matches/NA1_910000/timeline") {
-    return Response.json({ metadata: { matchId: "NA1_910000" }, info: { frames: [{ events: [
-      { type: "ELITE_MONSTER_KILL", monsterType: "DRAGON", killerTeamId: 100, timestamp: 754000 },
-      { type: "ELITE_MONSTER_KILL", monsterType: "BARON_NASHOR", killerTeamId: 200, timestamp: 1455000 },
-    ] }] } });
+    // Wave 2 fixture timeline: 27 minute frames with participant gold, one
+    // clustered teamfight (10:00), one objective fight at the dragon (12:34),
+    // and two deaths of participant 1 (10:00 outnumbered, 15:00 solo with a
+    // tower falling 40s later). The dragon/baron events keep the timestamps
+    // the objective-timeline demo journey asserts (12:34 Blue, 24:15).
+    const kill = (timestamp, killerId, victimId, assistingParticipantIds = []) =>
+      ({ type: "CHAMPION_KILL", timestamp, killerId, victimId, assistingParticipantIds, position: { x: 7000, y: 7000 } });
+    const eventsByFrame = new Map([
+      [10, [kill(600000, 6, 1, [7, 8]), kill(606000, 7, 3), kill(614000, 2, 6), kill(622000, 8, 4, [9]), kill(629000, 5, 8, [2])]],
+      [12, [kill(738000, 3, 9, [1]), kill(746000, 10, 2),
+        { type: "ELITE_MONSTER_KILL", monsterType: "DRAGON", killerTeamId: 100, timestamp: 754000 }]],
+      [15, [kill(900000, 9, 1),
+        { type: "BUILDING_KILL", buildingType: "TOWER_BUILDING", teamId: 100, timestamp: 940000 }]],
+      [24, [{ type: "ELITE_MONSTER_KILL", monsterType: "BARON_NASHOR", killerTeamId: 200, timestamp: 1455000 }]],
+    ]);
+    const frames = Array.from({ length: 27 }, (_, minute) => ({
+      timestamp: minute * 60000,
+      participantFrames: Object.fromEntries(Array.from({ length: 10 }, (_, index) => {
+        const participant = index + 1;
+        const teamBonus = participant <= 5 ? Math.max(0, 150 - Math.max(0, minute - 10) * 12) : Math.max(0, minute - 10) * 16;
+        return [String(participant), { totalGold: 250 + minute * 262 + participant * 9 + teamBonus }];
+      })),
+      events: eventsByFrame.get(minute) ?? [],
+    }));
+    return Response.json({ metadata: { matchId: "NA1_910000", participants: ["fixture-profile-depth",
+      ...Array.from({ length: 9 }, (_, i) => `fixture-p${i + 2}`)] },
+      info: { participants: Array.from({ length: 10 }, (_, index) => ({
+        participantId: index + 1, teamId: index < 5 ? 100 : 200 })), frames } });
+  }
+  if (url.origin === "https://americas.api.riotgames.com" && url.pathname === "/lol/match/v5/matches/NA1_910000") {
+    // Match-V5 detail for the Wave 2 roster map: participant 1 is the seeded
+    // depth player (Nami, team 100); champions mirror the stored snapshot.
+    const champions = ["Nami", "Ashe", "Ahri", "Amumu", "Garen", "Lulu", "Jinx", "Katarina", "Warwick", "Darius"];
+    return Response.json({ metadata: { matchId: "NA1_910000", participants: ["fixture-profile-depth",
+      ...Array.from({ length: 9 }, (_, i) => `fixture-p${i + 2}`)] },
+      info: { participants: champions.map((championName, index) => ({
+        participantId: index + 1, puuid: index === 0 ? "fixture-profile-depth" : `fixture-p${index + 1}`,
+        teamId: index < 5 ? 100 : 200, championName })),
+        teams: [{ teamId: 100, win: true }, { teamId: 200, win: false }] } });
   }
   if (url.hostname === "ddragon.leagueoflegends.com") {
     if (url.pathname === "/api/versions.json") return Response.json(["16.23.1"]);

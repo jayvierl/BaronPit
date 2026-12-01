@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { matchSectionId } from "@/lib/match-history";
 import type { FormComparison } from "@/lib/player-analytics";
-import type { DimensionScore, FormCurve, PerformanceIndex, PersonalBest } from "@/lib/performance-index";
+import type { DimensionScore, DuoPartner, FormCurve, PerformanceIndex, PersonalBest } from "@/lib/performance-index";
 import styles from "./player-insights.module.css";
 
 const DIMENSION_FORMAT: Record<DimensionScore["key"], (value: number) => string> = {
@@ -61,6 +61,9 @@ export function PersonalBestsStrip({ bests, bestBaseHref }: { bests: PersonalBes
             <small>{best.label}</small>
             <strong>{best.value}</strong>
             <span>{best.champion} · {best.win ? "Victory" : "Defeat"}</span>
+            {best.coverage && best.coverage.measured < best.coverage.sample && (
+              <span>across {best.coverage.measured} of your {best.coverage.sample} stored {best.coverage.basis}</span>
+            )}
           </>
         );
         return (
@@ -75,11 +78,13 @@ export function PersonalBestsStrip({ bests, bestBaseHref }: { bests: PersonalBes
   );
 }
 
-export function PerformanceIndexCard({ index, bests, bestBaseHref, partial }: {
+export function PerformanceIndexCard({ index, bests, bestBaseHref, partial, bestsSampleGames }: {
   index: PerformanceIndex;
   bests: PersonalBest[];
   bestBaseHref: string;
   partial?: boolean;
+  /** Stored games the bests were counted over — wider than the index window. */
+  bestsSampleGames?: number;
 }) {
   const scope = partial ? "recent available games" : `last ${index.games} games`;
   return (
@@ -118,6 +123,9 @@ export function PerformanceIndexCard({ index, bests, bestBaseHref, partial }: {
       {bests.length > 0 && (
         <>
           <h3>Personal bests</h3>
+          {bestsSampleGames !== undefined && bestsSampleGames > index.games && (
+            <p className={styles.meta}>Counted across all {bestsSampleGames} stored games, not just the index window above.</p>
+          )}
           <PersonalBestsStrip bests={bests} bestBaseHref={bestBaseHref} />
         </>
       )}
@@ -156,17 +164,48 @@ export function FormDeltas({ comparison }: { comparison: FormComparison }) {
   );
 }
 
-export function PersonalBestsSection({ bests, bestBaseHref, partial }: {
+export function PersonalBestsSection({ bests, bestBaseHref, partial, sampleGames }: {
   bests: PersonalBest[];
   bestBaseHref: string;
   partial?: boolean;
+  /** Stored games the records were counted over (recent + older sample). */
+  sampleGames?: number;
 }) {
   if (!bests.length) return null;
   return (
     <section className={styles.panel} aria-labelledby="personal-bests">
       <h2 id="personal-bests">Personal bests</h2>
-      <p className={styles.meta}>Records inside the {partial ? "recent available games" : "last 20 games"}.</p>
+      <p className={styles.meta}>{sampleGames !== undefined
+        ? `Records across ${partial ? "the" : "all"} ${sampleGames} stored ${sampleGames === 1 ? "game" : "games"} in this record.`
+        : `Records inside the ${partial ? "recent available games" : "last 20 games"}.`}</p>
       <PersonalBestsStrip bests={bests} bestBaseHref={bestBaseHref} />
+    </section>
+  );
+}
+
+export function DuoSynergySection({ partners, identifiedGames, sampleGames }: {
+  partners: DuoPartner[];
+  /** Stored games where at least one teammate is identified by name and tag. */
+  identifiedGames: number;
+  sampleGames: number;
+}) {
+  if (!partners.length) return null;
+  return (
+    <section className={styles.panel} aria-labelledby="duo-synergy">
+      <h2 id="duo-synergy">Duo synergy</h2>
+      <p className={styles.meta}>
+        {identifiedGames < sampleGames
+          ? `Records with teammates met at least twice, from the ${identifiedGames} of ${sampleGames} stored games where teammates are identified by name and tag. Teammates stored without a tag are not counted.`
+          : `Records with teammates met at least twice. Teammates are identified by name and tag in all ${sampleGames} stored games.`}
+      </p>
+      <ul className={styles.deltas}>
+        {partners.map(partner => (
+          <li key={`${partner.name}#${partner.tag}`}>
+            <span>{partner.name}#{partner.tag}</span>
+            <strong>{partner.wins}W–{partner.losses}L · {partner.games} games together</strong>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

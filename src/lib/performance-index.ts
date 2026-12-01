@@ -234,25 +234,41 @@ export function buildPerformanceIndex(matches: readonly MatchSummary[], pool: re
 /* ---------------- Personal bests ---------------- */
 
 export interface PersonalBest {
-  key: "rating" | "kills" | "farming" | "kda" | "streak";
+  key: "rating" | "kills" | "damage" | "farming" | "kda" | "fastest" | "streak";
   label: string;
   value: string;
   champion: string;
   win: boolean;
   matchId: string;
+  /** Set when the underlying field is stored for only part of the sample:
+   * how many of the sampled games actually carry the measurement, and what
+   * the measurement is called. A record with zero coverage never renders. */
+  coverage?: { measured: number; sample: number; basis: string };
 }
 
+/** Records over whatever window the caller passes — the player page passes
+ * the full stored sample (recent + older, up to 100 games), so every label
+ * must name that sample rather than imply a complete career record. */
 export function personalBests(matches: readonly MatchSummary[]): PersonalBest[] {
   const bests: PersonalBest[] = [];
   const rated = matches.filter(match => validRating(match.performanceRating));
   if (rated.length) {
     const best = rated.reduce((top, match) => (match.performanceRating! > top.performanceRating! ? match : top));
-    bests.push({ key: "rating", label: "Best match rating", value: best.performanceRating!.toFixed(1), champion: best.champion, win: best.win, matchId: best.matchId });
+    bests.push({ key: "rating", label: "Best match rating", value: best.performanceRating!.toFixed(1), champion: best.champion, win: best.win, matchId: best.matchId,
+      coverage: { measured: rated.length, sample: matches.length, basis: "games with a rating" } });
   }
   const scored = matches.filter(match => isCount(match.kills));
   if (scored.length) {
     const best = scored.reduce((top, match) => (match.kills > top.kills ? match : top));
     bests.push({ key: "kills", label: "Most kills", value: `${best.kills} kills`, champion: best.champion, win: best.win, matchId: best.matchId });
+  }
+  // Damage is only stored on snapshots written with damageVersion 1; older
+  // stored games carry no damage figure at all (unavailable, not zero).
+  const damaged = matches.filter(match => match.damageVersion === 1 && isCount(match.damage));
+  if (damaged.length) {
+    const best = damaged.reduce((top, match) => (match.damage! > top.damage! ? match : top));
+    bests.push({ key: "damage", label: "Most damage", value: `${best.damage!.toLocaleString("en-US")} damage`, champion: best.champion, win: best.win, matchId: best.matchId,
+      coverage: { measured: damaged.length, sample: matches.length, basis: "games with damage data" } });
   }
   const farmed = matches.filter(match => isCount(match.cs) && isCount(match.durationSec) && match.durationSec >= 300);
   if (farmed.length) {
@@ -269,6 +285,15 @@ export function personalBests(matches: readonly MatchSummary[]): PersonalBest[] 
         champion: best.champion, win: best.win, matchId: best.matchId,
       });
     }
+  }
+  const timedWins = matches.filter(match => match.win && isCount(match.durationSec) && match.durationSec >= 300);
+  if (timedWins.length) {
+    const best = timedWins.reduce((top, match) => (match.durationSec < top.durationSec ? match : top));
+    bests.push({
+      key: "fastest", label: "Fastest win",
+      value: `${Math.floor(best.durationSec / 60)}m ${String(best.durationSec % 60).padStart(2, "0")}s`,
+      champion: best.champion, win: true, matchId: best.matchId,
+    });
   }
   // Longest win streak in the window, walked oldest → newest.
   let run = 0, longest = 0, longestEnd: MatchSummary | null = null;

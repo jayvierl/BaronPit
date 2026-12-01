@@ -26,10 +26,12 @@ export function olderMatchHref(base: string, page: number, matchId?: string) {
   return url.pathname + url.search + url.hash;
 }
 
-export function matchFilterPath(base: string, queue: string, champion: string, role = "") {
+export function matchFilterPath(base: string, queue: string, champion: string, role = "", patch = "", result = "") {
   const url = new URL(base, "https://profile.invalid");
   if (queue) url.searchParams.set("queue", queue);
   if (champion) url.searchParams.set("champion", champion);
   if (role) url.searchParams.set("role", role);
+  if (patch) url.searchParams.set("patch", patch);
+  if (result) url.searchParams.set("result", result);
   return url.pathname + url.search;
 }

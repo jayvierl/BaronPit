@@ -24,6 +24,11 @@ it("labels partial results, fractional class tags and UTC activity without claim
   expect(activity).toContain("Match end times in UTC");
   expect(activity).toContain("Hour-by-hour results (UTC)");
   expect(activity).toMatch(/3 PM<\/span>[\s\S]*?1 game · 1W · 100% WR/);
+  // The single game (6/2/5) carries an aggregate KDA of 5.5 into its bins.
+  expect(activity).toContain("avg KDA 5.5");
+  expect(activity).toContain("Session position");
+  expect(activity).toContain("1 session across 1 game with usable start times.");
+  expect(activity).toMatch(/Game 1<\/span>[\s\S]*?1 game · 1W · 100% WR/);
 });
 
 it("renders a sortable champion table with rating averages, sparklines and honest damage gaps", () => {

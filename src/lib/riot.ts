@@ -172,6 +172,20 @@ export async function readRiotTimeline(matchId: string) {
   return riotJson(`https://${regionFor(platform)}.api.riotgames.com/lol/match/v5/matches/${encodeURIComponent(matchId)}/timeline`);
 }
 
+/**
+ * One Match-V5 detail read for the distilled-timeline roster map. It draws
+ * from the same "riot:public-timelines" window as readRiotTimeline, so a
+ * timeline + detail pair never exceeds the existing 8/min public budget.
+ */
+export async function readRiotMatchDetail(matchId: string) {
+  const platform = matchRegion(matchId);
+  const k = key();
+  if (!platform || !k) return { status: 503, body: null };
+  const [cooldown] = await q`SELECT 1 FROM wp_action_windows WHERE bucket=${throttleBucket(k)} AND expires_at>now()`;
+  if (cooldown || retryAt() || !await consumeWindow("riot:public-timelines", 8, 1)) return { status: 429, body: null };
+  return riotJson(`https://${regionFor(platform)}.api.riotgames.com/lol/match/v5/matches/${encodeURIComponent(matchId)}`);
+}
+
 function normalizedMastery(raw: unknown, fetchedAt: unknown): ChampionMastery | undefined {
   if (!Array.isArray(raw) || typeof fetchedAt !== "string" || !Number.isFinite(Date.parse(fetchedAt))) return undefined;
   const champions: ChampionMastery["champions"] = [];

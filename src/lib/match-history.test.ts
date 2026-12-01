@@ -59,6 +59,38 @@ it("keeps remakes and early surrenders listed but out of the record and win rate
   expect(onlyRemake).toMatchObject({ wins: 0, losses: 0, winRate: null, excluded: 1 });
 });
 
+it("filters by patch newest-first and reports games with no patch recorded", () => {
+  const games = [
+    { ...game("5", "Ashe", 420), gamePatch: "16.23" },
+    { ...game("4", "Ashe", 420, false), gamePatch: "16.22" },
+    { ...game("3", "Vi", 420), gamePatch: "16.23" },
+    { ...game("2", "Vi", 420) },
+    { ...game("1", "Vi", 450), gamePatch: "15.9" },
+  ];
+  expect(recentMatchHistory(games).patches).toEqual(["16.23", "16.22", "15.9"]);
+  const stats = recentMatchHistory(games, "", "", "", "16.23");
+  expect(stats).toMatchObject({ patch: "16.23", missingPatch: 1, wins: 2, losses: 0 });
+  expect(stats.matches.map(m => m.matchId)).toEqual(["5", "3"]);
+  // A well-formed patch outside the sample stays an active, empty filter.
+  expect(recentMatchHistory(games, "", "", "", "16.20")).toMatchObject({ patch: "16.20", matches: [], missingPatch: 1, winRate: null });
+  expect(recentMatchHistory(games, "", "", "", "16.234")).toMatchObject({ patch: "", sampleSize: 5 });
+  expect(recentMatchHistory(games, "", "", "", "abc")).toMatchObject({ patch: "", sampleSize: 5 });
+});
+
+it("filters by result on its own and combined with patch", () => {
+  const games = [game("3", "Ashe", 420), game("2", "Ashe", 420, false), game("1", "Vi", 450)];
+  const wins = recentMatchHistory(games, "", "", "", "", "win");
+  expect(wins).toMatchObject({ result: "win", wins: 2, losses: 0, winRate: 100 });
+  expect(wins.matches.map(m => m.matchId)).toEqual(["3", "1"]);
+  expect(recentMatchHistory(games, "", "", "", "", "loss").matches.map(m => m.matchId)).toEqual(["2"]);
+  expect(recentMatchHistory(games, "", "", "", "", "draw")).toMatchObject({ result: "", sampleSize: 3 });
+  const patched = [
+    { ...game("3", "Ashe", 420), gamePatch: "16.23" },
+    { ...game("2", "Ashe", 420, false), gamePatch: "16.23" },
+  ];
+  expect(recentMatchHistory(patched, "", "", "", "16.23", "loss").matches.map(m => m.matchId)).toEqual(["2"]);
+});
+
 it("filters ranked games across Solo/Duo and Flex while preserving champion selection", () => {
   const sample = [game("a","Ashe",420), game("b","Ashe",450), game("c","Ashe",440,false), game("d","Vi",440)];
   expect(recentMatchHistory(sample, "ranked", "ashe")).toMatchObject({

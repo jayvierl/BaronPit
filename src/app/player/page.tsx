@@ -14,9 +14,9 @@ import { ChampionSummary } from "./champion-summary";
 import styles from "./history.module.css";
 import profileStyles from "./profile.module.css";
 import { buildPlayerAnalytics, formComparison } from "@/lib/player-analytics";
-import { buildPerformanceIndex, duoSynergy, formCurve, personalBests, type PoolGame } from "@/lib/performance-index";
+import { buildPerformanceIndex, formCurve, personalBests, teammateRecords, type PoolGame } from "@/lib/performance-index";
 import { performancePool } from "@/lib/performance-pool";
-import { FormCurveSparkline, FormDeltas, PerformanceIndexCard, PersonalBestsSection } from "@/components/player-insights";
+import { DuoSynergySection, FormCurveSparkline, FormDeltas, PerformanceIndexCard, PersonalBestsSection } from "@/components/player-insights";
 import { PlayerActivity, PlayerChampionAnalytics, PlayerPerformance, PlayerPlayStyle, PlayerRoleBreakdown, type ChampionSort } from "@/components/player-analytics";
 import { masteryNeedsCatalog, PlayerMastery } from "@/components/player-mastery";
 import { PlayerRankHistory } from "@/components/player-rank-history";
@@ -59,7 +59,7 @@ const PLAYER_METADATA: Metadata = {
 export const metadata: Metadata = PLAYER_METADATA;
 
 export default async function PlayerPage({ searchParams }: {
-  searchParams: Promise<{ platform?: string; riotId?: string; name?: string; tag?: string; force?: string; match?: string; older?: string; queue?: string; champion?: string; role?: string; csort?: string; cdir?: string; from?: string; fromPlayer?: string; fromDiscussion?: string; timeline?: string; via?: string; playerKey?: string; review?: string }>;
+  searchParams: Promise<{ platform?: string; riotId?: string; name?: string; tag?: string; force?: string; match?: string; older?: string; queue?: string; champion?: string; role?: string; patch?: string; result?: string; csort?: string; cdir?: string; from?: string; fromPlayer?: string; fromDiscussion?: string; timeline?: string; via?: string; playerKey?: string; review?: string }>;
 }) {
   const sp = await searchParams;
   const platform = sp.platform && isPlatform(sp.platform) ? sp.platform : "na1";
@@ -161,7 +161,7 @@ export default async function PlayerPage({ searchParams }: {
   const canOpenMatchContext = !partial && user !== undefined;
   const badges = earnedBadges(snap);
   const streak = partial ? null : currentWinStreak(snap, player.fetchedAt);
-  const history = recentMatchHistory(matches, sp.queue, sp.champion, sp.role);
+  const history = recentMatchHistory(matches, sp.queue, sp.champion, sp.role, sp.patch, sp.result);
   const publicSample = gameCount(history.sampleSize, "public");
   const latest = history.matches.slice(0, MATCH_DETAIL_LIMIT);
   // Team form covers exactly the rows that can render a scoreboard: the
@@ -176,7 +176,7 @@ export default async function PlayerPage({ searchParams }: {
     // match date. Any failure simply leaves the board rank-free.
     loadParticipantRanks(teamFormTargets, player.platform, player.puuid).catch(() => new Map()),
   ]);
-  const filtered = Boolean(history.queue || history.champion || history.role);
+  const filtered = Boolean(history.queue || history.champion || history.role || history.patch || history.result);
   const championSort: ChampionSort | undefined = sp.csort || sp.cdir ? {
     key: (["games", "winrate", "kda", "cs", "rating", "damage"] as const).find(key => key === sp.csort) ?? "games",
     dir: sp.cdir === "asc" ? "asc" : "desc",
@@ -193,6 +193,8 @@ export default async function PlayerPage({ searchParams }: {
   if (history.queue) route.searchParams.set("queue", history.queue);
   if (history.champion) route.searchParams.set("champion", history.champion);
   if (history.role) route.searchParams.set("role", history.role);
+  if (history.patch) route.searchParams.set("patch", history.patch);
+  if (history.result) route.searchParams.set("result", history.result);
   if (championSort) {
     route.searchParams.set("csort", championSort.key);
     route.searchParams.set("cdir", championSort.dir);
@@ -203,7 +205,7 @@ export default async function PlayerPage({ searchParams }: {
   if (championSort) championSort.base = refreshHref;
   const historyHref = `${lookupHref}#match-history`;
   // The form strip reflects the same filtered sample the history shows.
-  const formPath = filtered ? matchFilterPath(lookupHref, history.queue, history.champion, history.role)
+  const formPath = filtered ? matchFilterPath(lookupHref, history.queue, history.champion, history.role, history.patch, history.result)
     : sp.match || sp.older ? lookupHref : "";
 
   // Match history establishes shared games only. Older snapshots have names without tags.
@@ -214,15 +216,19 @@ export default async function PlayerPage({ searchParams }: {
     for (const id of teammates) mateCounts.set(id,(mateCounts.get(id) ?? 0) + 1);
   }
   const frequent = [...mateCounts].filter(([,games]) => games >= 2);
-  // Retention layer over the same last-20 window. The percentile pool is a
-  // cached sample of other stored snapshots; any failure simply hides the
-  // index — bests, form and duo records are computed from this player alone.
+  // Retention layer: the index and form curve stay on the last-20 window.
+  // The percentile pool is a cached sample of other stored snapshots; any
+  // failure simply hides the index — bests and duo records are computed from
+  // this player alone.
   const insightWindow = matches.slice(0, 20);
   const pool: PoolGame[] = await performancePool(user?.id ?? null).catch(() => []);
   const performanceIndex = buildPerformanceIndex(insightWindow, pool);
-  const bests = personalBests(insightWindow);
+  // Records and duo synergy run over the full stored sample (recent + older,
+  // up to 100 games) and are labelled with that sample wherever they render.
+  const bests = personalBests(matches);
   const form = formCurve(insightWindow);
-  const duo = duoSynergy(insightWindow);
+  const duoPartners = teammateRecords(matches).filter(record => record.games >= 2);
+  const identifiedGames = matches.filter(match => (match.teammates ?? []).some(mate => mate.name && mate.tag)).length;
   const comparison = formComparison(matches);
   return (
     <div className={`player-page ${profileStyles.profile}`}>
@@ -264,13 +270,13 @@ export default async function PlayerPage({ searchParams }: {
           <h2 id="match-history" className={styles.heading}>Match history</h2>
           {history.sampleSize > 0 && <nav aria-label="Quick queue filters" className={styles.quickFilters}>
             {[["", "All"], ["ranked", "Ranked"]].map(([queue, label]) => (
-              <Link key={label} href={matchFilterPath(lookupHref, queue, history.champion, history.role) + "#match-history"}
+              <Link key={label} href={matchFilterPath(lookupHref, queue, history.champion, history.role, history.patch, history.result) + "#match-history"}
                 aria-current={history.queue === queue ? "page" : undefined} prefetch={false}>{label}</Link>
             ))}
           </nav>}
           {history.sampleSize > 0 && <details className={styles.filterDisclosure} open={filtered || undefined}>
             <summary>Filters</summary>
-              <Form action="/player#match-history" className={styles.filters} key={JSON.stringify([platform, player.gameName, player.tagLine, history.queue, history.champion, history.role])}>
+              <Form action="/player#match-history" className={styles.filters} key={JSON.stringify([platform, player.gameName, player.tagLine, history.queue, history.champion, history.role, history.patch, history.result])}>
                 <input type="hidden" name="platform" value={platform}/>
                 <input type="hidden" name="riotId" value={player.gameName + "#" + player.tagLine}/>
                 {sp.via === "mention" && sp.playerKey && <>
@@ -295,6 +301,16 @@ export default async function PlayerPage({ searchParams }: {
                   {history.role && !(history.roles as readonly string[]).includes(history.role) && <option value={history.role}>{matchRoleLabel(history.role)} · outside this sample</option>}
                   {history.roles.map(r => <option key={r} value={r}>{matchRoleLabel(r)}</option>)}
                 </select></label>
+                <label>Patch<select name="patch" defaultValue={history.patch}>
+                  <option value="">All patches</option>
+                  {history.patch && !history.patches.includes(history.patch) && <option value={history.patch}>Outside this sample</option>}
+                  {history.patches.map(p => <option key={p} value={p}>{p}</option>)}
+                </select></label>
+                <label>Result<select name="result" defaultValue={history.result}>
+                  <option value="">All results</option>
+                  <option value="win">Wins</option>
+                  <option value="loss">Losses</option>
+                </select></label>
                 <button className="btn secondary small">Apply</button>
               </Form>
           </details>}
@@ -305,17 +321,18 @@ export default async function PlayerPage({ searchParams }: {
             {" · "}{history.wins}W–{history.losses}L · {history.winRate}% win rate
           </>}
           {history.excluded > 0 && <> · {history.excluded} remake or early surrender {history.excluded === 1 ? "game" : "games"} not counted</>}
+          {history.patch && history.missingPatch > 0 && <> · {history.missingPatch} {history.missingPatch === 1 ? "game" : "games"} in this sample {history.missingPatch === 1 ? "has" : "have"} no patch recorded and {history.missingPatch === 1 ? "is" : "are"} not shown</>}
           {filtered && <Link href={historyHref} className={styles.reset}>Clear filters</Link>}
         </p>}
         {history.sampleSize === 0 && !discussionId && <p className="meta">{partial ? "Riot couldn’t provide recent public games for this lookup." : "No recent public games in this lookup."}</p>}
         {latest.length > 0 && (
           <LatestGames matches={latest} patch={patch} platform={player.platform} riotId={`${player.gameName}#${player.tagLine}`}
             persisted={canOpenMatchContext} lookupHref={lookupHref} teamForms={teamForms} participantRanks={participantRanks}
-            queueFilter={history.queue} championFilter={history.champion} roleFilter={history.role} rawMatch={sp.match} showTimeline={sp.timeline === "objectives"}/>
+            queueFilter={history.queue} championFilter={history.champion} roleFilter={history.role} patchFilter={history.patch} resultFilter={history.result} rawMatch={sp.match} showTimeline={sp.timeline === "objectives" || sp.timeline === "moments"} timelineMode={sp.timeline === "moments" ? "moments" : "objectives"}/>
         )}
         <OlderGames matches={history.matches} patch={patch} platform={player.platform} riotId={`${player.gameName}#${player.tagLine}`} persisted={canOpenMatchContext} lookupHref={lookupHref}
           teamForms={teamForms} participantRanks={participantRanks}
-          rawPage={sp.older} rawMatch={sp.match} showTimeline={sp.timeline === "objectives"} queueFilter={history.queue} championFilter={history.champion} roleFilter={history.role}/>
+          rawPage={sp.older} rawMatch={sp.match} showTimeline={sp.timeline === "objectives" || sp.timeline === "moments"} timelineMode={sp.timeline === "moments" ? "moments" : "objectives"} queueFilter={history.queue} championFilter={history.champion} roleFilter={history.role} patchFilter={history.patch} resultFilter={history.result}/>
 
         {history.sampleSize > 0 && <details className={styles.ratingGuide}>
           <summary>How match ratings work</summary>
@@ -329,15 +346,15 @@ export default async function PlayerPage({ searchParams }: {
       <details className={profileStyles.disclosure}>
         <summary>Insights</summary>
         {performanceIndex
-          ? <PerformanceIndexCard index={performanceIndex} bests={bests} bestBaseHref={lookupHref} partial={partial} />
-          : <PersonalBestsSection bests={bests} bestBaseHref={lookupHref} partial={partial} />}
+          ? <PerformanceIndexCard index={performanceIndex} bests={bests} bestBaseHref={lookupHref} partial={partial} bestsSampleGames={matches.length} />
+          : <PersonalBestsSection bests={bests} bestBaseHref={lookupHref} partial={partial} sampleGames={matches.length} />}
         {form && <FormCurveSparkline form={form} />}
         <FormDeltas comparison={comparison} />
         <PlayerRoleBreakdown analytics={analytics} partial={incompleteHistory} />
         <PlayerPerformance analytics={analytics} partial={incompleteHistory} />
         <PlayerActivity analytics={analytics} partial={incompleteHistory} />
+        <DuoSynergySection partners={duoPartners} identifiedGames={identifiedGames} sampleGames={matches.length} />
         {badges.length > 0 && <p className="meta">{badges.join(" · ")}</p>}
-        {duo && <p className="meta">Duo record · You + {duo.name}#{duo.tag}: {duo.wins}W–{duo.losses}L together across {duo.games} recent games</p>}
         {frequent.length > 0 && <p className="meta">Also on the same team recently · {frequent.map(([name,games]) => `${name} (${games} games)`).join(", ")}</p>}
       </details>
       <details className={profileStyles.disclosure}>

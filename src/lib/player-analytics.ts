@@ -117,21 +117,74 @@ function addShare(counts: Map<string, number>, name: string, amount: number) {
   counts.set(name, (counts.get(name) ?? 0) + amount);
 }
 
+export type ActivityBin = GameRecord & { kda: Metric; rating: Metric };
+
+/** Per-bin performance beside the W/L record: aggregate KDA over the games
+ * that carry a scoreline, and the average match rating over rated games.
+ * Unmeasured stays null — never a zero dressed up as a measurement. */
+function binPerformance(binMatches: readonly MatchSummary[]): { kda: Metric; rating: Metric } {
+  const ratings = binMatches.flatMap(match => validRating(match.performanceRating) ? [match.performanceRating] : []);
+  return { kda: performance(binMatches).kda, rating: average(ratings) };
+}
+
 function activityCounts(matches: readonly MatchSummary[], now: number) {
-  const days = weekdayNames.map(name => ({ name, ...gameRecord(0, 0) }));
-  const hours = Array.from({ length: 24 }, (_, hour) => ({ hour, ...gameRecord(0, 0) }));
+  const dayMatches: MatchSummary[][] = weekdayNames.map(() => []);
+  const hourMatches: MatchSummary[][] = Array.from({ length: 24 }, () => []);
   let knownTimes = 0;
   for (const match of matches) {
     if (!timeKnown(match.playedAt, now)) continue;
     const date = new Date(match.playedAt);
     knownTimes++;
-    for (const bin of [days[(date.getUTCDay() + 6) % 7], hours[date.getUTCHours()]]) {
-      bin.games++;
-      if (match.win) bin.wins++;
-      else bin.losses++;
-    }
+    dayMatches[(date.getUTCDay() + 6) % 7].push(match);
+    hourMatches[date.getUTCHours()].push(match);
   }
+  const toBin = (binMatches: MatchSummary[]) => ({
+    ...gameRecord(binMatches.filter(match => match.win).length, binMatches.length),
+    ...binPerformance(binMatches),
+  });
+  const days = weekdayNames.map((name, index) => ({ name, ...toBin(dayMatches[index]) }));
+  const hours = hourMatches.map((binMatches, hour) => ({ hour, ...toBin(binMatches) }));
   return { days, hours, knownTimes };
+}
+
+const SESSION_GAP_MS = 4 * 60 * 60 * 1000;
+
+export type SessionBucketKey = "first" | "early" | "deep";
+export type SessionBucket = ActivityBin & { key: SessionBucketKey; label: string };
+export type SessionPositions = { buckets: SessionBucket[]; sessions: number; timedGames: number };
+
+/** Where each game sat inside its sitting: game 1, games 2–3, or game 4+ of
+ * a session. Sessions split when more than four hours pass between one
+ * game's end and the next game's start. Start is Riot's startedAt when the
+ * snapshot carries it, else the end time minus the game length; games with
+ * neither a usable start nor end are left out and reported via timedGames. */
+export function sessionPositions(matches: readonly MatchSummary[], now = Date.now()): SessionPositions {
+  const timed: { start: number; end: number; match: MatchSummary }[] = [];
+  for (const match of matches) {
+    const durationMs = measuredCount(match.durationSec) && match.durationSec > 0 ? match.durationSec * 1000 : null;
+    let start: number | null = null;
+    if (timeKnown(match.startedAt, now)) start = match.startedAt;
+    else if (timeKnown(match.playedAt, now) && durationMs !== null) start = match.playedAt - durationMs;
+    if (start === null) continue;
+    const end = timeKnown(match.playedAt, now) ? match.playedAt : start + (durationMs ?? 0);
+    timed.push({ start, end: Math.max(end, start), match });
+  }
+  timed.sort((a, b) => a.start - b.start || a.end - b.end);
+  const groups: Record<SessionBucketKey, MatchSummary[]> = { first: [], early: [], deep: [] };
+  let sessions = 0, position = 0, previousEnd = -Infinity;
+  for (const entry of timed) {
+    if (entry.start - previousEnd > SESSION_GAP_MS) { sessions++; position = 0; }
+    position++;
+    groups[position === 1 ? "first" : position <= 3 ? "early" : "deep"].push(entry.match);
+    previousEnd = Math.max(previousEnd, entry.end);
+  }
+  const labels: Record<SessionBucketKey, string> = { first: "Game 1", early: "Games 2–3", deep: "Game 4+" };
+  const buckets = (Object.keys(labels) as SessionBucketKey[]).map(key => {
+    const binMatches = groups[key];
+    return { key, label: labels[key],
+      ...gameRecord(binMatches.filter(match => match.win).length, binMatches.length), ...binPerformance(binMatches) };
+  });
+  return { buckets, sessions, timedGames: timed.length };
 }
 
 function timeKnown(value: unknown, now: number): value is number {
@@ -269,6 +322,7 @@ export function buildPlayerAnalytics(matches: readonly MatchSummary[], now = Dat
     weekStart, asOf: now,
     performance: { latest: performance(sample.slice(0, RECENT_MATCHES)), earlier: performance(sample.slice(RECENT_MATCHES)) },
     activity: activityCounts(sample, now),
+    sessions: sessionPositions(sample, now),
     calendar: activityCalendar(sample, now),
   };
 }
