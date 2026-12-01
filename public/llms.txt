@@ -1,0 +1,20 @@
+# Baron Pit
+
+> Baron Pit (https://baronpit.com) is a social community for League of Legends players: public player lookups with ranked stats and match history, match discussion, champion rooms, community polls, and ranked duo finding. Player and match data comes from the Riot Games API.
+
+## Main sections
+
+- [Home / community feed](https://baronpit.com/): the community feed with posts, polls, and the Daily Call.
+- [Player lookup](https://baronpit.com/player): public player pages with ranked record by queue and up to 100 recent matches in supported public queues.
+- [Champions](https://baronpit.com/champions): a page for every champion, with community discussion.
+- [Items](https://baronpit.com/items): browse items, with community discussion.
+- [Rooms](https://baronpit.com/rooms): broad community rooms plus a room for every champion.
+- [Questions](https://baronpit.com/questions): community questions and answers.
+- [Pilot](https://baronpit.com/pilot): the community pilot program.
+- [Safety](https://baronpit.com/safety): community safety and moderation information.
+
+## Notes
+
+- Sign-in is passwordless (magic link or 6-digit email code).
+- Guests can vote in community polls without an account.
+- Baron Pit is a fan-made community project and is not affiliated with or endorsed by Riot Games.
