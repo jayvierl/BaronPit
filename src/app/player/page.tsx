@@ -28,7 +28,8 @@ import { latestRankedMatch } from "@/lib/match-review";
 import { q } from "@/lib/db";
 import { publicRiotOwner } from "@/lib/player-insights";
 import { visibleChampionRoomSlugs } from "@/lib/rooms";
-import { playerStatsHref, splitRiotId } from "@/lib/platforms";
+import { playerStatsHref, splitRiotId, isBareRiotId } from "@/lib/platforms";
+import { resolvePlayerName } from "@/lib/player-name-resolution";
 import { readSearchReturn, searchHref, withSearchReturn } from "@/lib/search-scopes";
 import { safeReturnTo } from "@/lib/signin-return";
 import { validId } from "@/lib/ids";
@@ -77,6 +78,54 @@ export default async function PlayerPage({ searchParams }: {
   const lookupForm = <LookupForm key={JSON.stringify([input, platform])} platforms={PLATFORMS.map(({id,label}) => ({ id, label }))}
     defaultPlatform={platform} initialRiotId={input} searchReturn={searchReturn} playerReturn={playerReturn} />;
 
+  // A bare game name (no '#' typed) resolves against stored players before
+  // any default tag is assumed: Riot offers no name-only search, so only a
+  // player Baron Pit has already stored can be opened this way. One stored
+  // identity opens directly; several render a chooser; none falls through to
+  // the default-tag lookup below, whose not-found state then says why. An
+  // explicit Name#TAG never comes through here, and mention links keep their
+  // own ownership check untouched.
+  let bareNameMiss = false;
+  if (isBareRiotId(input) && sp.via !== "mention") {
+    const viewer = await getCurrentUser().catch(() => null);
+    const candidates = await resolvePlayerName(platform, name, viewer?.id ?? null).catch(() => []);
+    if (candidates.length === 1) {
+      const params = new URLSearchParams();
+      for (const [key, value] of Object.entries(sp)) if (typeof value === "string") params.set(key, value);
+      params.set("platform", platform);
+      params.set("riotId", candidates[0].riotId);
+      params.delete("name");
+      params.delete("tag");
+      redirect(`/player?${params}`);
+    }
+    if (candidates.length > 1) {
+      const regionLabel = PLATFORMS.find(p => p.id === platform)?.label ?? platform.toUpperCase();
+      return (
+        <div className={profileStyles.lookup}>
+          {discussionLink || searchLink}
+          <div>
+            <h1 className="page-title">Player Stats</h1>
+            <p className="meta">{"More than one player uses the name " + name + " on " + regionLabel + ". Choose the full Riot ID:"}</p>
+            <ul className={profileStyles.candidates}>
+              {candidates.map(candidate => {
+                const href = new URL(withSearchReturn(playerStatsHref(platform, candidate.riotId), searchReturn), "https://lookup.invalid");
+                if (playerReturn) href.searchParams.set("fromPlayer", playerReturn);
+                return (
+                  <li key={candidate.riotId}>
+                    <Link href={href.pathname + href.search} prefetch={false}>{candidate.riotId}</Link>
+                    {candidate.rank && <span className="meta"> · {candidate.rank}</span>}
+                  </li>
+                );
+              })}
+            </ul>
+            {lookupForm}
+          </div>
+        </div>
+      );
+    }
+    bareNameMiss = true;
+  }
+
   if (!name || !tag) {
     return (
       <div className={profileStyles.lookup}>
@@ -107,7 +156,8 @@ export default async function PlayerPage({ searchParams }: {
   ]);
   if (!result.ok) {
     const text =
-      result.code === "not_found" ? `No player named ${name}#${tag} on ${platform.toUpperCase()}. Check the spelling and the #tag.`
+      result.code === "not_found" && bareNameMiss ? `No saved player uses the name ${name} on ${platform.toUpperCase()}, and ${name}#${tag} doesn't exist. A first-time lookup needs the full Riot ID with its #tag — Riot offers no name-only search.`
+      : result.code === "not_found" ? `No player named ${name}#${tag} on ${platform.toUpperCase()}. Check the spelling and the #tag.`
       : result.code === "key_unavailable" || result.code === "invalid_key" ? "Live player lookup is temporarily unavailable. Please try again later."
       : result.code === "rate_limited" ? "Riot is limiting lookups. Wait a moment before trying again."
       : result.code === "unavailable" ? "We couldn’t open saved player records. Please try again shortly."

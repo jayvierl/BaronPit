@@ -10,6 +10,7 @@ import { SearchGameResults } from "@/components/search-game-results";
 import { SearchNameFields } from "@/components/search-name-fields";
 import { currentPatch } from "@/lib/riot";
 import { isPlatform, playerStatsHref, splitRiotId, PLATFORMS } from "@/lib/platforms";
+import { resolvePlayerName } from "@/lib/player-name-resolution";
 import { isExactRiotId, searchHref, searchScope, searchScopes, withSearchReturn } from "@/lib/search-scopes";
 import { RankBadge } from "@/components/rank-badge";
 import { Avatar } from "@/components/ui";
@@ -39,6 +40,13 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     redirect(withSearchReturn(playerStatsHref(region, gameName + "#" + tagLine), searchReturn));
   }
   const user = await getCurrentUser();
+  // A bare game name with a region chosen resolves against stored players,
+  // exactly like the player page: one stored identity opens directly, while
+  // several (or none) stay on the results list below.
+  if (!term.includes("#") && term && region && (scope === "all" || playersOnly) && params.results !== "1") {
+    const candidates = await resolvePlayerName(region, term, user?.id ?? null).catch(() => []);
+    if (candidates.length === 1) redirect(withSearchReturn(playerStatsHref(region, candidates[0].riotId), searchReturn));
+  }
   const viewerIdentity = publicAvatarIdentity(user);
   const searched = term.length >= 2 || (term.length === 1 && (scope === "rooms" || scope === "all" || scope === "league"));
   const wantsSocial = searched && scope !== "league";

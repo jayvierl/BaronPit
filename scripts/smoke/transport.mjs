@@ -130,6 +130,16 @@ async function seed(tx) {
     [JSON.stringify(supportSnapshot)],
   );
   await tx.exec("INSERT INTO wp_links(user_id,puuid,is_primary,verified) VALUES(504,'fixture-support',true,true)");
+  // Two stored identities share one game name on na1: the name-only lookup
+  // journeys exercise the disambiguation chooser against them. Their
+  // snapshots hold no games, so they add nothing to any aggregate sample.
+  const emptySnapshot = { games: 0, wins: 0, losses: 0, kda: 0, roles: {}, champPool: [], matches: [] };
+  await tx.query(
+    `INSERT INTO wp_players(puuid,platform,game_name,tag_line,rank_tier,rank_div,rank_lp,rank_wins,rank_losses,snapshot)
+    VALUES ('fixture-twin-one','na1','Twin Lantern','ONE','SILVER','II',40,10,10,$1::jsonb),
+           ('fixture-twin-two','na1','Twin Lantern','TWO','BRONZE','I',15,4,12,$1::jsonb)`,
+    [JSON.stringify(emptySnapshot)],
+  );
   await seedPlayerDepth(tx);
   if (process.env.SMOKE_WORKFLOWS === "1") {
     await tx.exec("INSERT INTO wp_links(user_id,puuid,is_primary,verified) VALUES(551,'fixture-profile-depth',true,true)");
@@ -222,6 +232,12 @@ globalThis.fetch = async function fixtureFetch(input, init) {
         participantId: index + 1, puuid: index === 0 ? "fixture-profile-depth" : `fixture-p${index + 1}`,
         teamId: index < 5 ? 100 : 200, championName })),
         teams: [{ teamId: 100, win: true }, { teamId: 200, win: false }] } });
+  }
+  // The one account Riot has never heard of: the bare-name not-found journey
+  // needs a real 404 from Account-V1, not a transport error.
+  if (url.origin === "https://americas.api.riotgames.com" &&
+      decodeURIComponent(url.pathname) === "/riot/account/v1/accounts/by-riot-id/Ghost Lantern/NA1") {
+    return Response.json({ status: { status_code: 404, message: "Data not found" } }, { status: 404 });
   }
   if (url.hostname === "ddragon.leagueoflegends.com") {
     if (url.pathname === "/api/versions.json") return Response.json(["16.23.1"]);
