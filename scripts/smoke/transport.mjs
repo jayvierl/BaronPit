@@ -140,6 +140,28 @@ async function seed(tx) {
            ('fixture-twin-two','na1','Twin Lantern','TWO','BRONZE','I',15,4,12,$1::jsonb)`,
     [JSON.stringify(emptySnapshot)],
   );
+  // A snapshot stored 30 minutes ago is past the 10-minute freshness window:
+  // the profile-perf journeys exercise stale-while-revalidate against it.
+  // Riot has no stub for this player, so any live refresh attempt fails —
+  // which is exactly what lets the journeys tell "served from storage, refresh
+  // deferred" apart from "refresh attempted and failed".
+  const veteranSnapshot = {
+    games: 1, wins: 1, losses: 0, kda: 7.5, mainChamp: "Jinx",
+    roles: { BOTTOM: 1 },
+    champPool: [{ champion: "Jinx", games: 1, wins: 1, kda: 7.5 }],
+    rankedEntries: [
+      { queueType: "RANKED_SOLO_5x5", tier: "DIAMOND", rank: "I", leaguePoints: 75, wins: 30, losses: 20 },
+    ],
+    matches: [
+      { matchId: "NA1_888001", champion: "Jinx", win: true, kills: 9, deaths: 2, assists: 6, cs: 230,
+        durationSec: 1750, playedAt: Date.now() - 31 * 60_000, queueId: 420, role: "BOTTOM", items: [], teammates: [] },
+    ],
+  };
+  await tx.query(
+    `INSERT INTO wp_players(puuid,platform,game_name,tag_line,rank_tier,rank_div,rank_lp,rank_wins,rank_losses,snapshot,fetched_at)
+    VALUES ('fixture-veteran','na1','Fixture Veteran','OLD','DIAMOND','I',75,30,20,$1::jsonb, now() - interval '30 minutes')`,
+    [JSON.stringify(veteranSnapshot)],
+  );
   await seedPlayerDepth(tx);
   if (process.env.SMOKE_WORKFLOWS === "1") {
     await tx.exec("INSERT INTO wp_links(user_id,puuid,is_primary,verified) VALUES(551,'fixture-profile-depth',true,true)");
@@ -232,6 +254,63 @@ globalThis.fetch = async function fixtureFetch(input, init) {
         participantId: index + 1, puuid: index === 0 ? "fixture-profile-depth" : `fixture-p${index + 1}`,
         teamId: index < 5 ? 100 : 200, championName })),
         teams: [{ teamId: 100, win: true }, { teamId: 200, win: false }] } });
+  }
+  // A first-ever lookup, fully stubbed: "Fixture Rookie" has no wp_players
+  // row, so the profile-perf journeys can watch the page stream — identity
+  // from the cheap account/summoner calls first, the match history only once
+  // the deliberately delayed match detail lands.
+  if (url.origin === "https://americas.api.riotgames.com" &&
+      decodeURIComponent(url.pathname) === "/riot/account/v1/accounts/by-riot-id/Fixture Rookie/ROOK") {
+    return Response.json({ puuid: "fixture-rookie", gameName: "Fixture Rookie", tagLine: "ROOK" });
+  }
+  if (url.origin === "https://na1.api.riotgames.com" &&
+      url.pathname === "/lol/summoner/v4/summoners/by-puuid/fixture-rookie") {
+    return Response.json({ summonerLevel: 42, profileIconId: 7 });
+  }
+  if (url.origin === "https://na1.api.riotgames.com" &&
+      url.pathname === "/lol/league/v4/entries/by-puuid/fixture-rookie") {
+    return Response.json([
+      { queueType: "RANKED_SOLO_5x5", tier: "SILVER", rank: "II", leaguePoints: 40, wins: 10, losses: 10 },
+    ]);
+  }
+  if (url.origin === "https://americas.api.riotgames.com" &&
+      url.pathname === "/lol/match/v5/matches/by-puuid/fixture-rookie/ids") {
+    return Response.json(["NA1_880001"]);
+  }
+  if (url.origin === "https://americas.api.riotgames.com" && url.pathname === "/lol/match/v5/matches/NA1_880001") {
+    await new Promise(resolve => setTimeout(resolve, 400));
+    const participant = (puuid, name, championName, teamId, teamPosition, win, line) => ({
+      puuid, riotIdGameName: name, riotIdTagline: "MATE", championName, teamId, teamPosition, win,
+      kills: line[0], deaths: line[1], assists: line[2], totalMinionsKilled: 150, neutralMinionsKilled: 10,
+      goldEarned: 12000, totalDamageDealtToChampions: 15000, totalDamageTaken: 11000, champLevel: 15,
+      summoner1Id: 4, summoner2Id: 12, visionScore: 18,
+      item0: 3031, item1: 3094, item2: 3006, item3: 0, item4: 0, item5: 0, item6: 3363,
+    });
+    const allies = [["Ashe", "TOP", [4, 3, 8]], ["Amumu", "JUNGLE", [3, 4, 11]], ["Ahri", "MIDDLE", [7, 2, 6]], ["Lulu", "UTILITY", [1, 3, 14]]];
+    const enemies = [["Garen", "TOP", [3, 5, 4]], ["Warwick", "JUNGLE", [4, 6, 5]], ["Katarina", "MIDDLE", [6, 7, 3]], ["Lux", "BOTTOM", [5, 6, 6]], ["Darius", "UTILITY", [2, 8, 5]]];
+    const participants = [
+      { puuid: "fixture-rookie", riotIdGameName: "Fixture Rookie", riotIdTagline: "ROOK", championName: "Jinx",
+        teamId: 100, teamPosition: "BOTTOM", win: true, kills: 8, deaths: 2, assists: 9,
+        totalMinionsKilled: 210, neutralMinionsKilled: 12, goldEarned: 13500,
+        totalDamageDealtToChampions: 21000, totalDamageTaken: 12000, champLevel: 16,
+        summoner1Id: 4, summoner2Id: 12, visionScore: 24,
+        item0: 3031, item1: 3094, item2: 3006, item3: 0, item4: 0, item5: 0, item6: 3363 },
+      ...allies.map(([championName, teamPosition, line], i) => participant(`fixture-r${i + 1}`, `Rookie Ally ${i + 1}`, championName, 100, teamPosition, true, line)),
+      ...enemies.map(([championName, teamPosition, line], i) => participant(`fixture-r${i + 5}`, `Rookie Foe ${i + 1}`, championName, 200, teamPosition, false, line)),
+    ];
+    const endedAt = Date.now() - 3_600_000;
+    return Response.json({
+      metadata: { matchId: "NA1_880001", participants: participants.map(p => p.puuid) },
+      info: {
+        gameDuration: 1750, queueId: 420, gameVersion: "16.23.1", mapId: 11,
+        gameStartTimestamp: endedAt - 1_750_000, gameEndTimestamp: endedAt,
+        teams: [
+          { teamId: 100, objectives: { champion: { kills: 23 }, baron: { kills: 1 }, dragon: { kills: 2 }, tower: { kills: 8 } } },
+          { teamId: 200, objectives: { champion: { kills: 20 }, baron: { kills: 0 }, dragon: { kills: 1 }, tower: { kills: 3 } } },
+        ],
+        participants,
+      },
+    });
   }
   // The one account Riot has never heard of: the bare-name not-found journey
   // needs a real 404 from Account-V1, not a transport error.

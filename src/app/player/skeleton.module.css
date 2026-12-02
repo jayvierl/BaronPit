@@ -1,0 +1,20 @@
+/* Profile loading skeleton: monochrome blocks in the page's own layout
+   idiom, with a single Baron-violet progress accent (Threads parity). */
+.bar { background: var(--fill); border-radius: .375rem; }
+.pulse { animation: skeleton-pulse 1.6s ease-in-out infinite; }
+@keyframes skeleton-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .pulse { animation: none; } }
+
+.accent { block-size: 3px; border-radius: 999px; background: var(--accent); opacity: .55; }
+.avatar { inline-size: 64px; block-size: 64px; border-radius: 50%; flex: none; }
+.name { inline-size: min(15rem, 55vw); block-size: 1.7rem; }
+.meta { inline-size: min(10rem, 40vw); block-size: .85rem; margin-top: .5rem; }
+.summary { block-size: 7.5rem; margin-bottom: 1rem; }
+.card { block-size: 11rem; }
+.rows { display: grid; gap: .55rem; }
+.row { display: flex; align-items: center; gap: .7rem; }
+.rowIcon { inline-size: 2.5rem; block-size: 2.5rem; border-radius: .5rem; flex: none; }
+.rowMain { block-size: .95rem; flex: 1 1 auto; }
+.rowSide { inline-size: 4.5rem; block-size: .95rem; flex: none; }
+.railBar { block-size: .95rem; margin-bottom: .6rem; }
+.railBarShort { inline-size: 62%; }

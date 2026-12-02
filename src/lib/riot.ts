@@ -244,6 +244,23 @@ export async function getCachedPlayer(puuid: string, { profile = false }: { prof
   return rows.length ? playerFromRow(rows[0]) : null;
 }
 
+/**
+ * The newest stored snapshot for a Riot ID, or null when Baron Pit has never
+ * stored this player. Read-only: unlike lookupPlayer it never calls Riot, so
+ * the profile page can decide how to serve (fresh / stale-while-revalidate /
+ * streamed first lookup) before committing to a fetch.
+ */
+export async function getCachedPlayerByRiotId(platform: string, gameName: string, tagLine: string): Promise<Player | null> {
+  if (!isPlatform(platform) || !dbAvailable()) return null;
+  const name = gameName.trim(),
+    tag = tagLine.trim();
+  if (!name || !tag) return null;
+  const rows = await q`SELECT * FROM wp_players WHERE platform = ${platform}
+    AND lower(game_name) = lower(${name}) AND lower(tag_line) = lower(${tag})
+    ORDER BY fetched_at DESC, puuid LIMIT 1`;
+  return rows.length ? playerFromRow(rows[0]) : null;
+}
+
 export type LookupResult =
   | { ok: true; player: Player; fresh: boolean; source: "live" | "cache" | "stale" | "partial"; retryAt?: string }
   | { ok: false; code: "not_found" | "invalid_key" | "key_unavailable" | "rate_limited" | "upstream" | "unavailable"; retryAt?: string };
@@ -270,6 +287,109 @@ export async function lookupPlayer(platform: string, gameName: string, tagLine: 
   });
   refreshes.set(id, { scope, task });
   return task;
+}
+
+/** The identity a profile header needs, before any match data exists. */
+export interface PlayerIdentity {
+  puuid: string;
+  platform: string;
+  gameName: string;
+  tagLine: string;
+  summonerLevel: number;
+  profileIcon: number;
+}
+
+export type IdentityResult =
+  | { ok: true; identity: PlayerIdentity }
+  | { ok: false; code: "not_found" | "invalid_key" | "key_unavailable" | "rate_limited" | "upstream" | "unavailable"; retryAt?: string };
+
+function identityFromPlayer(player: Player): PlayerIdentity {
+  return {
+    puuid: player.puuid, platform: player.platform, gameName: player.gameName, tagLine: player.tagLine,
+    summonerLevel: player.summonerLevel, profileIcon: player.profileIcon,
+  };
+}
+
+function identityError(status: number): IdentityResult {
+  const retry = retryAt();
+  return {
+    ok: false,
+    code: status === 401 || status === 403 ? "invalid_key" : status === 429 ? "rate_limited" : "upstream",
+    ...(retry ? { retryAt: retry } : {}),
+  };
+}
+
+/**
+ * The cheap front half of a first-ever lookup: Account-V1 plus Summoner-V4
+ * only — no league, match-list or match-detail calls. The profile page paints
+ * the identity header from this while the full lookupPlayer fetch streams in
+ * behind it. Error codes mirror loadPlayer's first-lookup surface so the
+ * page's existing not-found / unavailable states apply unchanged. A stored
+ * snapshot, when one exists after all, answers with no Riot call at all.
+ */
+export async function lookupPlayerIdentity(platform: string, gameName: string, tagLine: string): Promise<IdentityResult> {
+  if (!isPlatform(platform)) return { ok: false, code: "not_found" };
+  if (!dbAvailable()) return { ok: false, code: "unavailable" };
+  const name = gameName.trim(),
+    tag = tagLine.trim();
+  if (!name || !tag || name.length > 32 || tag.length > 16) return { ok: false, code: "not_found" };
+  const k = key();
+  const cacheRows = await q`WITH profile AS (
+    SELECT * FROM wp_players WHERE platform = ${platform} AND lower(game_name) = lower(${name})
+      AND lower(tag_line) = lower(${tag}) ORDER BY fetched_at DESC,puuid LIMIT 1
+  ) SELECT profile.*, throttle.expires_at AS riot_retry_at FROM (SELECT 1) seed LEFT JOIN profile ON true
+    LEFT JOIN wp_action_windows throttle ON throttle.bucket=${throttleBucket(k)} AND throttle.expires_at>now()`.catch(() => null);
+  if (!cacheRows) return { ok: false, code: "unavailable" };
+  const [observed] = cacheRows;
+  if (k) {
+    currentBudget(k);
+    const until = Date.parse(String(observed?.riot_retry_at ?? ""));
+    if (Number.isFinite(until)) apiCooldownUntil = Math.max(apiCooldownUntil, until);
+  }
+  if (observed?.puuid) return { ok: true, identity: identityFromPlayer(playerFromRow(observed)) };
+  if (!riotConfigured()) return { ok: false, code: "key_unavailable" };
+  const cooldown = retryAt();
+  if (cooldown) return { ok: false, code: "rate_limited", retryAt: cooldown };
+  const region = regionFor(platform);
+  const acct = await riotJson(
+    `https://${region === "sea" ? "asia" : region}.api.riotgames.com/riot/account/v1/accounts/by-riot-id/${encodeURIComponent(name)}/${encodeURIComponent(tag)}`,
+  );
+  if (acct.status === 404) return { ok: false, code: "not_found" };
+  if (acct.status !== 200 || !acct.body) return identityError(acct.status);
+  const { puuid, gameName: realName, tagLine: realTag } = acct.body as Partial<{
+    puuid: string; gameName: string; tagLine: string;
+  }>;
+  if (typeof puuid !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(puuid) || typeof realName !== "string" || typeof realTag !== "string") {
+    return identityError(502);
+  }
+  const summ = await riotJson(`https://${platform}.api.riotgames.com/lol/summoner/v4/summoners/by-puuid/${puuid}`);
+  if (summ.status === 404) return { ok: false, code: "not_found" };
+  if (summ.status !== 200 || !summ.body) return identityError(summ.status === 200 ? 502 : summ.status);
+  return {
+    ok: true,
+    identity: {
+      puuid, platform, gameName: realName, tagLine: realTag,
+      summonerLevel: Number((summ.body as { summonerLevel?: number }).summonerLevel ?? 0),
+      profileIcon: Number((summ.body as { profileIconId?: number }).profileIconId ?? 0),
+    },
+  };
+}
+
+/**
+ * The stale-while-revalidate refresh, run after the response (next/server
+ * `after`) once a stale snapshot has already been served. Guards against a
+ * cross-instance stampede: the snapshot age is re-read first (another viewer
+ * may have just refreshed it), a two-minute per-player lease is claimed in
+ * wp_action_windows, and lookupPlayer itself re-checks freshness before it
+ * fetches. The fetch is the ordinary profile lookup — same calls, same rate
+ * limits, just no longer blocking a reader.
+ */
+export async function refreshPlayerSnapshot(platform: string, gameName: string, tagLine: string): Promise<void> {
+  const cached = await getCachedPlayerByRiotId(platform, gameName, tagLine).catch(() => null);
+  if (!cached || playerSnapshotTiming(cached.fetchedAt).fresh) return;
+  const digest = createHash("sha256").update(`${platform}:${cached.puuid}`).digest("hex");
+  if (!(await claimRiotWindow(`riot:swr:${digest}`).catch(() => false))) return;
+  await lookupPlayer(platform, gameName, tagLine, { profile: true }).catch(() => undefined);
 }
 
 async function claimRiotWindow(bucket: string) {

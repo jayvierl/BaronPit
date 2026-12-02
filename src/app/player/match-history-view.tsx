@@ -171,7 +171,7 @@ function Participant({ player, platform, fromMatch, rank }: { player: MatchParti
   return <>
     <MatchPortrait champion={player.champion} size={24}/>
     <span className={styles.participantName}>
-      {name && !player.isPlayer ? <Link prefetch={false} href={`${playerStatsHref(platform, name)}&fromPlayer=${fromMatch}`}>{name}</Link>
+      {name && !player.isPlayer ? <Link href={`${playerStatsHref(platform, name)}&fromPlayer=${fromMatch}`}>{name}</Link>
         : <strong>{name ?? player.champion}</strong>}
       {name && <small>{player.champion}{chip && <> · {chip}</>}</small>}
       {!name && chip && <small>{chip}</small>}
