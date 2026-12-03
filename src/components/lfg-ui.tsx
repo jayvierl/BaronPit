@@ -258,7 +258,7 @@ export function LfgBoard({ listings, requests, fit, onlyFit, asOf, requestsOnly 
               {r.riotId && (r.contactEndsAt === null || r.contactEndsAt > now) && (
                 <p>
                   Add <strong>{r.riotId}</strong> in League.{" "}
-                  <Link prefetch={false} href={playerStatsHref(r.platform.toLowerCase(), r.riotId)}>View player stats</Link>
+                  <Link href={playerStatsHref(r.platform.toLowerCase(), r.riotId)}>View player stats</Link>
                   {r.socialProfileId !== null && <> · <Link prefetch={false} href={"/u/"+r.socialProfileId}>Visit duo profile</Link></>}
                 </p>
               )}

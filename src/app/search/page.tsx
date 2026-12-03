@@ -124,7 +124,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       </section>}
       {results.players.length > 0 && <section>
         <h2 className="section">Riot players</h2>
-        {results.players.map(p => <Link key={p.platform + "/" + p.riotId} className={styles.result} href={withSearchReturn(playerStatsHref(p.platform, p.riotId), searchReturn)} prefetch={false}>
+        {results.players.map(p => <Link key={p.platform + "/" + p.riotId} className={styles.result} href={withSearchReturn(playerStatsHref(p.platform, p.riotId), searchReturn)}>
           <span className={styles.identity}><strong>{p.riotId}</strong><small>{PLATFORMS.find(region => region.id === p.platform)?.label ?? p.platform}</small></span>
           <RankBadge tier={p.tier}>{p.rank}</RankBadge>
         </Link>)}
