@@ -75,6 +75,19 @@ describe("private discussion library", () => {
     expect((await replyActivity(1, null)).entries[0].unread).toBe(false);
     expect((await watchedDiscussions(1, null)).entries[0].postId).toBe(10);
   });
+  it("groups visible followed replies before pagination and reads only through the clicked reply", async () => {
+    await setReplyMode(1,10,"all");
+    await postgres.exec("INSERT INTO wp_comments(id,post_id,author_id,body,status) VALUES(24,10,2,'First','visible'),(25,10,3,'Second','visible'),(26,10,3,'Hidden','held')");
+    expect((await replyActivity(1,null)).entries).toMatchObject([{id:25,replyCount:2,unread:true}]);
+    expect((await replyActivity(1,"25")).entries).toEqual([]);
+    await q`INSERT INTO wp_comments(id,post_id,author_id,body) VALUES(27,10,2,'Third')`;
+    await changeLibrary(1,"comment",25,"read",true);
+    expect(await hasUnreadReplies(1)).toBe(true);
+    await changeLibrary(1,"comment",27,"read",true);
+    expect(await hasUnreadReplies(1)).toBe(false);
+    await setReplyMode(1,10,"direct");
+    expect((await replyActivity(1,null)).entries).toEqual([]);
+  });
   it("delivers direct answers to authors and direct replies to commenters without an explicit watch", async () => {
     expect((await libraryState(1, "post", 10))?.replyMode).toBe("direct");
     await postgres.exec("UPDATE wp_users SET display_name='Shared name' WHERE id IN (1,3)");

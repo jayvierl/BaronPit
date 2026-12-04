@@ -4,6 +4,7 @@ import { q } from "./db";
 import type { User } from "./auth";
 import { TERMS_VERSION } from "./account-policy";
 import { NORMAL_QUEUE, RANKED_QUEUE, sessionOptions } from "./duo-session";
+import { shareDuoLine, visibleDuoLine, hideDuoLine } from "./duo-profile-line";
 import { privateDuoReadiness } from "./duo-readiness";
 import { duoPreferences } from "./duo-input";
 import {
@@ -85,6 +86,27 @@ describe("verified duo and relationship controls", () => {
     expect(duoPreferences({...prefs, timeZone:"Unknown/Zone"}).ok).toBe(false);
     expect(duoPreferences({...prefs, partnerRole:"invented"}).ok).toBe(false);
     expect(duoPreferences(prefs).ok).toBe(true);
+  });
+  it("shares only a confirmed role and times with eligible peers and allows withdrawal during a pause", async () => {
+    await q`INSERT INTO wp_duo_fit(user_id,role,partner_role,blocks,vibe,communication)
+      VALUES(14,'Mid','Any',ARRAY['Weekend mornings'],'both','any')`;
+    expect(await visibleDuoLine(2,14)).toBeNull();
+    expect(await shareDuoLine(14,"Support",[])).toBe(false);
+    expect(await shareDuoLine(14,"Mid",["Weekend mornings"])).toBe(true);
+    await q`UPDATE wp_duo_fit SET blocks='{}' WHERE user_id=14`;
+    expect(await visibleDuoLine(2,14)).toEqual({role:"Mid", blocks:["Weekend mornings"]});
+    for (const viewer of [null,3,4,5,6]) expect(await visibleDuoLine(viewer,14)).toBeNull();
+    await q`INSERT INTO wp_mutes(muter_id,muted_id) VALUES(14,2)`;
+    expect(await visibleDuoLine(2,14)).toBeNull();
+    await q`DELETE FROM wp_mutes WHERE muter_id=14 AND muted_id=2`;
+    vi.stubEnv("DUO_MATCHING_ENABLED","false");
+    try {
+      expect(await visibleDuoLine(2,14)).toBeNull();
+      expect(await shareDuoLine(14,"Mid",[])).toBe(false);
+      await hideDuoLine(14);
+    } finally { vi.stubEnv("DUO_MATCHING_ENABLED","true"); }
+    expect(await visibleDuoLine(2,14)).toBeNull();
+    await q`DELETE FROM wp_duo_fit WHERE user_id=14`;
   });
   it("binds visibility and consent to verified identity, age, region, current data and reciprocal blocks", async () => {
     expect(await createDuoListing(user(3), prefs)).toMatchObject({ ok: false });

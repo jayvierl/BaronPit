@@ -35,6 +35,7 @@ import { PlayerOverview, RecentResults } from "@/components/player-overview";
 import { EndorseRow, FollowButton, UserSafetyMenu } from "@/components/social-ui";
 import { DuoPinButton } from "@/components/duo-shortlist";
 import { pinnedDuoIds } from "@/lib/duo-shortlist";
+import { visibleDuoLine } from "@/lib/duo-profile-line";
 import { duoEnabled, duoThanksCounts } from "@/lib/duo";
 import { publicAvatarIdentity } from "@/lib/author-identity";
 import { PostCard } from "@/components/post-card";
@@ -91,10 +92,11 @@ export default async function ProfilePage({ params, searchParams }: {
     profile.link ? readProfileLink(profile.link, viewer?.id ?? null) : null,
     viewer && viewer.id !== userId ? pinnedDuoIds(viewer.id, [userId]).catch(() => null) : null,
     activeTab === "discussions" ? profileMatchDiscussions(userId, viewer?.id ?? null, discussionsCursor).catch(() => null) : null,
+    visibleDuoLine(viewer?.id ?? null, userId).catch(() => null),
     duoEnabled() ? duoThanksCounts([userId]).then(map => map.get(userId) ?? 0).catch(() => 0) : 0,
   ]).catch(() => null);
   if (!content) return <ProfileUnavailable retryHref={retryHref} />;
-  const [patch,counts,endorsements,linkedPlayers,following,posts,featuredLink,pins,discussions,duoThanks] = content;
+  const [patch,counts,endorsements,linkedPlayers,following,posts,featuredLink,pins,discussions,duoLine,duoThanks] = content;
   const player = linkedPlayers[0] ?? null;
   const badges = player?.verified ? earnedBadges(player.snapshot) : [];
   if (profile.featured && player?.verified) badges.unshift("Hand of Baron · featured today");
@@ -128,6 +130,7 @@ export default async function ProfilePage({ params, searchParams }: {
           <Avatar name={profile.name} hue={profile.hue} avatar={profile.avatar} size={76} />
         </div>
         {profile.bio && <p className={styles.bio}>{profile.bio}</p>}
+        {duoLine && <p className={styles.riotId}><Link href="/lfg" prefetch={false}>Open to duo</Link> · {duoLine.role}{duoLine.blocks.length ? " · " + duoLine.blocks.join(", ") + " (player’s local time)" : ""}</p>}
         {featuredLink && <Link className={styles.link} href={featuredLink.href}>{featuredLink.label} <span aria-hidden="true">↗</span></Link>}
         <p className={styles.socialProof}>
           <span>{counts.followers} follower{counts.followers === 1 ? "" : "s"}</span>

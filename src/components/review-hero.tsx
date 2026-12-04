@@ -31,15 +31,8 @@ export function ReviewHero({
   }
 
   return (
-    <section className={styles.hero} aria-labelledby="review-hero-title">
-      <svg className={styles.contours} aria-hidden="true" viewBox="0 0 400 300" preserveAspectRatio="xMaxYMin slice">
-        {[46, 92, 138, 184, 230, 276].map(radius => (
-          <circle key={radius} cx="400" cy="0" r={radius} fill="none" />
-        ))}
-      </svg>
-      <p className={styles.eyebrow}>After the Nexus falls</p>
-      <h2 id="review-hero-title" className={styles.title}>Review your last game.</h2>
-      <p className={styles.sub}>Find one play worth another look, then ask the Pit what they would’ve done.</p>
+    <details className={styles.hero}>
+      <summary>Review a game</summary>
       <form
         className={styles.form}
         action="/player"
@@ -91,6 +84,6 @@ export function ReviewHero({
       </form>
       <small className={styles.note}>A name alone finds players already on Baron Pit. A first-time lookup needs the #tag.</small>
       <ActionFeedback error={error} />
-    </section>
+    </details>
   );
 }

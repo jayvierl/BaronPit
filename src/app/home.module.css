@@ -44,3 +44,8 @@
 @media (min-width: 900px) {
   .statsShortcut { float: inline-end; display: inline-flex; align-items: center; min-height: 52px; margin-inline-start: 1rem; color: var(--ink-mid); font-size: .8125rem; font-weight: 600; }
 }
+
+.editorial { padding: 1rem var(--post-row-inline); border-bottom: 1px solid var(--border); }
+.editorial h2 { font-size: 1.15rem; letter-spacing: -.02em; margin: .4rem 0; }
+.editorial p { margin: .4rem 0; line-height: 1.5; }
+.editorial summary { padding-block: .7rem; color: var(--ink-mid); cursor: pointer; }

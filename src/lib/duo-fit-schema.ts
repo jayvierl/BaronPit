@@ -4,6 +4,9 @@ export const duoFitSchema = [
     user_id int PRIMARY KEY REFERENCES wp_users(id) ON DELETE CASCADE,
     role text NOT NULL, partner_role text NOT NULL, blocks text[] NOT NULL,
     vibe text NOT NULL, communication text NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS wp_duo_profile_lines (
+    user_id int PRIMARY KEY REFERENCES wp_duo_fit(user_id) ON DELETE CASCADE,
+    role text NOT NULL, blocks text[] NOT NULL)`,
   `ALTER TABLE wp_duo_fit ADD COLUMN IF NOT EXISTS time_zone text`,
   `ALTER TABLE wp_duo_fit ADD COLUMN IF NOT EXISTS languages text[]`,
   `ALTER TABLE wp_lfg ADD COLUMN IF NOT EXISTS session_queue text, ADD COLUMN IF NOT EXISTS session_start timestamptz`,

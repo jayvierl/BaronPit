@@ -29,7 +29,7 @@ function formChoices(form: HTMLFormElement) {
   return choices;
 }
 
-export function DuoFitForm({ saved, signedIn, returnTo }: { saved: DuoFit | null; signedIn: boolean; returnTo: string }) {
+export function DuoFitForm({ saved, signedIn, returnTo, line, canShare }: { line?: { role:string; blocks:string[] } | null; canShare?:boolean; saved: DuoFit | null; signedIn: boolean; returnTo: string }) {
   const browserZone = useBrowserTimeZone();
   const hydrated = useHydrated();
   const form = useRef<HTMLFormElement>(null);
@@ -170,6 +170,17 @@ export function DuoFitForm({ saved, signedIn, returnTo }: { saved: DuoFit | null
         {notice && <p className="meta" role="status">{notice}</p>}
         {directSignIn && <a className="btn secondary" href={directSignIn}>Sign in to continue</a>}
       </form>
+      {signedIn && (line || (saved && canShare)) && <div className="duo-times">
+        <h3>Open to duo</h3>
+        {line && <p>On your profile: {line.role}{line.blocks.length ? " · " + line.blocks.join(", ") + " (your local time)" : ""}</p>}
+        {saved && canShare && <p>Share {saved.role}{saved.blocks.length ? " · " + saved.blocks.join(", ") + " (your local time)" : ""} with eligible players in your age group.</p>}
+        {canShare && saved && <button type="button" className="btn secondary" disabled={action.busy} onClick={async () => {
+          if (await action.send("/api/lfg/preferences", {action:"share-line", role:saved.role, blocks:saved.blocks})) router.refresh();
+        }}>{line ? "Update profile line" : "Show on my profile"}</button>}
+        {line && <button type="button" className="btn secondary" disabled={action.busy} onClick={async () => {
+          if (await action.send("/api/lfg/preferences", {action:"hide-line"})) router.refresh();
+        }}>Remove from profile</button>}
+      </div>}
       <noscript>{signedIn ? <p>Enable JavaScript to save your duo preferences.</p> : <p>
         <a href={signInHref(returnTo)}>Sign in to continue</a>. Enter your preferences again after signing in.
       </p>}</noscript>

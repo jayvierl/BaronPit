@@ -12,8 +12,8 @@ afterAll(async()=>{vi.unstubAllEnvs();await postgres.close();});
 it("brings an existing install forward atomically and retains its patch state",async()=>{
   const rows = await q`SELECT key,value FROM wp_meta ORDER BY key`;
   expect(rows).toContainEqual({key:"last_patch",value:"16.23.1"});
-  expect(rows).toContainEqual({key:"schema_revision", value:"baron-profile-avatar-20261126-1"});
-  expect(rows).toContainEqual({key:"schema_generation", value:"11"});
+  expect(rows).toContainEqual({key:"schema_revision", value:"baron-profile-avatar-20261226-1"});
+  expect(rows).toContainEqual({key:"schema_generation", value:"12"});
   expect(await q`SELECT to_regclass('wp_match_timelines') IS NOT NULL AS installed`).toEqual([{installed:true}]);
   expect(await q`SELECT to_regclass('wp_mod_decisions') IS NOT NULL AS installed`).toEqual([{installed:true}]);
   expect(await q`SELECT to_regclass('wp_players_name_prefix_idx') IS NOT NULL AS players,
@@ -32,9 +32,9 @@ it("brings an existing install forward atomically and retains its patch state",a
 
 it("stops a stale cold-start transaction before it can reapply incompatible DDL", async () => {
   const sql = await getSql();
-  await sql`UPDATE wp_meta SET value='11' WHERE key='schema_generation'`;
+  await sql`UPDATE wp_meta SET value='12' WHERE key='schema_generation'`;
   testQueries.length = 0;
   await expect(sql.transaction(schemaStatements(sql, true))).rejects.toMatchObject({code:"BP001"});
   expect(testQueries.some(s => s.includes("CREATE TABLE IF NOT EXISTS wp_users"))).toBe(false);
-  expect(await q`SELECT value FROM wp_meta WHERE key='schema_generation'`).toEqual([{value:"11"}]);
+  expect(await q`SELECT value FROM wp_meta WHERE key='schema_generation'`).toEqual([{value:"12"}]);
 });

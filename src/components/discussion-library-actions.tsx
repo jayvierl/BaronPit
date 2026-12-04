@@ -52,6 +52,8 @@ function PrivateActions({ kind, id, postId, signedIn }: { kind: LibraryKind; id:
       {!signedIn ? <Link href={signInHref(`/post/${postId}` + (kind === "comment" ? `#reply-${id}` : ""))}>Sign in to {kind === "comment" ? "save this reply" : "save or watch this thread"}</Link> :
         state ? <>
           <button type="button" className="text-btn" disabled={action.busy} aria-pressed={state.saved} onClick={toggleSave}>{state.saved ? "Remove from saved" : kind === "comment" ? "Save this reply" : "Save this post"}</button>
+          {kind === "post" && <button type="button" className="text-btn" disabled={action.busy} aria-pressed={state.replyMode === "all"}
+            onClick={() => setMode(state.replyMode === "all" ? "direct" : "all")}>{state.replyMode === "all" ? "Unfollow discussion" : "Follow discussion"}</button>}
           {kind === "post" && <label>Reply notifications
             <select value={state.replyMode} disabled={action.busy} onChange={e => setMode(e.target.value as ReplyMode)}>
               <option value="direct">Replies to me</option>

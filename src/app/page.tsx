@@ -19,7 +19,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { HomeComposer } from "@/components/home-composer";
 import { HomeDiscoveryRail } from "@/components/home-discovery-rail";
-import { LookupForm } from "@/components/social-ui";
+import { APP_NAME } from "@/lib/brand";
 import { getCurrentUser } from "@/lib/auth";
 import { publicAvatarIdentity } from "@/lib/author-identity";
 import { dbAvailable } from "@/lib/db";
@@ -69,7 +69,6 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     <div className={`home-layout ${styles.home}`}>
       {user?.pilotActive && <PilotVisit kind="social"/>}
       <div className={styles.column}>
-        <ReviewHero platforms={PLATFORMS.map(({id,label}) => ({id,label}))}/>
         <header className={styles.heading}>
           <nav className={styles.feeds} aria-label="Feed selection">
             {([
@@ -88,10 +87,11 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
                 <input type="search" name="q" enterKeyHint="search" aria-label="Search the community" placeholder="Search players, champions or posts" maxLength={80} required />
                 <button type="submit" aria-label="Search"><span className={styles.magnifier} aria-hidden="true" /></button>
               </form>
-              <HomeDiscoveryRail asOf={now.getTime()} activeTab={activeTab} posts={page?.posts ?? []} roomsRead={rooms} interestsRead={interests} patch={patch} viewerId={user?.id ?? null}/>
+              {page ? <HomeDiscoveryRail asOf={now.getTime()} activeTab={activeTab} posts={page?.posts ?? []} roomsRead={rooms} interestsRead={interests} patch={patch} viewerId={user?.id ?? null}/> : <Link href="/lfg#duo-plan">Plan your next duo session</Link>}
             </div>
           </details>
         </header>
+        <ReviewHero platforms={PLATFORMS.map(({id,label}) => ({id,label}))}/>
         <section id="home-feed" tabIndex={-1} className={styles.feed} aria-label="Conversations">
           <HomeComposer viewerId={user?.id ?? null} patch={patch} champions={champions.map(c => c.id)} viewerIdentity={viewerIdentity}
             initialKind={params.kind === "build" ? "build" : undefined}/>
@@ -108,19 +108,15 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           <summary>Around the community</summary>
           <nav className={styles.destinations} aria-label="Community shortcuts">
             <Link href="/questions">Match questions</Link><Link href="/rooms">Rooms</Link><Link href="/player" prefetch={false}>Player Stats</Link>
-            {available && !requestedSummary && <Link href={summaryHref} prefetch={false}>Tonight in the pit</Link>}
+            {page && !requestedSummary && <Link href={summaryHref} prefetch={false}>Tonight in the pit</Link>}
           </nav>
-          {activeTab === "everyone" && <>
+          {page && activeTab === "everyone" && <>
             <Suspense fallback={null}><CommunityReview viewerId={user?.id ?? null}/></Suspense>
             {available && <Suspense fallback={null}><CommunityObjective viewerId={user?.id ?? null}/></Suspense>}
             {available && <Suspense fallback={null}><DailyCallHome viewerId={user?.id ?? null}/></Suspense>}
           </>}
-          {available && requestedSummary && <TonightInThePit summary={tonight} now={now.getTime()}/>}
-          {available && <Suspense fallback={null}><HomeSpotlight today={today} viewerId={user?.id ?? null} patch={patch}/></Suspense>}
-          <details className="community-lookup">
-            <summary>Look up a player</summary>
-            <LookupForm platforms={PLATFORMS.map(({id,label}) => ({id,label}))}/>
-          </details>
+          {page && requestedSummary && <TonightInThePit summary={tonight} now={now.getTime()}/>}
+          {page && <Suspense fallback={null}><HomeSpotlight today={today} viewerId={user?.id ?? null} patch={patch}/></Suspense>}
           <LobbyRally />
         </details>
         {!user && <CommunityWelcome/>}
@@ -146,7 +142,17 @@ async function HomeTimeline({ user, activeTab, patch, rooms, page, older }: {
 
   return <>
     {posts === null ? (
-      <div className="empty" role="status">The feed is temporarily unavailable. Refresh to try again or <Link href="/safety">contact the safety team</Link>.</div>
+      <>
+        <article className={styles.editorial}>
+          <p className="meta">From the {APP_NAME} team · Practice scenario</p>
+          <h2>Dragon in a minute. One more wave?</h2>
+          <p>You and your support just pushed bot lane under the enemy tower. Your support has an empty ward slot and enough gold to shop. Would you recall together or stay for the next wave?</p>
+          <details><summary>How we’d read it</summary>
+            <p>If both of you can buy and get back to river together, the reset gives you time to place vision before dragon. If your jungler is already contesting river, check who can reach them before committing to the recall.</p>
+          </details>
+        </article>
+        <p className="empty" role="status">The feed is temporarily unavailable. <Link href="/safety">Contact the safety team</Link>.</p>
+      </>
     ) : posts.length === 0 ? (
       older ? <p className="empty">You’ve reached the end of this feed.</p> :
       activeTab === "following" && user ? <FollowingStarter userId={user.id} rooms={await rooms}/> :
