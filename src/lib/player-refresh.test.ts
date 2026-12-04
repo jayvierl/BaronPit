@@ -59,6 +59,7 @@ describe("refreshPlayerSnapshot (stale-while-revalidate background refresh)", ()
     expect(transport).not.toHaveBeenCalled();
     const claims = mocked.q.mock.calls.filter(([strings]) => sqlOf(strings).includes("INSERT INTO wp_action_windows"));
     expect(claims).toHaveLength(0);
+    expect(sqlOf(mocked.q.mock.calls[0][0])).toMatch(/^SELECT puuid, fetched_at FROM wp_players/);
   });
 
   it("does nothing when no snapshot exists", async () => {

@@ -215,7 +215,7 @@ function Teams({ match, platform, fromMatch, form, ranks }: { match: MatchSummar
         <div className={`${styles.scoreRow} ${styles.scoreHead}`} aria-hidden="true">
           <span>Player</span><span className={styles.damageCell}>Damage</span><span className={styles.ratingCell}>Rating</span>
         </div>
-        <ul className={styles.teamMembers}>
+        <ul className={styles.teamMembers} aria-label={label}>
           {players.map((player, index) => <li key={index} className={styles.scoreRow} data-viewed={player.isPlayer || undefined}>
             <span className={styles.playerCell}>
               <Participant player={player} platform={platform} fromMatch={fromMatch} rank={rankForParticipant(ranks, player)}/>

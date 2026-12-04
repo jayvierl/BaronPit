@@ -1,14 +1,15 @@
 import assert from "node:assert/strict";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { tmpdir } from "node:os";
 import { capture, fixtureContext, load, localPost, openFixtureBrowser, submit, visible } from "./browser-helpers.mjs";
 import { startFixtureServer } from "./fixture-server.mjs";
 import { depthMatchId, depthName, depthTag } from "./profile-depth-fixture.mjs";
 
 const output = process.env.SMOKE_SCREENSHOTS
   ? resolve(process.env.SMOKE_SCREENSHOTS)
-  : fileURLToPath(new URL("../../docs/match-discussion/", import.meta.url));
+  : await mkdtemp(join(tmpdir(), "baron-match-discussion-"));
+console.log("Match discussion artifacts:", output);
 const discussion = "When the wave crashes, is it better to recall before dragon or stay for the next wave?";
 const reply = "I would crash the wave and recall together. Then both laners can spend gold and arrive before dragon.";
 const author = "Demo River";

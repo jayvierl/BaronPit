@@ -9,6 +9,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "smoke": "node scripts/smoke/run.mjs",
+    "smoke:browser": "node scripts/smoke/tag-picker.mjs webkit && node scripts/smoke/tag-picker.mjs chromium && node scripts/smoke/player-match-review.mjs && node scripts/smoke/match-discussion-demo.mjs",
+    "smoke:all": "npm run smoke && npm run smoke:browser",
     "check:release": "node scripts/check-release.mjs"
   },
   "dependencies": {
