@@ -40,8 +40,23 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
+function OfflineDiscussion() {
+  return <>
+    <article className={styles.editorial}>
+      <p className="meta">From the {APP_NAME} team · Practice scenario</p>
+      <h2>Dragon in a minute. One more wave?</h2>
+      <p>You and your support just pushed bot lane under the enemy tower. Your support has an empty ward slot and enough gold to shop. Would you recall together or stay for the next wave?</p>
+      <details><summary>How we’d read it</summary>
+        <p>If both of you can buy and get back to river together, the reset gives you time to place vision before dragon. If your jungler is already contesting river, check who can reach them before committing to the recall.</p>
+      </details>
+    </article>
+    <p className="empty" role="status">The feed is temporarily unavailable. <Link href="/safety">Contact the safety team</Link>.</p>
+  </>;
+}
+
 export default async function HomePage({ searchParams }: { searchParams: Promise<{ tab?: string; before?: string; summary?: string; kind?: string }> }) {
-  const [params,user] = await Promise.all([searchParams,getCurrentUser()]);
+  const [params,user] = await Promise.all([searchParams,getCurrentUser().catch(() => undefined)]);
+  if (user === undefined) return <section aria-label="Conversations" className={styles.home}><OfflineDiscussion/></section>;
   const activeTab: HomeFeedTab = params.tab === "following" ? "following" : "everyone";
   const now = new Date();
   const before = readFeedCursor(params.before, activeTab, now.getTime());
@@ -142,17 +157,7 @@ async function HomeTimeline({ user, activeTab, patch, rooms, page, older }: {
 
   return <>
     {posts === null ? (
-      <>
-        <article className={styles.editorial}>
-          <p className="meta">From the {APP_NAME} team · Practice scenario</p>
-          <h2>Dragon in a minute. One more wave?</h2>
-          <p>You and your support just pushed bot lane under the enemy tower. Your support has an empty ward slot and enough gold to shop. Would you recall together or stay for the next wave?</p>
-          <details><summary>How we’d read it</summary>
-            <p>If both of you can buy and get back to river together, the reset gives you time to place vision before dragon. If your jungler is already contesting river, check who can reach them before committing to the recall.</p>
-          </details>
-        </article>
-        <p className="empty" role="status">The feed is temporarily unavailable. <Link href="/safety">Contact the safety team</Link>.</p>
-      </>
+      <OfflineDiscussion/>
     ) : posts.length === 0 ? (
       older ? <p className="empty">You’ve reached the end of this feed.</p> :
       activeTab === "following" && user ? <FollowingStarter userId={user.id} rooms={await rooms}/> :

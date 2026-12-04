@@ -13,7 +13,7 @@ import { readPastDuos, type PastDuo } from "@/lib/duo-activity";
 import { LfgBoard, type DuoBoardFilters } from "@/components/lfg-ui";
 import { RankBadge } from "@/components/rank-badge";
 import { DuoGameChecks } from "@/components/duo-game-checks";
-import { DuoFitForm } from "@/components/duo-fit-form";
+import { DuoFitForm, DuoProfileControls } from "@/components/duo-fit-form";
 import { pinnedDuoIds } from "@/lib/duo-shortlist";
 
 export const dynamic = "force-dynamic";
@@ -86,7 +86,7 @@ export default async function LfgPage({ searchParams }: { searchParams: Promise<
         <aside className="duo-status">
           <h2>Verified duo matching is coming</h2>
           <p>Listings open after Riot account verification and safety coverage are ready. You can save your private preferences now.</p>
-          <Link href="#duo-plan">Set duo preferences</Link>{" · "}<Link href="/pilot#duo-evening">Join the NA bot-lane pilot</Link>
+          <Link href="#duo-plan">Set duo preferences</Link>{" · "}<Link href="/pilot#duo-evening">Share availability for the NA pilot</Link>
         </aside>
       )}
       {state.status === "guest" && (
@@ -139,7 +139,8 @@ export default async function LfgPage({ searchParams }: { searchParams: Promise<
       {viewer && duoEnabled() && <DuoGameChecks userId={viewer.id}/> }
       {state.status === "error" && <p className="notice" role="status">Duo Finder couldn’t load. Try again shortly.</p>}
       {stored === undefined ? <p id="duo-plan" className="duo-plan" role="status">Your saved duo plan is temporarily unavailable. Refresh to try again.</p>
-        : <DuoFitForm line={sharedLine} canShare={state.status === "ready"} saved={fit} signedIn={!!viewer} returnTo={`${boardHref}#duo-plan`} />}
+        : <DuoFitForm saved={fit} signedIn={!!viewer} returnTo={`${boardHref}#duo-plan`} />}
+      {viewer && <DuoProfileControls line={sharedLine} saved={fit} canShare={state.status === "ready"}/>}
       {state.status !== "paused" && <p><Link href="/pilot#duo-evening">Share availability for the proposed NA bot-lane evening</Link></p>}
       <footer className="duo-foot">
         <p className="meta">Keep passwords, payment details and contact handles private. You can report a listing or request. Voice is optional.</p>

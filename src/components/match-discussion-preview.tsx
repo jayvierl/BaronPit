@@ -39,10 +39,11 @@ export function MatchDiscussionPreview({ match, fromMatch, postId, composing = f
       </div>
       <details className={styles.source}>
         <summary>Match source details</summary>
-        <div className={styles.stats}><span>{match.cs} CS</span>
-        <span>{matchQueueName(String(match.queueId))}</span>
-        <span>{match.patch ? `Match patch ${match.patch}` : "Match patch unavailable"}</span>
-      </div>
+        <div className={styles.stats}>
+          <span>{match.cs} CS</span>
+          <span>{matchQueueName(String(match.queueId))}</span>
+          <span>{match.patch ? `Match patch ${match.patch}` : "Match patch unavailable"}</span>
+        </div>
         <dl>
           <div><dt>Match region</dt><dd>{region ? `${region} (${match.region.toUpperCase()})` : match.region.toUpperCase()}</dd></div>
           <div><dt>Played</dt><dd><time dateTime={played.toISOString()}>{riotTime.format(played)} UTC</time></dd></div>

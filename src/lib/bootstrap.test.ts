@@ -12,7 +12,7 @@ afterAll(async()=>{vi.unstubAllEnvs();await postgres.close();});
 it("brings an existing install forward atomically and retains its patch state",async()=>{
   const rows = await q`SELECT key,value FROM wp_meta ORDER BY key`;
   expect(rows).toContainEqual({key:"last_patch",value:"16.23.1"});
-  expect(rows).toContainEqual({key:"schema_revision", value:"baron-profile-avatar-20261226-1"});
+  expect(rows).toContainEqual({key:"schema_revision", value:"baron-profile-avatar-20261126-1"});
   expect(rows).toContainEqual({key:"schema_generation", value:"12"});
   expect(await q`SELECT to_regclass('wp_match_timelines') IS NOT NULL AS installed`).toEqual([{installed:true}]);
   expect(await q`SELECT to_regclass('wp_mod_decisions') IS NOT NULL AS installed`).toEqual([{installed:true}]);
