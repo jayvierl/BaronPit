@@ -1,4 +1,5 @@
 import { arrivalConsent } from "@/lib/duo-evening";
+import { myDuoLine } from "@/lib/duo-profile-line";
 import { PilotVisit } from "@/components/pilot-visit";
 import { signInHref } from "@/lib/signin-return";
 import "./duo.css";
@@ -12,7 +13,7 @@ import { readPastDuos, type PastDuo } from "@/lib/duo-activity";
 import { LfgBoard, type DuoBoardFilters } from "@/components/lfg-ui";
 import { RankBadge } from "@/components/rank-badge";
 import { DuoGameChecks } from "@/components/duo-game-checks";
-import { DuoFitForm } from "@/components/duo-fit-form";
+import { DuoFitForm, DuoProfileControls } from "@/components/duo-fit-form";
 import { pinnedDuoIds } from "@/lib/duo-shortlist";
 
 export const dynamic = "force-dynamic";
@@ -57,10 +58,11 @@ export default async function LfgPage({ searchParams }: { searchParams: Promise<
     page: filters.page,
   };
   const boardHref = onlyFit ? "/lfg" : "/lfg?view=all";
-  const [state, stored, measuring] = await Promise.all([
+  const [state, stored, measuring, sharedLine] = await Promise.all([
     loadBoard(viewer?.id, onlyFit, boardOptions),
     viewer ? loadDuoFit(viewer.id).catch(() => undefined) : null,
     viewer && onlyFit && duoEnabled() ? arrivalConsent(viewer.id,true).catch(() => false) : false,
+    viewer ? myDuoLine(viewer.id).catch(() => undefined) : null,
   ]);
   const pastDuos: PastDuo[] = state.status === "ready" && viewer
     ? await readPastDuos(viewer.id).catch(() => [])
@@ -74,7 +76,7 @@ export default async function LfgPage({ searchParams }: { searchParams: Promise<
       {measuring && fit && state.status === "ready" && <PilotVisit kind="duo-board"/>}
       <header className="duo-intro">
         <div>
-          <h1 className="page-title">Find a duo</h1>
+          <h1 className="page-title">{state.status === "paused" ? "Plan your next duo session" : "Find a duo"}</h1>
           <p>Find a lane partner for the hours you actually play.</p>
           {viewer && <Link className="meta" href="/playbook?tab=duos" prefetch={false}>Your Duo shortlist</Link>}
         </div>
@@ -84,7 +86,7 @@ export default async function LfgPage({ searchParams }: { searchParams: Promise<
         <aside className="duo-status">
           <h2>Verified duo matching is coming</h2>
           <p>Listings open after Riot account verification and safety coverage are ready. You can save your private preferences now.</p>
-          <Link href="#duo-plan">Set duo preferences</Link>
+          <Link href="#duo-plan">Set duo preferences</Link>{" · "}<Link href="/pilot#duo-evening">Share availability for the NA pilot</Link>
         </aside>
       )}
       {state.status === "guest" && (
@@ -138,7 +140,8 @@ export default async function LfgPage({ searchParams }: { searchParams: Promise<
       {state.status === "error" && <p className="notice" role="status">Duo Finder couldn’t load. Try again shortly.</p>}
       {stored === undefined ? <p id="duo-plan" className="duo-plan" role="status">Your saved duo plan is temporarily unavailable. Refresh to try again.</p>
         : <DuoFitForm saved={fit} signedIn={!!viewer} returnTo={`${boardHref}#duo-plan`} />}
-      <p><Link href="/pilot#duo-evening">Share availability for the proposed NA bot-lane evening</Link></p>
+      {viewer && <DuoProfileControls line={sharedLine} saved={fit} canShare={state.status === "ready"}/>}
+      {state.status !== "paused" && <p><Link href="/pilot#duo-evening">Share availability for the proposed NA bot-lane evening</Link></p>}
       <footer className="duo-foot">
         <p className="meta">Keep passwords, payment details and contact handles private. You can report a listing or request. Voice is optional.</p>
         <Link href="/lfg/thanks">Thanking a teammate after a game</Link>

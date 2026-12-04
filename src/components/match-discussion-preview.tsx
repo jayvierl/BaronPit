@@ -1,5 +1,7 @@
 import Link from "next/link";
-import type { MatchContext } from "@/lib/match-context";
+import { ChampionPortrait } from "./champion-portrait";
+import { AVATAR_PATCH } from "@/lib/avatar";
+import { matchRoleLabels, type MatchContext } from "@/lib/match-context";
 import { returnToMatch } from "@/lib/decisions-input";
 import { matchQueueName } from "@/lib/match-history";
 import { PLATFORMS } from "@/lib/platforms";
@@ -25,16 +27,29 @@ export function MatchDiscussionPreview({ match, fromMatch, postId, composing = f
   return <section className={styles.preview} aria-label={title}>
     <div>
       <div className={styles.byline}>
+        <ChampionPortrait compact id={match.champion} patch={AVATAR_PATCH} size={28}/>
         <strong>{match.riotId} on {match.champion}</strong>
         <span className={match.win ? "win" : "loss"}>{match.win ? "Victory" : "Defeat"}</span>
       </div>
       <div className={styles.stats}>
         <span><span aria-hidden="true">{match.kills}/{match.deaths}/{match.assists}</span>
           <span className="sr-only">{match.kills} kills, {match.deaths} deaths, {match.assists} assists</span></span>
-        <span>{match.cs} CS</span>
-        <span>{matchQueueName(String(match.queueId))}</span>
-        <span>{match.patch ? `Match patch ${match.patch}` : "Match patch unavailable"}</span>
+        {match.role !== "TEAM" && <span>{matchRoleLabels[match.role]}</span>}
+        <span aria-label="Game duration">{Math.floor(match.durationSec / 60)}m {match.durationSec % 60}s</span>
       </div>
+      <details className={styles.source}>
+        <summary>Match source details</summary>
+        <div className={styles.stats}>
+          <span>{match.cs} CS</span>
+          <span>{matchQueueName(String(match.queueId))}</span>
+          <span>{match.patch ? `Match patch ${match.patch}` : "Match patch unavailable"}</span>
+        </div>
+        <dl>
+          <div><dt>Match region</dt><dd>{region ? `${region} (${match.region.toUpperCase()})` : match.region.toUpperCase()}</dd></div>
+          <div><dt>Played</dt><dd><time dateTime={played.toISOString()}>{riotTime.format(played)} UTC</time></dd></div>
+          <div><dt>Match snapshot as of</dt><dd><time dateTime={observed.toISOString()}>{riotTime.format(observed)} UTC</time></dd></div>
+        </dl>
+      </details>
       <p className={styles.context}>
         {composing
           ? match.authorRole === "player" ? "Posting about a match on your verified Riot account." : "Sharing a public match. Your ownership of this Riot ID hasn’t been verified."
@@ -43,14 +58,7 @@ export function MatchDiscussionPreview({ match, fromMatch, postId, composing = f
         {" · Riot match data"}
       </p>
       {composing && <p className={styles.context}>The public card identifies {match.riotId} and keeps the match facts shown here after the game leaves recent history.</p>}
-      <details className={styles.source}>
-        <summary>Match source details</summary>
-        <dl>
-          <div><dt>Match region</dt><dd>{region ? `${region} (${match.region.toUpperCase()})` : match.region.toUpperCase()}</dd></div>
-          <div><dt>Played</dt><dd><time dateTime={played.toISOString()}>{riotTime.format(played)} UTC</time></dd></div>
-          <div><dt>Match snapshot as of</dt><dd><time dateTime={observed.toISOString()}>{riotTime.format(observed)} UTC</time></dd></div>
-        </dl>
-      </details>
+
     </div>
     {href && <Link className={styles.matchLink} href={href} prefetch={false}>View match</Link>}
   </section>;

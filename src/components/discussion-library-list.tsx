@@ -5,7 +5,7 @@ import { LibraryRowAction } from "./discussion-library-actions";
 type View = "playbook" | "replies" | "watching" | "muted";
 const emptyText: Record<View,string> = {
   playbook: "Save a discussion or an individual reply to find it here.",
-  watching: "Choose All replies in a thread’s notification settings to watch it.",
+  watching: "Choose Follow discussion in a post’s save menu to get updates here.",
   muted: "Your muted threads will appear here.",
   replies: "Replies to your posts and comments appear here. You can also watch all replies in a thread.",
 };
@@ -21,7 +21,7 @@ export function DiscussionList({ page, view, olderHref }: { page: LibraryPage; v
         <div className="meta">
           {!item.replyReason && (item.kind === "comment" ? "Reply by " : "Discussion by ")}
           <Link href={`/u/${item.authorId}`}>{item.author}</Link>
-          {item.replyReason && replyLabels[item.replyReason]}{item.unread && <strong> · Unread</strong>}
+          {item.replyReason && replyLabels[item.replyReason]}{item.replyCount && item.replyCount > 1 ? ` · ${item.replyCount} replies` : ""}{item.unread && <strong> · Unread</strong>}
         </div>
         <Link href={`/post/${item.postId}${item.kind === "comment" ? "#reply-" + item.id : ""}`}>{item.excerpt}</Link>
         {(view !== "replies" || item.unread) && <div><LibraryRowAction kind={item.kind} id={item.id}

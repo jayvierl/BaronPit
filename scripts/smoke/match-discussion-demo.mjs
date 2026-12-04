@@ -246,6 +246,13 @@ async function main() {
       await library.click();
       await submit(lane, await visible(article.getByRole("button", { name: "Save this post" })), "/api/library", 200);
       await visible(article.getByRole("button", { name: "Remove from saved" }));
+      await submit(lane, await visible(article.getByRole("button", {name:"Follow discussion", exact:true})), "/api/library", 200);
+      await load(lane, origin, "/activity?tab=watching");
+      await visible(lane.locator(`main a[href="${postPath}"]`).first());
+      await load(lane, origin, postPath);
+      await library.click();
+      await submit(lane, await visible(article.getByRole("button", {name:"Unfollow discussion", exact:true})), "/api/library", 200);
+      await visible(article.getByRole("button", {name:"Follow discussion", exact:true}));
       const authorLink = article.locator("a.post-author");
       assert.equal(await authorLink.getAttribute("href"), "/u/" + authorId);
       await authorLink.click();

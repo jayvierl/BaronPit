@@ -22,7 +22,7 @@ describe("community storage readiness", () => {
   });
 
   it("coalesces probes into a bounded read without running bootstrap", async () => {
-    mock.query.mockResolvedValue([{ generation: "11" }]);
+    mock.query.mockResolvedValue([{ generation: "12" }]);
     const { communityStorageReady } = await import("./db");
     expect(await Promise.all([communityStorageReady(), communityStorageReady()])).toEqual([true, true]);
     expect(mock.neon).toHaveBeenCalledWith("preview-fixture");

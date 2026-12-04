@@ -52,13 +52,12 @@ function PrivateActions({ kind, id, postId, signedIn }: { kind: LibraryKind; id:
       {!signedIn ? <Link href={signInHref(`/post/${postId}` + (kind === "comment" ? `#reply-${id}` : ""))}>Sign in to {kind === "comment" ? "save this reply" : "save or watch this thread"}</Link> :
         state ? <>
           <button type="button" className="text-btn" disabled={action.busy} aria-pressed={state.saved} onClick={toggleSave}>{state.saved ? "Remove from saved" : kind === "comment" ? "Save this reply" : "Save this post"}</button>
-          {kind === "post" && <label>Reply notifications
-            <select value={state.replyMode} disabled={action.busy} onChange={e => setMode(e.target.value as ReplyMode)}>
-              <option value="direct">Replies to me</option>
-              <option value="all">All replies</option>
-              <option value="muted">Mute this thread</option>
-            </select>
-          </label>}
+          {kind === "post" && <button type="button" className="text-btn" disabled={action.busy} aria-pressed={state.replyMode === "all"}
+            onClick={() => setMode(state.replyMode === "all" ? "direct" : "all")}>{state.replyMode === "all" ? "Unfollow discussion" : "Follow discussion"}</button>}
+          {kind === "post" && <button type="button" className="text-btn" disabled={action.busy}
+            onClick={() => setMode(state.replyMode === "muted" ? "direct" : "muted")}>
+            {state.replyMode === "muted" ? "Resume replies to me" : "Mute discussion"}
+          </button>}
           <Link href={kind === "comment" ? "/playbook?tab=replies" : "/playbook?tab=posts"}>{kind === "comment" ? "View saved replies" : "View saved posts"}</Link>
           {kind === "post" && <Link href={state.replyMode === "all" ? "/activity?tab=watching" : state.replyMode === "muted" ? "/activity?tab=muted" : "/activity"}>
             {state.replyMode === "all" ? "View watched discussions" : state.replyMode === "muted" ? "View muted discussions" : "Reply activity"}

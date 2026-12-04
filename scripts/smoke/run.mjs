@@ -88,11 +88,11 @@ try {
     includes: [
       'aria-label="Conversations"', 'aria-label="Discover"', 'aria-label="Community search"',
       "Fixture win condition", "Fixture offrole question", "Fixture blocked discussion",
-      "Never take Baron alone.", "/baron-emblem-96.webp", "/baron-icon-32.png",
+      "<summary>Review a game</summary>", "Never take Baron alone.", "/baron-emblem-96.webp", "/baron-icon-32.png",
       "Lobby rally clock", "Community objective progress", "Resets at 00:00 UTC",
       "Hand of Baron · community spotlight", "Fixture Support", 'href="/?summary=tonight#tonight-in-the-pit-title"',
     ],
-    excludes: ["BARON IS UP", "Objective progress is temporarily unavailable", 'id="tonight-in-the-pit-title"'],
+    excludes: ["Dragon in a minute. One more wave?", "BARON IS UP", "Objective progress is temporarily unavailable", 'id="tonight-in-the-pit-title"'],
   });
   await journey("/?summary=tonight", {
     includes: ['aria-labelledby="tonight-in-the-pit-title"', 'id="tonight-in-the-pit-title">Tonight in the pit', "Fixture win condition"],

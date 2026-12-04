@@ -180,3 +180,29 @@ export function DuoFitForm({ saved, signedIn, returnTo }: { saved: DuoFit | null
     </section>
   );
 }
+
+
+export function DuoProfileControls({ line, saved, canShare }: {
+  line: {role:string; blocks:string[]} | null | undefined;
+  saved: DuoFit | null;
+  canShare: boolean;
+}) {
+  const action = usePostAction();
+  const router = useRouter();
+  if (line === null && !(saved && canShare)) return null;
+  return <section className="duo-plan" aria-label="Duo profile visibility">
+    <h3>Open to duo</h3>
+    {line === undefined && <p role="status">Your sharing settings couldn’t be loaded. You can still remove the profile line.</p>}
+    {line && <p>Your shared selection: {line.role}{line.blocks.length ? " · " + line.blocks.join(", ") + " (your local time)" : ""}</p>}
+    {canShare && saved && line !== undefined && <>
+      <p>Share {saved.role}{saved.blocks.length ? " · " + saved.blocks.join(", ") + " (your local time)" : ""} with eligible players in your age group.</p>
+      <button type="button" className="btn secondary" disabled={action.busy} onClick={async () => {
+        if (await action.send("/api/lfg/preferences", {action:"share-line", role:saved.role, blocks:saved.blocks})) router.refresh();
+      }}>{line ? "Update profile line" : "Show on my profile"}</button>
+    </>}
+    {line !== null && <button type="button" className="btn secondary" disabled={action.busy} onClick={async () => {
+      if (await action.send("/api/lfg/preferences", {action:"hide-line"})) router.refresh();
+    }}>Remove from profile</button>}
+    <ActionFeedback error={action.error}/>
+  </section>;
+}

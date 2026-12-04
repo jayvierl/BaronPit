@@ -62,7 +62,9 @@ export async function changeLibrary(userId: number, kind: LibraryKind, id: numbe
     if (kind !== "comment" || !active) return false;
     const rows = await queryRows(`${activityCtes}, seen AS (
       INSERT INTO wp_discussion_read_replies(user_id,comment_id)
-      SELECT $1,id FROM notices WHERE id=$2 ON CONFLICT DO NOTHING)
+      SELECT $1,n.id FROM notices n JOIN notices clicked ON clicked.id=$2
+      WHERE n.id=clicked.id OR (clicked.reason='watch' AND n.reason='watch' AND n.post_id=clicked.post_id AND n.id<=clicked.id)
+      ON CONFLICT DO NOTHING)
       SELECT 1 FROM notices WHERE id=$2`, [userId, id]);
     return rows.length > 0;
   }
@@ -91,13 +93,14 @@ export async function changeLibrary(userId: number, kind: LibraryKind, id: numbe
 }
 
 export const LIBRARY_PAGE_SIZE = 25;
-export type LibraryEntry = { kind: LibraryKind; id: number; postId: number; authorId: number; author: string; excerpt: string; cursor: string; unread: boolean; replyReason?: "post" | "comment" | "watch" };
+export type LibraryEntry = { kind: LibraryKind; id: number; postId: number; authorId: number; author: string; excerpt: string; cursor: string; unread: boolean; replyCount?: number; replyReason?: "post" | "comment" | "watch" };
 
 function entries(rows: Record<string, unknown>[]) {
   const page: LibraryEntry[] = rows.slice(0, LIBRARY_PAGE_SIZE).map(row => ({
     kind: row.kind === "comment" ? "comment" : "post", id: Number(row.id), postId: Number(row.post_id),
     authorId: Number(row.author_id), author: String(row.author), excerpt: tagExcerpt(String(row.excerpt || "Open discussion"), 220), cursor: String(row.cursor),
     unread: row.unread === true,
+    ...(row.reason === "watch" ? { replyCount: Number(row.reply_count) } : {}),
     replyReason: row.reason as LibraryEntry["replyReason"],
   }));
   return { entries: page, next: rows.length > LIBRARY_PAGE_SIZE ? page[page.length - 1].cursor : null };
@@ -135,10 +138,15 @@ export async function hasUnreadReplies(userId: number) {
 
 export async function replyActivity(userId: number, before: string | null) {
   const rows = await queryRows(`${activityCtes}
-    SELECT n.id AS cursor,n.id,n.post_id,'comment' AS kind,n.reason,u.id AS author_id,u.display_name AS author,n.body AS excerpt,
-      r.comment_id IS NULL AS unread FROM notices n JOIN wp_users u ON u.id=n.author_id
-    LEFT JOIN wp_discussion_read_replies r ON r.user_id=$1 AND r.comment_id=n.id
-    WHERE ($2::bigint IS NULL OR n.id < $2) ORDER BY n.id DESC LIMIT $3`, [userId, before, LIBRARY_PAGE_SIZE + 1]);
+    , grouped AS (
+      SELECT n.*, row_number() OVER (grp ORDER BY n.id DESC) AS pos,
+        count(*) OVER grp AS reply_count, bool_or(r.comment_id IS NULL) OVER grp AS unread
+      FROM notices n LEFT JOIN wp_discussion_read_replies r ON r.user_id=$1 AND r.comment_id=n.id
+      WINDOW grp AS (PARTITION BY n.reason, CASE WHEN n.reason='watch' THEN n.post_id ELSE n.id END)
+    )
+    SELECT n.id AS cursor,n.id,n.post_id,'comment' AS kind,n.reason,u.id AS author_id,u.display_name AS author,n.body AS excerpt,n.unread,n.reply_count
+    FROM grouped n JOIN wp_users u ON u.id=n.author_id
+    WHERE n.pos=1 AND ($2::bigint IS NULL OR n.id < $2) ORDER BY n.id DESC LIMIT $3`, [userId, before, LIBRARY_PAGE_SIZE + 1]);
   return entries(rows);
 }
 

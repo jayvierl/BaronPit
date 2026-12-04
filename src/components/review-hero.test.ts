@@ -19,7 +19,7 @@ describe("ReviewHero", () => {
     expect(html).toContain('name="riotId"');
     expect(html).toContain('name="platform"');
     expect(html).toContain("Look up a player");
-    expect(html).toContain("Review your last game.");
+    expect(html).toContain("<summary>Review a game</summary>");
   });
 
   it("renders no example card or example toggle", () => {

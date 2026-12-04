@@ -8,7 +8,7 @@ const routes = [
   ["/", ["Feed selection", "Post to the Pit", 'aria-label="Discover"', "Find your duo", "Match questions", "Lobby rally clock", "community objective"]],
   ["/rooms/general", ["The Baron Pit", pitBanner]],
   ["/questions", ["Matchup notebook"]],
-  ["/lfg", ["Find a duo", "Thanking a teammate after a game"]],
+  ["/lfg", ['id="duo-plan"', "Thanking a teammate after a game"]],
   ["/lfg/thanks", ["Thank your duo"]],
   ["/review-hour", ["Bot lane review hour"]],
   ["/safety", ["Safety Center"]],
