@@ -39,13 +39,7 @@ jobs:
         run: npm run smoke
       - name: Install browsers for the tag picker regression
         run: npx --no-install playwright install --with-deps webkit chromium
-      - name: Exercise touch and keyboard tagging
-        run: |
-          node scripts/smoke/tag-picker.mjs webkit
-          node scripts/smoke/tag-picker.mjs chromium
-      - name: Exercise desktop and mobile player match review
-        run: node scripts/smoke/player-match-review.mjs
-      - name: Exercise sign-in and two-account match discussions
+      - name: Exercise browser journeys on desktop and mobile
         env:
           SMOKE_SCREENSHOTS: ${{ runner.temp }}/match-discussion
-        run: node scripts/smoke/match-discussion-demo.mjs
+        run: npm run smoke:browser

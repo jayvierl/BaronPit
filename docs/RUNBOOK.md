@@ -7,8 +7,10 @@ every procedure here uses controls that exist today.
 
 1. Check liveness: `GET https://baronpit.com/api/health` — expect `{"ok":true}`.
 2. Check readiness: `GET https://baronpit.com/api/health?ready=1` — expect
-   `{"ok":true,"db":true}`; a 503 means community storage is not configured or
-   not reachable from the deployment.
+   `{"ok":true,"db":true}`; a 503 means the deployment could not read a compatible schema generation
+   within three seconds. Each instance shares probe results for five seconds.
+   Also inspect the rendered feed and the authorized moderation queue. A feed
+   outage can render a 200 error state. An unreadable queue has an unknown backlog.
 3. Check the Vercel deployment status for project `ward-party` (is the latest
    production deployment Ready, or Building/Error?).
 4. Check the latest **Verify** run in GitHub Actions for the current `main`

@@ -40,6 +40,27 @@ export function dbAvailable(): boolean {
   return Boolean(databaseUrl());
 }
 
+// Readiness must not bootstrap schema or publish a Daily Call.
+let lastProbe: { until: number; result: Promise<boolean> } | undefined;
+export function communityStorageReady(): Promise<boolean> {
+  const url = databaseUrl();
+  if (!url) return Promise.resolve(false);
+  if (lastProbe && Date.now() < lastProbe.until) return lastProbe.result;
+  const result = (async () => {
+    try {
+      client ??= neon(url);
+      const [row] = await client("SELECT value::bigint AS generation FROM wp_meta WHERE key='schema_generation'", [], {
+        fetchOptions: { signal: AbortSignal.timeout(3000), cache: "no-store" },
+      });
+      return Number(row?.generation) >= SCHEMA_GENERATION;
+    } catch {
+      return false;
+    }
+  })();
+  lastProbe = { until: Date.now() + 5000, result };
+  return result;
+}
+
 export async function getSql(): Promise<Sql> {
   const url = databaseUrl();
   if (!url) throw new Error("Community storage is unavailable");

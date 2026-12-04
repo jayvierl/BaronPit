@@ -385,8 +385,11 @@ export async function lookupPlayerIdentity(platform: string, gameName: string, t
  * limits, just no longer blocking a reader.
  */
 export async function refreshPlayerSnapshot(platform: string, gameName: string, tagLine: string): Promise<void> {
-  const cached = await getCachedPlayerByRiotId(platform, gameName, tagLine).catch(() => null);
-  if (!cached || playerSnapshotTiming(cached.fetchedAt).fresh) return;
+  if (!isPlatform(platform) || !dbAvailable() || !gameName.trim() || !tagLine.trim()) return;
+  const [cached] = await q`SELECT puuid, fetched_at FROM wp_players WHERE platform = ${platform}
+    AND lower(game_name) = lower(${gameName.trim()}) AND lower(tag_line) = lower(${tagLine.trim()})
+    ORDER BY fetched_at DESC, puuid LIMIT 1`.catch(() => []);
+  if (!cached || playerSnapshotTiming(String(cached.fetched_at)).fresh) return;
   const digest = createHash("sha256").update(`${platform}:${cached.puuid}`).digest("hex");
   if (!(await claimRiotWindow(`riot:swr:${digest}`).catch(() => false))) return;
   await lookupPlayer(platform, gameName, tagLine, { profile: true }).catch(() => undefined);

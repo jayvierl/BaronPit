@@ -146,7 +146,7 @@ async function HomeTimeline({ user, activeTab, patch, rooms, page, older }: {
 
   return <>
     {posts === null ? (
-      <div className="empty" role="status">The feed is temporarily unavailable. Refresh to try again.</div>
+      <div className="empty" role="status">The feed is temporarily unavailable. Refresh to try again or <Link href="/safety">contact the safety team</Link>.</div>
     ) : posts.length === 0 ? (
       older ? <p className="empty">You’ve reached the end of this feed.</p> :
       activeTab === "following" && user ? <FollowingStarter userId={user.id} rooms={await rooms}/> :

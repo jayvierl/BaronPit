@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({ available: true }));
-vi.mock("@/lib/db", () => ({ dbAvailable: () => state.available }));
+vi.mock("@/lib/db", () => ({ communityStorageReady: async () => state.available }));
 
 import { GET } from "../app/api/health/route";
 

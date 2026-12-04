@@ -1,16 +1,14 @@
 import { NextResponse } from "next/server";
-import { dbAvailable } from "@/lib/db";
+import { communityStorageReady } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
-// Liveness is always ok while the process can answer. Readiness (?ready=1)
-// additionally reports whether community storage is configured (dbAvailable),
-// without exposing any internals.
 export async function GET(req: Request) {
-  if (new URL(req.url).searchParams.get("ready") === "1") {
-    return dbAvailable()
-      ? NextResponse.json({ ok: true, db: true })
-      : NextResponse.json({ ok: false, db: false }, { status: 503 });
+  const headers = new Headers({ "Cache-Control": "no-store" });
+  if (new URL(req.url).searchParams.get("ready") !== "1") {
+    return NextResponse.json({ ok: true }, { headers });
   }
-  return NextResponse.json({ ok: true });
+  const db = await communityStorageReady();
+  if (!db) headers.set("Retry-After", "5");
+  return NextResponse.json({ ok: db, db }, { status: db ? 200 : 503, headers });
 }

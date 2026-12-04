@@ -80,9 +80,7 @@ try {
     await visible(first.getByText("Why this score?", { exact: true }));
     await visible(first.getByText(/65% vs 35%/));
     for (const team of ["Allied team", "Opposing team"]) {
-      // The heading sits in the teamHead row (with the Won/Lost pill); the
-      // member list lives on the enclosing team panel, two parents up.
-      const list = first.getByRole("heading", { name: team }).locator("..").locator("..").getByRole("list");
+      const list = first.getByRole("list", { name: team, exact: true });
       assert.equal(await list.getByRole("listitem").count(), 5);
       assert.equal(await list.locator("[aria-label^='Baron Match Rating']").count(), 5);
       if (team === "Allied team") {
