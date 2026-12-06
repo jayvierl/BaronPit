@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { withSentryConfig } from "@sentry/nextjs";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
@@ -47,4 +48,15 @@ const nextConfig: NextConfig = {
     ] }];
   },
 };
-export default nextConfig;
+export default withSentryConfig(nextConfig, {
+  // Sentry org/project are only needed for source-map uploads in CI.
+  // Set SENTRY_ORG / SENTRY_PROJECT / SENTRY_AUTH_TOKEN in the host env to
+  // enable uploads; without them the build still succeeds and error
+  // reporting works at runtime via the DSN.
+  org: process.env.SENTRY_ORG,
+  project: process.env.SENTRY_PROJECT,
+  silent: !process.env.CI,
+  widenClientFileUpload: true,
+  tunnelRoute: "/monitoring",
+  webpack: { automaticVercelMonitors: false },
+});
