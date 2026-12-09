@@ -7,15 +7,18 @@ import { startFixtureServer } from "./fixture-server.mjs";
 const modes = ["signal-sweep", "cargo-clues", "crew-sort", "harbor-call", "channel-run", "harbor-guess"];
 const hubPath = "/lfg?game=arcade";
 
-async function readChallenge(page, activate, origin, game, variant) {
-  const button = page.getByRole("button", {name: "Copy challenge link", exact: true});
-  await page.waitForURL(url => url.searchParams.get("game") === game && (variant !== "practice" || url.searchParams.has("practice")), {waitUntil:"domcontentloaded"});
+async function copyText(page, activate, button) {
   await visible(button);
   await page.bringToFront();
   await page.evaluate(() => navigator.clipboard.writeText(""));
   await activate(button);
   await page.waitForFunction(async () => (await navigator.clipboard.readText()).includes("via=duo-share"));
-  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  return page.evaluate(() => navigator.clipboard.readText());
+}
+
+async function readChallenge(page, activate, origin, game, variant) {
+  await page.waitForURL(url => url.searchParams.get("game") === game && (variant !== "practice" || url.searchParams.has("practice")), {waitUntil:"domcontentloaded"});
+  const copied = await copyText(page, activate, page.getByRole("button", {name: "Copy challenge link", exact: true}));
   const link = new URL(copied.match(/https?:\/\/\S+/)?.[0] ?? "");
   assert.equal(link.origin, origin);
   assert.equal(link.pathname, "/lfg");
@@ -182,6 +185,9 @@ async function checkWidth(browser, origin, width) {
       await load(friend, origin, shared.pathname + shared.search);
       await visible(friend.getByRole("button", {name: "Copy challenge link", exact: true}));
       await checkRound(page, friend, game, activate);
+      const result = await copyText(page, activate, page.getByRole("button", {name:"Copy spoiler-free result"}));
+      assert.equal(result.trim().split("\n").at(-1), shared.href, "Result and challenge reopen the same day without a move log");
+      assert.doesNotMatch(result, /\b[A-D][1-4]\b|Practice chart|Gull|Tern|Kite/, "Result text must omit solution coordinates and winning ferries");
       await activate(page.getByRole("link", {name: /practice/i}).first());
       const practice = await readChallenge(page, activate, origin, game, "practice");
       assert.notEqual(practice.href, shared.href);
