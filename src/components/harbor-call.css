@@ -1,0 +1,16 @@
+.harbor-call h2 { margin: 0 0 .45rem; font-size: 1.3rem; letter-spacing: -.025em; }
+.harbor-call p { margin: .65rem 0; line-height: 1.5; }
+.harbor-call .harbor-tide { color: var(--ink-mid); }
+.harbor-call .harbor-tide strong { color: var(--accent-ink); }
+.harbor-call table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-variant-numeric: tabular-nums; }
+.harbor-call th, .harbor-call td { text-align: left; padding: .5rem .25rem; border-bottom: 1px solid var(--border); }
+.harbor-call thead th { color: var(--ink-soft); font-size: .85rem; }
+.harbor-call fieldset { margin: .8rem 0; padding: 0; border: 0; }
+.harbor-call legend { margin-bottom: .5rem; font-weight: 650; }
+.harbor-picks { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: .45rem; }
+.harbor-picks button { cursor: pointer; min-height: 44px; border: 1px solid var(--border-strong); border-radius: 9px; background: var(--bg); color: var(--ink); font: inherit; font-weight: 600; }
+.harbor-picks button:hover { background: var(--hover); }
+.harbor-call button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.harbor-finish { padding: 0; list-style: none; }
+.harbor-finish li { padding: .5rem 0; border-top: 1px solid var(--border); }
+.harbor-finish span { display: block; font-size: .86rem; color: var(--ink-soft); }

@@ -1,3 +1,4 @@
+import { QUEUE_STUDY_MARKER } from "./queue-study-marker";
 import { plainBodyText } from "./game-tags";
 import { safeReturnTo, signInHref } from "./signin-return";
 import { clearTabDrafts, COMPOSER_SIGNOUT } from "./composer-draft";
@@ -85,6 +86,7 @@ export function clearBrowserAuthDrafts() {
   try { window.localStorage.setItem(COMPOSER_SIGNOUT, crypto.randomUUID()); } catch { /* Keep clearing sign-in drafts if storage is full. */ }
   try {
     const storage = window.localStorage;
+    storage.removeItem(QUEUE_STUDY_MARKER);
     for (let i = storage.length - 1; i >= 0; i--) {
       const key = storage.key(i);
       if (key?.startsWith(PREFIX)) storage.removeItem(key);

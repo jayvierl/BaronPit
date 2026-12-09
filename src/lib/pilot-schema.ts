@@ -1,5 +1,13 @@
 /** Cohort membership and consented daily flags. No viewed object IDs, URLs, match IDs, or device identifiers. */
 export const pilotSchema = [
+  `CREATE TABLE IF NOT EXISTS wp_queue_pilot_members (
+    user_id integer PRIMARY KEY REFERENCES wp_users(id) ON DELETE CASCADE,
+    consent uuid NOT NULL DEFAULT gen_random_uuid())`,
+  `CREATE TABLE IF NOT EXISTS wp_queue_pilot_days (
+    user_id integer NOT NULL REFERENCES wp_queue_pilot_members(user_id) ON DELETE CASCADE,
+    day date NOT NULL, game text NOT NULL, started boolean NOT NULL, finished boolean NOT NULL,
+    shared boolean NOT NULL, shared_open boolean NOT NULL, shared_start boolean NOT NULL,
+    daily_start boolean NOT NULL, PRIMARY KEY(user_id,day,game))`,
   `CREATE TABLE IF NOT EXISTS wp_duo_pilot_members (
     user_id integer PRIMARY KEY REFERENCES wp_users(id) ON DELETE CASCADE,
     joined_at timestamptz NOT NULL DEFAULT now())`,

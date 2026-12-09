@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { memoryStorage } from "../../test/browser-storage";
+import { QUEUE_STUDY_MARKER } from "./queue-study-marker";
 import { clearBrowserAuthDrafts } from "./auth-draft";
 import { emptyPostDraft, openTabDraft, postReceipt, readPostDraft } from "./composer-draft";
 
@@ -41,7 +42,9 @@ describe("signed-in thread drafts", () => {
     open(first).save(draft);
     first.setItem("unrelated","untouched");
     vi.stubGlobal("window", { localStorage:global, sessionStorage:first });
+    global.setItem(QUEUE_STUDY_MARKER,"opt-in token");
     clearBrowserAuthDrafts();
+    expect(global.getItem(QUEUE_STUDY_MARKER)).toBeNull();
     expect(first.length).toBe(1);
     expect(first.getItem("unrelated")).toBe("untouched");
     inactive.save(draft);

@@ -30,3 +30,19 @@ A player sends their spoiler-free result to a duo. The recipient opens that exac
 For a two-week pilot, invite a small group of existing duos to play during their normal queues. Ask each pair to explain one reading in their own words, put the game away on a queue pop, and try to resume later. An opening that needs spoken instructions or loses a move warrants a fix before more content. Ask streamers whether a viewer can join mid-round and call a coordinate before the reveal. A small interview cohort can expose confusion; it cannot establish a retention lift.
 
 For a separately instrumented pilot, count first sweeps per game visitor, finished boards per starter, recipients who start from a shared result, and starters returning on a *different* UTC day within seven days. Report denominators, sample size, test-account exclusions and device-only measurement limits. Compare against the existing duo-page baseline over the same weekdays and check that duo discovery continues to work. Repeat daily play and recipient starts are the signals for expanding. No new tracking ships in this version. If players enjoy it once but do not share or return, interview them before investing in a second game.
+
+## Arcade release
+
+Find a duo now also opens the [queue arcade](https://baronpit.com/lfg?game=arcade). Signal Sweep retains its previous saved rounds and links. Five additional original games cover different ways to pass a queue:
+
+| Game | Play with a duo |
+|---|---|
+| Cargo Clues | Read the shipping dispatch aloud. Each wrong cargo guess reveals another clue. |
+| Crew Sort | Discuss which three supplies belong to each crew before committing a group. |
+| Channel Run | Steer through six gates, collecting flares and avoiding reefs. Take one step at a time or opt into two-second auto-sailing. |
+| Harbor Guess | Match a four-tile fragment to an original map. A partner can call out a coordinate from the landmarks. |
+| Harbor Call | Compare ferry schedules, lock a prediction and let everyone call the finish before revealing the answer. |
+
+Every mode has a dated daily, shareable practice rounds and a pre-game challenge link. Result links carry the puzzle identifier and an attribution flag. Friends start with their own board and can compare results over voice or chat. Guest play saves on-device. The separate voluntary measurement pilot is described in the [study and metric definitions](./queue-games-pilot.md).
+
+After a production build, run `npm run smoke:queue` with the repository's Chromium fixture to check guest play, keyboard and touch, resumed rounds and shared links.

@@ -6,6 +6,7 @@ import { matchDiscussionMetrics } from "@/lib/match-discussion-metrics";
 import { pilotDashboard } from "@/lib/pilot";
 import { featuredResults } from "@/lib/featured-sample";
 import { DuoPilotResults } from "@/components/duo-pilot-results";
+import { QueuePilotResults } from "@/components/queue-pilot-results";
 import { PilotReview } from "@/components/pilot-review";
 
 export const dynamic = "force-dynamic";
@@ -47,6 +48,7 @@ export default async function AdminPilotPage() {
           Results will appear as members participate.
         </p>
       )}
+      <QueuePilotResults />
       <DuoEveningTotals />
       <DuoPilotResults />
       <section className="card">
