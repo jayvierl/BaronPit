@@ -19,6 +19,7 @@ import { currentGuestKey } from "@/lib/guest-vote";
 import { currentPatch } from "@/lib/riot";
 import { getRoom } from "@/lib/rooms";
 import { DecisionThread } from "@/components/decision-thread";
+import { RetryPage } from "@/components/page-recovery";
 import { PostCard } from "@/components/post-card";
 
 export const dynamic = "force-dynamic";
@@ -44,7 +45,8 @@ export default async function PostPage({ params, searchParams }: { params: Promi
     return (
       <div className="card" role="alert">
         <h1>Thread unavailable</h1>
-        <p>The conversation couldn’t load. Please try again shortly.</p>
+        <p>The conversation couldn’t load.</p>
+        <RetryPage/>
       </div>
     );
   const [{ user, post }, patch] = result;

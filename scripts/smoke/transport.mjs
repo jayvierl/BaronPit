@@ -192,6 +192,7 @@ globalThis.fetch = async function fixtureFetch(input, init) {
   }
   if (req.url === fixturePhotoEnv.PROFILE_PHOTO_SCANNER_URL) return clearFixturePhoto(req);
   if (req.headers.get("neon-connection-string") === fixtureDsn && url.pathname === "/sql") {
+    if (process.env.SMOKE_STORAGE_OFFLINE === "1") return new Response("Storage unavailable", {status: 503});
     try {
       const input = await req.json();
       if (!Array.isArray(input.queries)) return Response.json(await query(db, input));

@@ -4,6 +4,7 @@ import { BuildsLink } from "@/components/builds-link";
 import { Composer } from "@/components/composer";
 import { GuestPostDraft } from "@/components/guest-draft";
 import { PostCard } from "@/components/post-card";
+import { SessionRecovery } from "@/components/page-recovery";
 import { getCurrentUser } from "@/lib/auth";
 import { publicAvatarIdentity } from "@/lib/author-identity";
 import { buildCatalog } from "@/lib/build-catalog";
@@ -30,7 +31,8 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function BuildsPage({ searchParams }: { searchParams: Promise<Params> }) {
-  const [params, user, patch, champions] = await Promise.all([searchParams, getCurrentUser(), currentPatch(), championList()]);
+  const [params, user, patch, champions] = await Promise.all([searchParams, getCurrentUser().catch(() => undefined), currentPatch(), championList()]);
+  if (user === undefined) return <SessionRecovery title="Builds"/>;
   const lookup = typeof params.champ === "string" ? params.champ.trim().slice(0, 64) : "";
   const champion = champions.find(entry => entry.id.toLowerCase() === lookup.toLowerCase() || entry.name.toLowerCase() === lookup.toLowerCase());
   const filteredChampion = champion?.id ?? lookup;

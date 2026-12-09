@@ -1,5 +1,6 @@
 import { isQueueGame, queueSeed } from "@/lib/queue-arcade";
 import { arrivalConsent } from "@/lib/duo-evening";
+import { SessionRecovery } from "@/components/page-recovery";
 import { PilotVisit } from "@/components/pilot-visit";
 import { signInHref } from "@/lib/signin-return";
 import "./duo.css";
@@ -40,7 +41,7 @@ async function loadBoard(userId: number | undefined, onlyFit: boolean, options: 
   }
 }
 
-type LfgQuery = { game?: string; day?: string; practice?: string; view?: string; role?: string; champ?: string; sort?: string; page?: string };
+type LfgQuery = Partial<Record<"game" | "day" | "practice" | "view" | "role" | "champ" | "sort" | "page", string | string[]>>;
 
 export default async function LfgPage({ searchParams }: { searchParams: Promise<LfgQuery> }) {
   const query = await searchParams;
@@ -53,13 +54,14 @@ export default async function LfgPage({ searchParams }: { searchParams: Promise<
     return <><nav className="queue-nav meta" aria-label="Game navigation"><Link href="/lfg?game=arcade">← Queue games</Link>
       <Link href="/lfg">Find a duo</Link></nav><QueueGameShell game={query.game} seed={queueSeed(query.day, query.practice)}/></>;
   }
-  const viewer = await getCurrentUser();
+  const viewer = await getCurrentUser().catch(() => undefined);
+  if (viewer === undefined) return <><SessionRecovery title="Find a duo"/><Link href="/lfg?game=arcade">Browse queue games</Link></>;
   const onlyFit = query.view !== "all";
   const filters: DuoBoardFilters = {
-    role: query.role ?? "",
-    champ: query.champ?.trim().slice(0, 30) ?? "",
+    role: typeof query.role === "string" ? query.role : "",
+    champ: typeof query.champ === "string" ? query.champ.trim().slice(0, 30) : "",
     sort: query.sort === "soon" ? "soon" : "new",
-    page: Math.max(0, Number.parseInt(query.page ?? "", 10) || 0),
+    page: typeof query.page === "string" && /^\d{1,6}$/.test(query.page) ? Number(query.page) : 0,
   };
   const boardOptions: DuoBoardOptions = {
     role: filters.role || null,

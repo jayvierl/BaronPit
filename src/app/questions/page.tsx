@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SafetyReport } from "@/components/safety-report";
+import { SessionRecovery } from "@/components/page-recovery";
 import { getCurrentUser } from "@/lib/auth";
 import { dbAvailable } from "@/lib/db";
 import { DecisionPreference } from "@/components/decision-preference";
@@ -29,7 +30,8 @@ function value(input: Query, key: string) {
   return typeof input[key] === "string" ? input[key].slice(0, 120) : "";
 }
 export default async function Questions({ searchParams }: { searchParams: Promise<Query> }) {
-  const [params, viewer, catalog] = await Promise.all([searchParams, getCurrentUser(), championList()]);
+  const [params, viewer, catalog] = await Promise.all([searchParams, getCurrentUser().catch(() => undefined), championList()]);
+  if (viewer === undefined) return <SessionRecovery title="Match questions"/>;
   const saved = viewer && dbAvailable() ? await questionPreference(viewer.id) : null;
   const requested = value(params, "mode");
   const topic = knownDecisionTopic(value(params, "topic"));
