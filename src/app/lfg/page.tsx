@@ -1,3 +1,4 @@
+import { isQueueGame, queueSeed } from "@/lib/queue-arcade";
 import { arrivalConsent } from "@/lib/duo-evening";
 import { PilotVisit } from "@/components/pilot-visit";
 import { signInHref } from "@/lib/signin-return";
@@ -43,9 +44,14 @@ type LfgQuery = { game?: string; day?: string; practice?: string; view?: string;
 
 export default async function LfgPage({ searchParams }: { searchParams: Promise<LfgQuery> }) {
   const query = await searchParams;
-  if (query.game === "signal-sweep") {
-    const { SignalSweep } = await import("@/components/signal-sweep");
-    return <><Link className="meta" href="/lfg">← Find a duo</Link><SignalSweep day={query.day} practice={query.practice}/></>;
+  if (query.game === "arcade") {
+    const { QueueArcadeIndex } = await import("@/components/queue-arcade-index");
+    return <><Link className="meta" href="/lfg">← Find a duo</Link><QueueArcadeIndex/></>;
+  }
+  if (isQueueGame(query.game)) {
+    const { QueueGameShell } = await import("@/components/queue-game-shell");
+    return <><nav className="queue-nav meta" aria-label="Game navigation"><Link href="/lfg?game=arcade">← Queue games</Link>
+      <Link href="/lfg">Find a duo</Link></nav><QueueGameShell game={query.game} seed={queueSeed(query.day, query.practice)}/></>;
   }
   const viewer = await getCurrentUser();
   const onlyFit = query.view !== "all";
@@ -85,7 +91,7 @@ export default async function LfgPage({ searchParams }: { searchParams: Promise<
         </div>
         <Image unoptimized src="/baron-duo.webp" width={112} height={84} alt="" />
       </header>
-      <p className="meta">Waiting in queue? <Link href="/lfg?game=signal-sweep" prefetch={false}>Play Signal Sweep with your duo →</Link></p>
+      <p className="meta">Waiting in queue? <Link href="/lfg?game=signal-sweep" prefetch={false}>Play Signal Sweep with your duo</Link> · <Link href="/lfg?game=arcade" prefetch={false}>Browse all queue games →</Link></p>
       {state.status === "paused" && (
         <aside className="duo-status">
           <h2>Verified duo matching is coming</h2>

@@ -1,4 +1,4 @@
-import { fnvHash } from "./pure";
+import { seededPicker } from "./pure";
 
 // Version 1 seeds are part of the shared puzzle URL contract.
 export const tiles = Array.from({length: 16}, (_, i) => i);
@@ -9,16 +9,6 @@ export function validDay(value: string | null): value is string {
   if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(value + "T00:00:00Z");
   return Number.isFinite(date.getTime()) && utcDay(date) === value;
-}
-
-function randomSource(key: string) {
-  let state = fnvHash("signal-sweep/v1/" + key) || 1;
-  return (limit: number) => {
-    state ^= state << 13;
-    state ^= state >>> 17;
-    state ^= state << 5;
-    return (state >>> 0) % limit;
-  };
 }
 
 function distances(start: number, reefs: number[]) {
@@ -48,7 +38,7 @@ function distanceGroups(cells: number[], ranges: number[]) {
 }
 
 export function chart(key: string) {
-  const random = randomSource(key);
+  const random = seededPicker("signal-sweep/v1/" + key);
   const patterns = [[1, 9], [5, 10], [6, 13], [3, 8], [7, 9], [2, 11], [5, 14]];
   const turns = random(4);
   const flip = random(2);

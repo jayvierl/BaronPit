@@ -15,7 +15,7 @@ export default function PrivacyPage() {
   return (
     <div style={{ maxWidth: 720, margin: "0 auto" }} className="card">
       <h1 className="page-title">Privacy Policy</h1>
-      <p className="meta">Last updated: November 29, 2026</p>
+      <p className="meta">Last updated: December 9, 2026</p>
       <h2 className="section">What we store</h2>
       <ul>
         <li><strong>Account:</strong> your sign-in email, display name, bio, picture choice, optional featured discussion or room, privately declared age band, and the terms version you accepted. Your public profile does not show your age group.</li>
@@ -29,6 +29,11 @@ export default function PrivacyPage() {
       <p>Your saved picture appears alongside your name on your public profile, posts and replies. You can change it or return to your initials in Edit profile. Choosing a champion portrait or a linked League icon uses existing game artwork.</p>
       <p>When personal photo uploads are available, the editor prepares the crop on your device. On save, it sends the cropped image for private safety screening. A processor checks the submitted image and its display copy. Some pictures also need human review. Only an approved picture you select can appear publicly. Safety evidence can be retained when a report or legal hold requires it.</p>
       <p>Your followers can see your name on a discussion you repost. Undo removes the attribution from their feed. We retain the original share date so repeated reposts keep their place. Deleting your account deletes that record.</p>
+      <h2 className="section">Queue games</h2>
+      <p>Queue games keep recent rounds in this browser. Signed-in players can volunteer separately for a two-week play study.
+        Until the study closes, we store your account reference, a consent identifier, and flags by game and UTC day for a visit, first move, finish,
+        copied challenge or result link, shared-link arrival and first move, and a current-day puzzle start. Study records omit senders, positions, scores and links.
+        Staff see aggregate counts. Withdraw in any game to delete your study records. The daily cleanup deletes participant records after day 28 of the study.</p>
       <h2 className="section">Private community tools</h2>
       <p>Either person in an accepted duo can check both recent Riot profiles. For up to 30 days from acceptance we keep the check time, coverage and timestamps of the first shared game and a later-day repeat within seven days. This record contains no match IDs or replay data.</p>
       <p>Your optional duo plan stores only your role, preferred partner role, play times, playstyle and chat preference. Only you can view or clear it in Duo Finder. Saving it never publishes a listing.</p>

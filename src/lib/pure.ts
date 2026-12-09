@@ -257,6 +257,17 @@ export function fnvHash(str: string): number {
   return Math.abs(h);
 }
 
+/** Xorshift32 sequence for shared daily game boards. Keep stable for saved rounds. */
+export function seededPicker(key: string) {
+  let state = fnvHash(key) || 1;
+  return (length: number) => {
+    state ^= state << 13;
+    state ^= state >>> 17;
+    state ^= state << 5;
+    return (state >>> 0) % length;
+  };
+}
+
 /** Deterministic daily rotation: same seed + count always picks the same slot. */
 export function rotationIndex(seedKey: string, count: number): number {
   return fnvHash(seedKey) % Math.max(1, count);
