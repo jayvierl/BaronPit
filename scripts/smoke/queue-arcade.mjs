@@ -211,11 +211,34 @@ async function checkWidth(browser, origin, width) {
   }
 }
 
+async function checkBrowserRestrictions(browser, origin) {
+  const context = await fixtureContext(browser, origin, 1024);
+  try {
+    await context.addInitScript(() => {
+      Storage.prototype.setItem = () => { throw new DOMException("Blocked", "SecurityError"); };
+      Object.defineProperty(navigator, "clipboard", {get: () => undefined});
+    });
+    const page = await context.newPage();
+    await load(page, origin, "/lfg?game=harbor-call&practice=ee88cc11");
+    await page.getByRole("button", {name: "Gull", exact:true}).click();
+    await visible(page.getByText(/couldn’t save this call/));
+    await page.getByRole("button", {name: "Reveal the finish"}).click();
+    await page.getByRole("button", {name: "Copy spoiler-free result"}).click();
+    const fallback = await visible(page.getByLabel("Copy manually"));
+    assert.equal((await fallback.inputValue()).trim().split("\n").at(-1),
+      origin + "/lfg?game=harbor-call&practice=ee88cc11&via=duo-share");
+    await page.reload();
+    await visible(page.getByRole("button", {name: "Gull", exact:true}));
+    console.log("PASS blocked local storage and clipboard still allow a full round and manual sharing");
+  } finally { await context.close(); }
+}
+
 const fixture = await startFixtureServer();
 let browser;
 try {
   browser = await openFixtureBrowser();
   for (const width of [390, 1280]) await checkWidth(browser, fixture.origin, width);
+  await checkBrowserRestrictions(browser, fixture.origin);
 } finally {
   await browser?.close();
   await fixture.stop();
