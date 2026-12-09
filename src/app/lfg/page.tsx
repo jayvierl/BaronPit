@@ -39,10 +39,15 @@ async function loadBoard(userId: number | undefined, onlyFit: boolean, options: 
   }
 }
 
-type LfgQuery = { view?: string; role?: string; champ?: string; sort?: string; page?: string };
+type LfgQuery = { game?: string; day?: string; practice?: string; view?: string; role?: string; champ?: string; sort?: string; page?: string };
 
 export default async function LfgPage({ searchParams }: { searchParams: Promise<LfgQuery> }) {
-  const [query, viewer] = await Promise.all([searchParams, getCurrentUser()]);
+  const query = await searchParams;
+  if (query.game === "signal-sweep") {
+    const { SignalSweep } = await import("@/components/signal-sweep");
+    return <><Link className="meta" href="/lfg">← Find a duo</Link><SignalSweep day={query.day} practice={query.practice}/></>;
+  }
+  const viewer = await getCurrentUser();
   const onlyFit = query.view !== "all";
   const filters: DuoBoardFilters = {
     role: query.role ?? "",
@@ -80,6 +85,7 @@ export default async function LfgPage({ searchParams }: { searchParams: Promise<
         </div>
         <Image unoptimized src="/baron-duo.webp" width={112} height={84} alt="" />
       </header>
+      <p className="meta">Waiting in queue? <Link href="/lfg?game=signal-sweep" prefetch={false}>Play Signal Sweep with your duo →</Link></p>
       {state.status === "paused" && (
         <aside className="duo-status">
           <h2>Verified duo matching is coming</h2>
