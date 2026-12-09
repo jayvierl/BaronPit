@@ -1,0 +1,17 @@
+title = "Baron Pit gitleaks config"
+
+# Use the full default rule set; this file only adds narrow allowlists for
+# known non-secret fixtures so real findings are never drowned out.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Test fixtures and documentation placeholders (not real secrets)"
+paths = [
+  '''scripts/smoke/.*''',
+  '''.*\.test\.ts$''',
+  '''docs/.*''',
+]
+regexes = [
+  '''(?i)(example|placeholder|changeme|your[-_].*[-_](key|token|secret))''',
+]
