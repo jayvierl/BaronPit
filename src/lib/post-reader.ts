@@ -1,6 +1,7 @@
 import { tagExcerpt } from "./tag-excerpt";
 import { buildCatalog, cardItems } from "./build-catalog";
 import { buildKeystone } from "./build-sharing";
+import { readBuildSwap } from "./build-swap";
 import { clipLink } from "./clip-link";
 import { gameCardMotion } from "./game-card-motion";
 import { postDataProjection, questionDecisionPost } from "./match-card-projection";
@@ -48,10 +49,13 @@ function publicPostData(kind: unknown, raw: unknown): Record<string, unknown> {
       const options = d.options;
       return d.call === true && hasBaronCallOptions(options) ? {options, call: true} : {options};
     }
-    case "build":
-      return { champion: championId(d.champion), items: itemIds(d.items, 6),
+    case "build": {
+      const items = itemIds(d.items, 6);
+      const swap = readBuildSwap(d.swap, items);
+      return { champion: championId(d.champion), items, ...(swap && { swap }),
         patch: typeof d.patch === "string" && /^\d+\.\d+(?:\.\d+)?$/.test(d.patch) ? d.patch : null,
         runes: typeof d.runes === "string" ? d.runes.slice(0,240) : "", keystone: buildKeystone(d.keystone), offMeta: d.offMeta === true };
+    }
     case "card": {
       const m = record(d.match);
       if (!championId(m.champion) || typeof m.win !== "boolean" ||

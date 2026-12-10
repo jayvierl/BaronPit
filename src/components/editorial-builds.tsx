@@ -1,15 +1,17 @@
+import { TryBuild } from "./try-build";
 import Link from "next/link";
-import { championBuildGuides, dailyBuildGuide, type BuildGuide } from "@/lib/champion-build-guides";
+import { championBuildGuides, dailyBuildGuide, GUIDE_VERSION, type BuildGuide } from "@/lib/champion-build-guides";
 import { buildsHref } from "@/lib/build-sharing";
 import { publicPatch } from "@/lib/patch-notes";
 import roster from "@/lib/champion-catalog.json";
 import shop from "@/lib/build-catalog.json";
 import { ChampionPortrait } from "./champion-portrait";
+import { BuildSituationalSwaps } from "./build-situational-swaps";
 import styles from "./editorial-builds.module.css";
 
 const itemNames = new Map(shop.items.map(item => [item.id, item.name]));
 // Edition verified against the Riot shop for all published cores. Updating the live shop alone does not re-review a guide.
-const guidePatch = publicPatch("16.24.1");
+const guidePatch = publicPatch(GUIDE_VERSION);
 
 function guideHref(champion: string, guide: BuildGuide) {
   return buildsHref({champion}) + "#guide-" + guide.slug;
@@ -31,7 +33,7 @@ export function DailyBuild({day, browse = false}: {day: Date; browse?: boolean})
       </div>
     </div>
     <p className={styles.reason}>{guide.when}</p>
-    <div className={styles.foot}><small>Editorial pick · Guide patch {guidePatch}</small>
+    <div className={styles.foot}><TryBuild champion={champion} slug={guide.slug}/><small>Editorial pick · Guide patch {guidePatch}</small>
       <Link href={browse ? "/builds" : guideHref(champion, guide)} prefetch={false}>{browse ? "Browse all builds" : "Open build"} <span aria-hidden="true">→</span></Link></div>
   </section>;
 }
@@ -56,6 +58,9 @@ export function ChampionGuides({id, name}: {id: string; name: string}) {
       <ol aria-label="Core item order">{guide.items.map(id => <li key={id}><Link href={`/items/${id}`} prefetch={false}>{itemNames.get(id)}</Link></li>)}</ol>
       <p>{guide.when}</p>
       <p><strong>Trade-off</strong> · {guide.tradeoff}</p>
+      <BuildSituationalSwaps guide={guide}/>
+      <div className={styles.actions}><TryBuild champion={id} slug={guide.slug}/>
+        <Link href={buildsHref({champion:id,compose:true,swap:guide.slug})}>Discuss an item swap</Link></div>
     </article>)}
     <Link className={styles.compare} href={`/builds/compare?champ=${encodeURIComponent(id)}`} prefetch={false}>Compare these paths <span aria-hidden="true">→</span></Link>
   </section>;

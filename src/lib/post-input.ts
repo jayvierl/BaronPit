@@ -1,5 +1,7 @@
-import { buildCatalog } from "./build-catalog";
+import { buildCatalog, shopListed } from "./build-catalog";
 import { verifyBuildLoadout } from "./build-sharing";
+import { buildGuideSlug, swapCoreItems, type BuildSwap } from "./build-swap";
+import { championBuildGuides } from "./champion-build-guides";
 import { clipLink } from "./clip-link";
 import { gameCardMotion } from "./game-card-motion";
 import type { DiscussionKind } from "./match-context";
@@ -21,6 +23,23 @@ type Draft = { ok: true; body: string; roomId: number | null; data: Record<strin
 type Problem = { ok: false; error: string };
 const invalid = (error: string): Problem => ({ ok: false, error });
 export type CheckedMatchForPost = ResolvedQuestionMatch & { discussionKind?: DiscussionKind };
+
+function prepareSwap(value: unknown, champion: string, items: readonly number[], catalog: Awaited<ReturnType<typeof buildCatalog>>): BuildSwap | null {
+  if (typeof value !== "object" || !value || Array.isArray(value)) return null;
+  const { guideSlug, originalId, replacementId } = value as Record<string, unknown>;
+  if (!buildGuideSlug(guideSlug)) return null;
+  const guide = championBuildGuides(champion).find(entry => entry.slug === guideSlug);
+  const expected = guide && swapCoreItems(guide.items, originalId, replacementId);
+  if (!guide || !expected || expected.length !== items.length || !expected.every((id, index) => id === items[index])) return null;
+
+  const original = catalog.items.find(item => item.id === originalId);
+  const replacement = catalog.items.find(item => item.id === replacementId);
+  const otherItems = expected.every(id => catalog.items.some(item => item.id === id && shopListed(item)));
+  return original && shopListed(original) && replacement && otherItems
+    ? { guideSlug, guideTitle: guide.title, original: { id: original.id, name: original.name },
+        replacement: { id: replacement.id, name: replacement.name } }
+    : null;
+}
 
 export async function preparePost(input: CreatePostInput, viewerId: number | null = null, checkedMatch?: CheckedMatchForPost): Promise<Draft | Problem> {
   if (!input || typeof input.body !== "string") return invalid("Enter a caption or post.");
@@ -61,8 +80,12 @@ export async function preparePost(input: CreatePostInput, viewerId: number | nul
       const loadout = verifyBuildLoadout(shop, d.items, d.keystoneId);
       if (!loadout) return invalid("Choose items and a keystone available on this patch’s Summoner’s Rift catalog.");
       const runes = typeof d.runes === "string" ? d.runes.trim() : "";
+      const swap = d.swap === undefined ? undefined : prepareSwap(d.swap, champion.id, loadout.items, shop);
+      if (d.swap !== undefined && (!swap || loadout.keystone || runes)) {
+        return invalid("Replace exactly one item from this champion’s guide with a different item available in the current shop.");
+      }
       return {...base, data: { champion: champion.id, items: loadout.items, ...(loadout.keystone && { keystone: loadout.keystone }),
-        runes, offMeta: d.offMeta === true, patch }, fields: [body, runes]};
+        ...(swap && { swap }), runes, offMeta: d.offMeta === true, patch }, fields: [body, runes]};
     }
     case "card": {
       const resolved = checkedMatch ?? await resolveQuestionMatch(d, viewerId);

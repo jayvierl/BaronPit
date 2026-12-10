@@ -45,6 +45,19 @@ export async function checkBuildGuides(journey) {
   assert.ok(championLinks, "The champion page groups the two form paths");
   for (const id of guideIds) assert.ok(championLinks.includes(`href="/builds?champ=Kayn#${id}"`), `Kayn links to ${id}`);
 
+  const trials = "/api/account/build-trials";
+  const save = {action:"save",champion:"Kayn",slug:"kayn-rhaast"};
+  await journey(trials,{method:"POST",body:save,status:401});
+  const trial = await journey(trials,{method:"POST",session:true,body:save});
+  assert.ok(Number.isSafeInteger(trial.id));
+  const note = "Fixture private Rhaast reflection";
+  await journey(trials,{method:"POST",session:true,body:{action:"reflect",id:trial.id,verdict:"change",note,matchId:null,submission:crypto.randomUUID()}});
+  await journey("/playbook?tab=builds",{session:true,includes:[note,"Rhaast","Only you can see"]});
+  await journey("/playbook?tab=builds",{session:"helper",excludes:[note]});
+  await journey("/builds?champ=Kayn",{excludes:[note]});
+  await journey(trials,{method:"POST",session:true,body:{action:"remove",id:trial.id}});
+  await journey("/playbook?tab=builds",{session:true,excludes:[note],includes:["Save a champion"]});
+
   const offMetaBoots = "Fixture Kayn: try early movement when crossing the river.";
   const standardBoots = "Fixture Kayn: return to lanes sooner after the first recall.";
   const offMetaSword = "Fixture Kayn: consider a sword when you can clear uninterrupted.";

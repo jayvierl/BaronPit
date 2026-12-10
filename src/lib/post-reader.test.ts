@@ -179,6 +179,29 @@ describe("feed and conversation read contracts", () => {
     expect((await getPost(11,viewer))?.data.patch).toBe("16.22.1");
     await q`UPDATE wp_posts SET data=data || '{"items":[1001],"patch":"16.23.1"}'::jsonb WHERE id=11`;
   });
+  it("reads a swap through normal build filters and keeps its publication patch fixed", async () => {
+    const id = 420;
+    const snapshot = {
+      guideSlug: "kayn-rhaast", guideTitle: "Rhaast · Fight through the frontline",
+      original: { id: 3071, name: "Black Cleaver" }, replacement: { id: 1001, name: "Boots" },
+    };
+    const data = { champion: "Kayn", items: [1001, 3161], offMeta: true, patch: "16.22.1",
+      swap: { ...snapshot, privateNote: "Never exposed", replacement: { ...snapshot.replacement, privateNote: "Never exposed" } } };
+    await q`INSERT INTO wp_posts(id,author_id,kind,body,data) VALUES (${id},2,'build','Early movement speed',${JSON.stringify(data)}::jsonb)`;
+    try {
+      const post = await getPost(id, viewer);
+      expect(post?.data.swap).toEqual(snapshot);
+      expect((await buildFeed(viewer, { champion: "Kayn", item: 1001, offMeta: true })).map(row => row.id)).toEqual([id]);
+      expect(await buildFeed(viewer, { champion: "Kayn", item: 3071 })).toEqual([]);
+      expect(await reconfirmBuild(own, id)).toMatchObject({ ok: false, error: expect.stringContaining("original patch") });
+      expect((await getPost(id, viewer))?.data.patch).toBe(data.patch);
+
+      await q`UPDATE wp_posts SET data=data || '{"items":[3071,3161]}'::jsonb WHERE id=${id}`;
+      expect((await getPost(id, viewer))?.data).not.toHaveProperty("swap");
+    } finally {
+      await q`DELETE FROM wp_posts WHERE id=${id}`;
+    }
+  });
   it("votes once per voter; only available poll options and actual visible targets accept input", async () => {
     testQueries.length=0;
     expect(await votePoll(viewer,12,0)).toBe(true);

@@ -1,0 +1,12 @@
+.entry { display: grid; gap: .7rem; scroll-margin-top: 5rem; }
+.entry h2, .entry h3, .entry p { margin: 0; }
+.entry h2 { font-size: 1.07rem; }
+.entry h3 { font-size: 1rem; }
+.entry section { display: grid; gap: .35rem; }
+.entry summary { cursor: pointer; padding-block: .35rem; }
+.entry small { color: var(--ink-soft); }
+.entry a { text-decoration: underline; text-underline-offset: .16em; }
+.form { display: grid; gap: .7rem; border: 0; padding: .5rem 0; margin: 0; min-width: 0; }
+.form label { display: grid; gap: .25rem; }
+.form select, .form textarea { width: 100%; min-width: 0; max-width: 100%; }
+.form button { justify-self: start; }
