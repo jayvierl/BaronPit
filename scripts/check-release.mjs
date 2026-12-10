@@ -36,7 +36,7 @@ for (const [path, markers, expectedRedirect] of routes) {
     const html = await response.text();
     assert.ok(!html.includes("NEXT_HTTP_ERROR_FALLBACK;404"), "Streamed missing page");
     const rendered = documentMarkup(html);
-    if (path === "/") assert.doesNotMatch(rendered, /data-feed-state="unavailable"|The feed is temporarily unavailable|couldn’t load your community feed/i, "Community feed read failed");
+    if (path === "/") assert.doesNotMatch(rendered, /data-feed-state="unavailable"|The feed is temporarily unavailable|couldn’t load your community feed|couldn’t check your session/i, "Community feed read failed");
     for (const marker of markers) assert.ok(rendered.includes(marker), "Missing " + marker);
     console.log("PASS", path);
   } catch (error) {

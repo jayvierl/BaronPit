@@ -4,7 +4,7 @@ The signed-out production audit used the homepage, Kayn guides, build comparison
 
 | # | Detail | Where to check |
 |---|---|---|
-| 1 | Feed recovery | Retry refreshes in place. Readiness reads the posts table with a timeout. The release check separately fails on a rendered feed error. Resolving the production incident requires production diagnostics. |
+| 1 | Feed recovery | Retry refreshes in place. The storage readiness probe from PR #62 checks the expected schema with a timeout. The release check separately fails on a rendered feed error. Resolving the production incident requires production diagnostics. |
 | 2 | First screen | The daily guide and a collapsed last-game lookup leave room for a conversation. |
 | 3 | Champion choices | Both Kayn forms link to their sections above the publishing and filter controls. |
 | 4 | Credible effects | Catalog ingestion detects unresolved variables and suspect durations. Bastionbreaker retains verified information and discloses incomplete values. |

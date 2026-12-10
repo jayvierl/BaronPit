@@ -7,10 +7,18 @@ import { isExactRiotId, readSearchReturn, searchHref, searchScope, withSearchRet
 import { playerStatsHref } from "./platforms";
 
 vi.mock("@neondatabase/serverless", async () => ({ neon: (await import("../../test/postgres")).neonForTests }));
-vi.mock("./rooms", async original => ({ ...await original<typeof import("./rooms")>(), listRooms: async () => [] }));
+vi.mock("./riot", async original => ({
+  ...await original<typeof import("./riot")>(),
+  confirmedPatch: async () => "16.23.1",
+  championCatalog: async () => ({ patch: "16.23.1", current: true, list: [
+    { id: "Ashe", name: "Ashe", title: "The Frost Archer", tags: ["Marksman"] },
+    { id: "Nami", name: "Nami", title: "The Tidecaller", tags: ["Support"] },
+  ] }),
+}));
+const fixtureDatabase = "postgresql://fixture.invalid/search";
 beforeAll(async () => {
   vi.stubEnv("VERCEL_ENV", "development");
-  vi.stubEnv("DATABASE_URL", "postgresql://fixture.invalid/search");
+  vi.stubEnv("DATABASE_URL", fixtureDatabase);
   await q`SELECT 1`;
   await postgres.exec(`INSERT INTO wp_users(id,email,display_name) VALUES
     (1,'searcher@example.invalid','Searcher'),(2,'one@example.invalid','Écho River'),(3,'two@example.invalid','Écho River');
@@ -59,6 +67,50 @@ it("finds plain words and explicit hashtags while respecting moderation and bloc
   expect((await searchAll("support", viewer, "posts")).posts.map(p => p.id)).toEqual([22,21]);
   expect((await searchAll("#support", viewer, "posts")).posts.map(p => p.id)).toEqual([22]);
   expect((await searchAll("support", null, "posts")).posts.map(p => p.id)).toEqual([23,22,21]);
+});
+
+it("queries real room rows before limiting and excludes held rooms", async () => {
+  expect((await searchAll("Ashe", null, "rooms")).rooms.map(room => room.slug)).toContain("champ-ashe");
+  const sanitized = await searchAll("Ashe\u0000", null, "rooms");
+  expect(sanitized.rooms.map(room => room.slug)).toContain("champ-ashe");
+  expect(sanitized.unavailable).toEqual([]);
+  await q`UPDATE wp_rooms SET safety_status='held' WHERE slug='champ-ashe'`;
+  try {
+    expect((await searchAll("Ashe", null, "rooms")).rooms).toEqual([]);
+  } finally {
+    await q`UPDATE wp_rooms SET safety_status='visible' WHERE slug='champ-ashe'`;
+  }
+});
+
+it("keeps real room results when only post enrichment fails and reports the scoped outage", async () => {
+  await postgres.exec(`INSERT INTO wp_posts(id,author_id,kind,body,status,data) VALUES
+    (30,2,'poll','Ashe support build?','visible','{"options":["One","Two"]}');
+    ALTER TABLE wp_guest_poll_votes RENAME TO fixture_guest_poll_votes;`);
+  const log = vi.spyOn(console, "warn").mockImplementation(() => {});
+  try {
+    const all = await searchAll("Ashe", null);
+    expect(all.rooms.map(room => room.slug)).toContain("champ-ashe");
+    expect(all.posts).toEqual([]);
+    expect(all.unavailable).toEqual(["posts"]);
+    expect((await searchAll("Ashe", null, "posts")).unavailable).toEqual(["posts"]);
+    expect(log).toHaveBeenCalledWith("Community search sections unavailable", {
+      scope: "all", failures: [{ section: "posts", code: "42P01" }], storageConfigured: true,
+    });
+  } finally {
+    log.mockRestore();
+    await postgres.exec(`ALTER TABLE fixture_guest_poll_votes RENAME TO wp_guest_poll_votes;
+      DELETE FROM wp_posts WHERE id=30;`);
+  }
+});
+
+it("reports all requested community categories unavailable when storage is unconfigured", async () => {
+  vi.stubEnv("DATABASE_URL", "");
+  try {
+    expect(await searchAll("Ashe", null)).toEqual({ users: [], players: [], rooms: [], posts: [],
+      unavailable: ["people", "players", "rooms", "posts"] });
+  } finally {
+    vi.stubEnv("DATABASE_URL", fixtureDatabase);
+  }
 });
 
 it("keeps the term across shareable categories and defaults unknown categories to All", () => {

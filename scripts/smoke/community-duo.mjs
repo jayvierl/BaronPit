@@ -1,5 +1,8 @@
 // Exercise the public community experience and private preferences while public matching is closed.
 export async function checkCommunityDuo(journey) {
+  await journey("/lfg?champ=Ashe&champ=Nami&role=TOP&role=JUNGLE&page=1&page=2", {
+    includes: ["Find a duo", "duo-plan"],
+  });
   await journey("/", {includes: ["Find your duo", "Set duo preferences", "Bot lane review hour"]});
   await journey("/rooms/lfg-lobby", {includes: ["Open Duo Finder"]});
   await journey("/lfg?view=all", {includes: ['href="#duo-plan"', 'id="duo-plan"', "Set duo preferences"]});

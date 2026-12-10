@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { publicAvatarIdentity } from "@/lib/author-identity";
-import { searchAll } from "@/lib/social";
+import { searchAll } from "@/lib/community-search";
 import { currentGuestKey } from "@/lib/guest-vote";
 import { searchGameData } from "@/lib/game-search";
 import { SearchGameResults } from "@/components/search-game-results";
@@ -11,7 +11,7 @@ import { SearchNameFields } from "@/components/search-name-fields";
 import { currentPatch } from "@/lib/riot";
 import { isPlatform, playerStatsHref, splitRiotId, PLATFORMS } from "@/lib/platforms";
 import { resolvePlayerName } from "@/lib/player-name-resolution";
-import { isExactRiotId, searchHref, searchScope, searchScopes, withSearchReturn } from "@/lib/search-scopes";
+import { isExactRiotId, searchHref, searchScope, searchScopes, searchTerm, withSearchReturn } from "@/lib/search-scopes";
 import { RankBadge } from "@/components/rank-badge";
 import { MatchedName } from "@/components/matched-name";
 import { Avatar } from "@/components/ui";
@@ -26,10 +26,11 @@ const placeholders = {
   all: "Players, champions, items or posts", league: "Champion or item name", builds: "Champion, build rationale or #tag", people: "Community name", rooms: "Room or champion name",
   posts: "Words or #tags", players: "Player name or GameName#TAG",
 };
+const sectionNames = { people: "Community profile", players: "Riot player", rooms: "Room", posts: "Post", builds: "Community build", league: "Game data" };
 
 export default async function SearchPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const params = await searchParams;
-  const term = typeof params.q === "string" ? params.q.trim().slice(0, 80) : "";
+  const term = searchTerm(params.q);
   const scope = searchScope(params.scope);
   const playersOnly = scope === "players";
   const region = typeof params.region === "string" && isPlatform(params.region) ? params.region : undefined;
@@ -40,25 +41,23 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     const { gameName, tagLine } = splitRiotId(term, region);
     redirect(withSearchReturn(playerStatsHref(region, gameName + "#" + tagLine), searchReturn));
   }
-  const user = await getCurrentUser();
+  const searched = term.length >= 2 || (term.length === 1 && (scope === "rooms" || scope === "all" || scope === "league"));
+  const wantsSocial = searched && scope !== "league";
+  const wantsCatalog = searched && (scope === "all" || scope === "league") && !term.includes("#");
+  const catalogRead = wantsCatalog ? searchGameData(term, scope === "league" ? 20 : 3).catch(() => null) : null;
+  const viewer = wantsSocial ? await getCurrentUser().then(user => ({ user })).catch(() => null) : null;
+  const user = viewer?.user ?? null;
   // A bare game name with a region chosen resolves against stored players,
   // exactly like the player page: one stored identity opens directly, while
   // several (or none) stay on the results list below.
-  if (!term.includes("#") && term && region && (scope === "all" || playersOnly) && params.results !== "1") {
+  if (viewer && !term.includes("#") && region && (scope === "all" || playersOnly) && params.results !== "1") {
     const candidates = await resolvePlayerName(region, term, user?.id ?? null).catch(() => []);
     if (candidates.length === 1) redirect(withSearchReturn(playerStatsHref(region, candidates[0].riotId), searchReturn));
   }
   const viewerIdentity = publicAvatarIdentity(user);
-  const searched = term.length >= 2 || (term.length === 1 && (scope === "rooms" || scope === "all" || scope === "league"));
-  const wantsSocial = searched && scope !== "league";
-  const wantsCatalog = searched && (scope === "all" || scope === "league") && !term.includes("#");
-  const [results, gameData, patch] = await Promise.all([
-    wantsSocial ? searchAll(term, user, scope, region, await currentGuestKey().catch(() => null)).catch(() => {
-      console.error("Community search failed", { scope });
-      return null;
-    }) : null,
-    wantsCatalog ? searchGameData(term, scope === "league" ? 20 : 3).catch(() => null) : null,
-    wantsSocial && (scope === "all" || scope === "posts" || scope === "builds") ? currentPatch() : "",
+  const [results, gameData] = await Promise.all([
+    viewer ? currentGuestKey().catch(() => null).then(guestKey => searchAll(term, user, scope, region, guestKey)).catch(() => null) : null,
+    catalogRead,
   ]);
   // An unknown tag is not a platform. Only open an unambiguous cached match automatically.
   if (directLookup && scope === "all" && !region && results) {
@@ -67,9 +66,16 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     const candidates = results.players.filter(p => p.riotId.toLowerCase() === normalized);
     if (candidates.length === 1) redirect(withSearchReturn(playerStatsHref(candidates[0].platform, candidates[0].riotId), searchReturn));
   }
+  const patch = results?.posts.length ? await currentPatch() : "";
   const noGameHits = !gameData?.champions.length && !gameData?.items.length;
   const noCommunityHits = !results?.users.length && !results?.players.length && !results?.rooms.length && !results?.posts.length;
-  const empty = searched && (!wantsSocial || results) && (!wantsCatalog || gameData) && noGameHits && noCommunityHits;
+  const unavailable = results?.unavailable ?? [];
+  const communityUnavailable = wantsSocial && (!results || unavailable.length > 0);
+  const communityNotice = scope !== "all" ? `${sectionNames[scope]} search is temporarily unavailable.`
+    : unavailable.length === 1 ? `${sectionNames[unavailable[0]]} search is temporarily unavailable.`
+    : `Community results are temporarily unavailable${unavailable.length > 1 && unavailable.length < 4
+      ? ` in ${unavailable.map(section => searchScopes.find(category => category.id === section)?.label.toLowerCase()).join(", ")}` : ""}.`;
+  const empty = searched && !communityUnavailable && (!wantsCatalog || gameData) && noGameHits && noCommunityHits;
   const listedHubs = new Set(gameData?.champions.filter(c => c.hasRoom).map(c => c.id));
   const roomResults = results?.rooms.filter(r => !r.championId || !listedHubs.has(r.championId)) ?? [];
   return <div className={styles.search}>
@@ -104,7 +110,9 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     </nav>}
     {term && !searched && <p role="status" className={styles.hint}>Enter at least two characters.</p>}
     {wantsCatalog && !gameData && <p role="status" className="notice warn">The game catalog is temporarily unavailable.</p>}
-    {wantsSocial && !results && <p className="notice warn" role="status">Search is temporarily unavailable. <Link href={withSearchReturn("/player", searchReturn)}>Look up a Riot ID</Link>.</p>}
+    {communityUnavailable && <p className="notice warn" role="status">
+      {communityNotice} <a href={searchReturn}>Try again</a>{playersOnly && <> · <Link href={withSearchReturn("/player", searchReturn)}>Look up a Riot ID</Link></>}
+    </p>}
     {empty && <WardEmptyState text={`No matches for “${term}”`} status action={scope === "all"
       ? <Link href="/rooms">Browse rooms</Link>
       : playersOnly ? <Link href={withSearchReturn("/player", searchReturn)}>Look up a Riot ID</Link>
@@ -140,7 +148,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         Search Matchup Notebook <span aria-hidden="true">→</span>
       </Link></p>
     )}
-    {scope === "all" && <details key={searchReturn} className={styles.lookup} open={Boolean(term && (!results || (!term.startsWith("#") && term.includes("#"))))}>
+    {scope === "all" && <details key={searchReturn} className={styles.lookup} open={Boolean(term && (communityUnavailable || (!term.startsWith("#") && term.includes("#"))))}>
       <summary>Look up a Riot ID</summary>
       <LookupForm initialRiotId={term.startsWith("#") ? "" : term} defaultPlatform={region} searchReturn={searchReturn}
         platforms={PLATFORMS.map(p => ({id:p.id,label:p.label}))}/>

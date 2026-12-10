@@ -243,6 +243,25 @@ try {
   } finally {
     await guides.stop();
   }
+
+  const offline = await startFixtureServer({storageOffline: true});
+  try {
+    const base = offline.origin;
+    for (const path of ["/?tab=following", "/lfg", "/rooms", "/builds", "/questions", "/player?riotId=Fixture"]) {
+      await journey(path, {base, session: true, includes: ["We couldn’t check your session", "Try again"]});
+    }
+    await journey("/", {base, includes: ["The feed is temporarily unavailable.", "Play a queue game"]});
+    await journey("/lfg?game=arcade", {base, session: true, includes: ["Harbor Call", "Signal Sweep"]});
+    for (const riotId of ["Fixture", "Fixture%23WAVE"]) {
+      await journey("/player?riotId=" + riotId, {base, includes: ["We couldn’t open saved player records", "Try again"],
+        excludes: ["No saved player uses the name", "Search saved player records"]});
+    }
+    await journey("/post/521", {base, includes: ["Thread unavailable", "Try again"], excludes: ["Fixture win condition"]});
+    await journey("/api/health", {base, includes: ['"ok":true']});
+    await journey("/api/health?ready=1", {base, status: 503, includes: ['"db":false']});
+  } finally {
+    await offline.stop();
+  }
   console.log(completed + " production HTTP journeys passed against local PostgreSQL fixtures.");
 } catch (error) {
   console.error(output());
