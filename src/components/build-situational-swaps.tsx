@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { ItemPreview } from "@/components/item-preview";
 import type { BuildGuide } from "@/lib/champion-build-guides";
 import { championBuildSwaps } from "@/lib/champion-build-swaps";
 import shop from "@/lib/build-catalog.json";
@@ -14,8 +14,8 @@ export function BuildSituationalSwaps({ guide }: { guide: BuildGuide }) {
     <ul className={styles.swaps}>
       {swaps.map(({ replace, item, when, tradeoff }) => <li key={item}>
         <strong>{when}</strong>
-        <p>Replace <Link href={"/items/" + replace} prefetch={false}>{names.get(replace)}</Link> with{" "}
-          <Link href={"/items/" + item} prefetch={false}>{names.get(item)}</Link>.</p>
+        <p>Replace <ItemPreview id={replace} name={names.get(replace) ?? "Item "+replace}/> with{" "}
+          <ItemPreview id={item} name={names.get(item) ?? "Item "+item}/>.</p>
         <p className="meta">{tradeoff}</p>
       </li>)}
     </ul>

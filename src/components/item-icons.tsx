@@ -1,3 +1,4 @@
+import { ItemPreview } from "@/components/item-preview";
 import type { CardItem } from "@/lib/build-catalog";
 import { gameAssetInitials, GameAssetIcon } from "./game-asset-icon";
 import styles from "./item-icons.module.css";
@@ -25,22 +26,17 @@ export function ItemIcons({
           );
         const initials = gameAssetInitials(item.name);
         return (
-          <a
+          <ItemPreview
             key={index}
-            href={`/items/${id}`}
+            id={id} name={item.name} details={{effect:item.effect,gold:item.gold,patch}}
             className={styles.item}
-            aria-label={`${item.name}, ${item.gold} gold. View item details${initials ? ` · ${initials}` : ""}`}
+            label={`${item.name}, ${item.gold} gold. View item details${initials ? ` · ${initials}` : ""}`}
           >
             <GameAssetIcon
               size={30} name={item.name}
               src={`https://ddragon.leagueoflegends.com/cdn/${patch}/img/item/${id}.png`}
             />
-            <span className={styles.tip} aria-hidden="true">
-              <strong>{item.name}</strong> · {item.gold} gold
-              <br />
-              {item.effect.split("\n\n").at(-1) || "View item details"}
-            </span>
-          </a>
+          </ItemPreview>
         );
       })}
     </div>

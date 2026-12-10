@@ -1,3 +1,4 @@
+import { ItemPreview } from "@/components/item-preview";
 import { ObjectiveTimeline } from "./objective-timeline";
 import { MatchMoments } from "./match-moments";
 import Link from "next/link";
@@ -326,10 +327,10 @@ async function MatchItems({ ids, catalog }: { ids: number[]; catalog: Catalog })
     {ids.filter(id => Number.isSafeInteger(id) && id > 0).map((id, slot) => {
       const item = source.items.find(entry => entry.id === id);
       if (!item) return <li key={slot} className={styles.unrated}>Unlisted item {id}</li>;
-      return <li key={slot}><Link prefetch={false} href={`/items/${id}`} aria-label={item.name} title={item.name}>
+      return <li key={slot}><ItemPreview id={id} name={item.name} label={item.name} details={{effect:item.effect,gold:item.gold,patch:source.patch}}>
         <GameAssetIcon name={item.name} size={24} src={`https://ddragon.leagueoflegends.com/cdn/${source.patch}/img/item/${id}.png`}/>
         <span className="sr-only">{item.name}</span>
-      </Link></li>;
+      </ItemPreview></li>;
     })}
   </ul>;
 }

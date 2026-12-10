@@ -33,6 +33,42 @@ async function checkCatalog(page, origin, activate) {
   }
 }
 
+async function checkItemPreview(page, origin, phone) {
+  await load(page, origin, "/builds?champ=Ashe");
+  const core = page.getByRole("list", { name: "Core item order" }).first();
+  const item = core.getByRole("link").first();
+  const name = await item.innerText();
+  const href = await item.getAttribute("href");
+  const button = core.getByRole("button", {name:"Preview "+name, exact:true});
+  if (phone) await button.tap();
+  else await item.hover();
+  const tip = await visible(page.getByRole("tooltip"));
+  await visible(tip.getByText(/gold · Patch/));
+  assert.equal(await tip.getByText(name, {exact:true}).count(), 1);
+  const description = await tip.locator("span").last().textContent();
+  const catalog = await (await page.request.get(origin+"/api/game-tags")).json();
+  const itemId = Number(href.split("/").at(-1));
+  assert.equal(description, catalog.items.find(entry => entry.id === itemId).effect.trim());
+  assert.ok(await tip.locator('[style*="/img/item/"]').count());
+  const bounds = await tip.boundingBox();
+  assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= page.viewportSize().width);
+  if (phone) await button.tap();
+  else {
+    await tip.hover();
+    await page.keyboard.press("Escape");
+    await tip.waitFor({state:"hidden"});
+    await item.focus();
+    await visible(tip);
+    assert.equal(await item.getAttribute("aria-describedby"),await tip.getAttribute("id"));
+    await page.keyboard.press("Escape");
+  }
+  await tip.waitFor({state:"hidden"});
+  if (phone) await item.tap();
+  else await item.press("Enter");
+  await page.waitForURL(url=>url.pathname===href);
+  await visible(page.getByRole("heading",{name,exact:true}));
+}
+
 const fixture = await startFixtureServer();
 let browser;
 try {
@@ -116,9 +152,10 @@ try {
     await visible(match(3).getByText(/Only ranked Solo\/Duo and Flex games are rated/));
     assert.ok(await match(3).getByText(/Normal Draft/).isVisible());
     await checkCatalog(page, fixture.origin, activate);
+    await checkItemPreview(page, fixture.origin, phone);
     assert.deepEqual(errors, []);
     await context.close();
-    console.log(`PASS ${width}px player search, ranked and unrated rows, ten-player scores, exact-match return and paged item browsing`);
+    console.log(`PASS ${width}px player search, ranked and unrated rows, ten-player scores, exact-match return paged item browsing and item previews`);
   }
 } finally {
   await browser?.close();

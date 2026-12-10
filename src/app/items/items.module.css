@@ -7,3 +7,6 @@
 .grid small { display: block; color: var(--ink-mid); }
 .pages { justify-content: center; gap: 1rem; }
 .pages a { display: inline-flex; align-items: center; min-height: 44px; }
+
+.grid li > span { display: flex; align-items: center; }
+.grid li > span > a { flex: 1; }

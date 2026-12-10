@@ -1,3 +1,4 @@
+import { ItemPreview } from "@/components/item-preview";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { GameAssetIcon } from "@/components/game-asset-icon";
@@ -54,10 +55,11 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
       <p className="meta" role="status">Showing {start + 1}–{Math.min(start + pageSize, items.length)} of {items.length} items</p>
       <ul className={styles.grid} role="list">
         {items.slice(start, start + pageSize).map(item => <li key={item.id}>
-          <Link href={withSearchReturn(`/items/${item.id}`, directory === "/items" ? undefined : directory)} prefetch={false}>
+          <ItemPreview id={item.id} name={item.name} details={{effect:item.effect,gold:item.gold,patch:catalog.patch}}
+            href={withSearchReturn(`/items/${item.id}`, directory === "/items" ? undefined : directory)}>
             <GameAssetIcon size={36} name={item.name} src={itemIconUrl(catalog.patch, item.id)}/>
             <span><strong>{item.name}</strong><small>{item.gold.toLocaleString("en-US")} gold · ID {item.id}</small></span>
-          </Link>
+          </ItemPreview>
         </li>)}
       </ul>
       {pages > 1 && <nav className={styles.pages} aria-label="Item pages">

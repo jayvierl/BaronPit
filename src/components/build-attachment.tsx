@@ -1,5 +1,6 @@
 "use client";
 
+import { ItemPreview } from "@/components/item-preview";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -48,8 +49,8 @@ export function BuildAttachment({ post, patch, canReconfirm }: { post: PostView;
     {swap && <section aria-label="Item swap" className={styles.buildSwap}>
       <p className="meta">{swap.guideTitle}</p>
       <dl className={styles.swapItems}>
-        <div><dt>Original item</dt><dd><Link href={`/items/${swap.original.id}`} prefetch={false}>{swap.original.name}</Link></dd></div>
-        <div><dt>Replacement</dt><dd><Link href={`/items/${swap.replacement.id}`} prefetch={false}>{swap.replacement.name}</Link></dd></div>
+        <div><dt>Original item</dt><dd><ItemPreview id={swap.original.id} name={swap.original.name}/></dd></div>
+        <div><dt>Replacement</dt><dd><ItemPreview id={swap.replacement.id} name={swap.replacement.name}/></dd></div>
       </dl>
     </section>}
     <ItemIcons ids={Array.isArray(data.items) ? data.items : []} patch={post.itemPatch ?? patch} details={post.itemDetails}/>

@@ -1,4 +1,5 @@
 "use client";
+import { ItemPreview } from "@/components/item-preview";
 import { publicPatch } from "@/lib/patch-notes";
 import { useId, useState } from "react";
 import Link from "next/link";
@@ -141,6 +142,7 @@ function RuneEditor({
 }
 function PathEditor({
   label,
+  shopPatch,
   path,
   choices,
   itemOptions,
@@ -150,6 +152,7 @@ function PathEditor({
   listId,
 }: {
   label: string;
+  shopPatch: string;
   path: BuildPath;
   choices: BuildPath[];
   itemOptions: ReturnType<typeof comparisonItemOptions>;
@@ -203,7 +206,7 @@ function PathEditor({
             item && (
               <li key={`${id}-${index}`}>
                 <div>
-                  <Link href={`/items/${id}`}>{item.name}</Link>
+                  <ItemPreview id={id} name={item.name} details={{effect:item.effect,gold:item.gold,patch:shopPatch}}/>
                   <span className="meta"> · {item.gold}g</span>
                 </div>
                 <details>
@@ -253,11 +256,12 @@ function PathEditor({
   );
 }
 export function BuildCompare({
-  items,
+  shopPatch, items,
   runes,
   choices,
   initial,
 }: {
+  shopPatch: string;
   items: ShopItem[];
   runes: RuneChoice[];
   choices: BuildPath[];
@@ -309,7 +313,7 @@ export function BuildCompare({
           choices={choices}
           itemOptions={itemOptions}
           runes={runes}
-          catalog={catalog}
+          shopPatch={shopPatch} catalog={catalog}
           listId={listId}
         />
         <PathEditor
@@ -319,7 +323,7 @@ export function BuildCompare({
           choices={choices}
           itemOptions={itemOptions}
           runes={runes}
-          catalog={catalog}
+          shopPatch={shopPatch} catalog={catalog}
           listId={listId}
         />
       </div>
