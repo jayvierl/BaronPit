@@ -29,6 +29,7 @@ beforeAll(async () => {
     INSERT INTO wp_players(puuid,platform,game_name,tag_line,fetched_at) VALUES
       ('old','na1','JAY LEWIS','na1',now()-interval '1 day'),
       ('oldHidden','na1','JAY BLOCKED','hide',now()-interval '1 day');
+    UPDATE wp_players SET rank_tier='GOLD', rank_div='II' WHERE puuid='similar';
     INSERT INTO wp_links(user_id,puuid,verified) VALUES
       (6,'suspended',true),(5,'held',true),(4,'hidden',true),(3,'muted',true),(4,'unowned',false);`);
 }, 30_000);
@@ -51,6 +52,12 @@ it("suggests stable literal prefixes at two characters across platforms, then na
   }
   expect(await players("ajor")).toEqual([]);
   expect(await players("JaY Lewis#no")).toEqual([]);
+});
+
+it("includes a stored solo rank in player previews while mention tokens stay compact", async () => {
+  const player = { kind: "player", riotId: "Major Jay#END", platform: "na1" };
+  expect(await searchNameSuggestions("Major Jay", "players", null)).toEqual([{ ...player, rank: "Gold II" }]);
+  expect(await searchNameSuggestions("Major Jay", "mentions", 1)).toEqual([{ ...player, mentionKey: mentionKey("similar") }]);
 });
 
 it("enforces signed-in visibility after selecting the latest owner and keeps unverified claims separate", async () => {

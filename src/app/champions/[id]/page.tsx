@@ -5,6 +5,7 @@ import { ChampionGuideLinks } from "@/components/editorial-builds";
 import { ChampionPortrait } from "@/components/champion-portrait";
 import { championCatalog } from "@/lib/riot";
 import { publicPatch } from "@/lib/patch-notes";
+import { readSearchReturn } from "@/lib/search-scopes";
 import { catalogText } from "@/lib/catalog-text";
 import { buildsHref } from "@/lib/build-sharing";
 import { visibleChampionRoomSlugs } from "@/lib/rooms";
@@ -50,8 +51,9 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   };
 }
 
-export default async function ChampionPage({ params }: { params: Promise<{ id: string }> }) {
-  const [{ id }, catalog] = await Promise.all([params, championCatalog()]);
+export default async function ChampionPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams?: Promise<{ from?: string }> }) {
+  const [{ id }, catalog, query] = await Promise.all([params, championCatalog(), searchParams]);
+  const from = readSearchReturn(query?.from);
   const champ = catalog.list.find(entry => entry.id.toLowerCase() === id.toLowerCase());
   if (!champ) notFound();
   const [details, rooms] = await Promise.all([
@@ -85,7 +87,7 @@ export default async function ChampionPage({ params }: { params: Promise<{ id: s
   };
   return <article>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }} />
-    <Link href="/champions">← Champions</Link>
+    <Link href={from ?? "/champions"}>{from ? "← Back to search" : "← Champions"}</Link>
     <header className="card">
       <ChampionPortrait id={champ.id} patch={catalog.patch} size={56}/>
       <h1 className="page-title">{champ.name}</h1>

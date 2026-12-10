@@ -2,6 +2,7 @@ import { formatGold } from "@/lib/item-presentation";
 import { ItemPreview } from "@/components/item-preview";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ItemDirectory } from "./item-directory";
 import { GameAssetIcon } from "@/components/game-asset-icon";
 import { currentBuildCatalog, shopListed } from "@/lib/build-catalog";
 import { itemIconUrl, normalizeTagName } from "@/lib/game-tags";
@@ -44,14 +45,14 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
   return <div>
     <h1 className="page-title">Items</h1>
     <p className="meta">{current ? "Current patch" : "Last available Data Dragon catalog"} {publicPatch(catalog.patch) ?? catalog.patch}</p>
-    <form key={directory} className={styles.filters} action="/items" method="get" role="search" aria-label="Filter items">
+    <ItemDirectory key={directory} fields={<>
       <input className="inline" type="search" aria-label="Item name or ID" name="q" placeholder="Item name or ID" maxLength={80} defaultValue={filters.query}/>
       <select className="inline" name="scope" aria-label="Item catalog" defaultValue={filters.allItems ? "all" : "shop"}>
         <option value="shop">Summoner’s Rift shop</option>
         <option value="all">All game items</option>
       </select>
       <button className="btn secondary small" type="submit">Apply</button>
-    </form>
+    </>}>
     {items.length ? <>
       <p className="meta" role="status">Showing {start + 1}–{Math.min(start + pageSize, items.length)} of {items.length} items</p>
       <ul className={styles.grid} role="list">
@@ -69,5 +70,6 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
         {page < pages && <Link rel="next" href={itemDirectoryHref({ ...filters, page: page + 1 })}>Next →</Link>}
       </nav>}
     </> : <p role="status">No items match these filters. <Link href="/items">Clear filters</Link></p>}
+    </ItemDirectory>
   </div>;
 }

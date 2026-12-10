@@ -688,9 +688,14 @@ let champCache: Catalog | undefined;
 let retryCatalog: { patch: string; at: number } | undefined;
 let pendingList: { patch: string; task: Promise<Catalog> } | undefined;
 
+/** The last complete roster on this instance, including its matching artwork version. */
+export function storedChampionCatalog(): Catalog {
+  return champCache ?? bundledChampionCatalog;
+}
+
 export async function championCatalog() {
   const patch = await confirmedPatch();
-  const previous = champCache ?? bundledChampionCatalog;
+  const previous = storedChampionCatalog();
   if (!patch) return { ...previous, current: false };
   if (champCache?.patch === patch) return { ...champCache, current: true };
   if (retryCatalog?.patch === patch && Date.now() < retryCatalog.at) return { ...previous, current: false };

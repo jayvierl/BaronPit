@@ -22,14 +22,14 @@ beforeEach(() => {
 });
 
 it.each(["all", "players", "people", "league", "builds", "posts", "rooms"])(
-  "renders the native %s search with name suggestions only in identity scopes", async scope => {
+  "renders scoped native %s search with suggestions in identity and game-data scopes", async scope => {
     const html = renderToStaticMarkup(await SearchPage({ searchParams: Promise.resolve({ scope, region: "euw1" }) }));
     const form = html.match(/<form\b[^>]*role="search"[\s\S]*?<\/form>/)?.[0];
     expect(form).toBeDefined();
     expect(form).toContain('action="/search"');
     expect(form).toContain('name="q"');
     expect(form).toContain('name="region"');
-    if (["all", "people", "players"].includes(scope)) expect(form).toContain('role="combobox"');
+    if (["all", "people", "players", "league"].includes(scope)) expect(form).toContain('role="combobox"');
     else expect(form).not.toContain('role="combobox"');
     if (scope === "players") expect(form).toMatch(/<option[^>]*value="euw1"[^>]*selected=""/);
     if (scope === "league" || scope === "all") expect(html).toContain('href="/items"');

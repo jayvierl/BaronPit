@@ -4,3 +4,7 @@
 .sheet input[type=email], .sheet select { min-height: 46px; font-size: 1rem; }
 .sheet button[type=submit] { width: 100%; min-height: 45px; margin-top: .45rem; }
 .sheet p:last-child button { min-height: 44px; }
+.sheet .purpose strong { overflow-wrap: anywhere; }
+.code { min-height: 46px; font-size: 1.125rem; letter-spacing: .2em; font-variant-numeric: tabular-nums; }
+.actions { display: grid; justify-items: start; margin-top: .75rem; }
+.actions :is(button,a) { display: inline-flex; align-items: center; min-height: 44px; }

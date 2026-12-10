@@ -84,7 +84,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       {scope !== "all" && <input type="hidden" name="scope" value={scope}/>}
       {!playersOnly && region && <input type="hidden" name="region" value={region}/>}
       <div className={styles.form}>
-        {scope === "all" || scope === "people" || scope === "players"
+        {scope === "all" || scope === "people" || scope === "players" || scope === "league"
           ? <SearchNameFields scope={scope} initialQuery={term} initialRegion={region} placeholder={placeholders[scope]}/>
           : <input type="search" name="q" enterKeyHint="search" aria-label="Search the community"
               placeholder={placeholders[scope]} defaultValue={term} maxLength={80}/>}

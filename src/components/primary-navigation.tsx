@@ -38,7 +38,10 @@ function NavigationLink({ destination, current, className, textClass, alert = fa
   destination: Destination; current?: Current; className: string; textClass?: string; alert?: boolean;
 }) {
   const { href, label, path, title = label } = destination;
-  return <Link href={href} prefetch={false} className={className} title={title}
+  // Empty Search does no community lookup. Player Stats has a lightweight route
+  // shell. Leave personalized destinations and the full feed demand-loaded.
+  const prefetch = destination === search ? true : destination === playerStats ? null : false;
+  return <Link href={href} prefetch={prefetch} className={className} title={title}
     aria-label={alert ? `${label} (new duo request)` : label} aria-current={current}>
     <Icon path={path}/><span className={textClass}>{label}</span><PendingMark/>
     {alert && <span className={styles.alertDot} aria-hidden="true"/>}
@@ -127,7 +130,10 @@ export function PrimaryNavigation({ brand, explore }: { brand: string; explore: 
         if (window.location.hash !== "#compose" || focusComposer()) stopWatching();
       });
       observer.observe(document.body, { childList: true, subtree: true });
-      timeout = window.setTimeout(stopWatching, 5000);
+      timeout = window.setTimeout(() => {
+        // A deliberate jump to the editor should survive a slow catalog read.
+        if (!document.querySelector("[data-pending-composer]")) stopWatching();
+      }, 5000);
     }
     focusFromLocation();
     window.addEventListener("hashchange", focusFromLocation);

@@ -26,12 +26,12 @@ export function DraftHelp({ destination }: { destination?: string }) {
     }
   }
   if (destination?.split(/[?#]/, 1)[0] === "/lfg") {
-    return <p className="notice">Your duo preferences stay in this browser for 30 minutes. Open the email link here to bring them back, then save them to your account.</p>;
+    return <p className="notice">Your duo preferences stay in this browser for 30 minutes. Enter the email code here or open the sign-in link in this browser to bring them back.</p>;
   }
   return (
     <aside className="notice">
       <p>{destination
-        ? "Your draft stays in this browser for 30 minutes. Open the email link here to restore it. If your phone opens links in a different browser, copy your draft first."
+        ? "Your draft stays in this browser for 30 minutes. Enter the email code here to restore it. If you use the link in a different browser, copy your draft first."
         : "If you saved a draft in this browser, you can copy its text and paste it into a new question. Saved drafts expire after 30 minutes."}</p>
       <button type="button" className="text-btn" onClick={copy}>Copy draft text</button>
       {message && <p role="status">{message}</p>}

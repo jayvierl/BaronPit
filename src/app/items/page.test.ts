@@ -4,6 +4,9 @@ import bundled from "@/lib/build-catalog.json";
 import ItemsPage from "./page";
 import ItemPage from "./[id]/page";
 
+vi.mock("next/navigation", async importOriginal => ({
+  ...await importOriginal<typeof import("next/navigation")>(), useRouter: () => ({push: vi.fn()}),
+}));
 vi.mock("@/lib/riot", () => ({ confirmedPatch: async () => null }));
 
 const index = async (params: Record<string, string | string[]> = {}) =>

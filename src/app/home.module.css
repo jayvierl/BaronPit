@@ -3,14 +3,14 @@
 .heading { display: flow-root; padding-inline: var(--post-row-inline); border-bottom: 1px solid var(--border); }
 .feeds { float: inline-start; display: flex; align-items: center; gap: clamp(1rem, 4vw, 1.8rem); }
 .feeds h1 { margin: 0; font: inherit; }
-.feeds a, .signUp, .discover > summary {
+.feeds a, .signIn, .discover > summary {
   display: inline-flex; align-items: center; justify-content: center; min-height: 52px;
   font: 570 .9rem/1.3 var(--font-body), system-ui, sans-serif; color: var(--ink-soft); text-decoration: none;
 }
 .feeds a { border-block-end: 2px solid transparent; }
 .feeds a[aria-current] { color: var(--ink); font-weight: 680; border-color: currentColor; }
-.feeds a:hover, .signUp:hover, .discover > summary:hover { color: var(--ink); }
-.signUp { float: inline-end; margin-inline-start: .75rem; color: var(--ink); font-size: .8rem; font-weight: 620; }
+.feeds a:hover, .signIn:hover, .discover > summary:hover { color: var(--ink); }
+.signIn { float: inline-end; margin-inline-start: .75rem; color: var(--ink); font-size: .8rem; font-weight: 620; }
 
 /* The trigger shares the tab line; its open contents flow below without covering any post. */
 .discover > summary { float: inline-end; gap: .42rem; min-width: 44px; cursor: pointer; list-style: none; font-size: .8rem; }
@@ -37,7 +37,7 @@
 
 @media (max-width: 420px) {
   .discover > summary > span:last-child { display: none; }
-  .signUp { margin-inline-start: .2rem; }
+  .signIn { margin-inline-start: .2rem; }
 }
 
 .statsShortcut { display: none; }
