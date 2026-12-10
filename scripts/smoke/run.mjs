@@ -12,20 +12,23 @@ import { checkDuoShortlist } from "./duo-shortlist.mjs";
 import { checkCommunityWorkflows } from "./community-workflows.mjs";
 import { checkJourneyEdges } from "./journey-edges.mjs";
 import { checkGuestVoting } from "./guest-voting.mjs";
+import { checkBuildGuides } from "./build-guides.mjs";
 import { startFixtureServer } from "./fixture-server.mjs";
 import { checkImage, publicArtwork } from "../public-art.mjs";
 
-const { origin, port, session, helperSession, stop, output } = await startFixtureServer();
-const signed = { cookie: "wp_session=" + session };
+const primaryFixture = await startFixtureServer();
+const { origin, port, session, stop, output } = primaryFixture;
 let completed = 0;
 async function journey(
   path,
   { status = 200, session = false, includes = [], excludes = [], method = "GET", body, base = origin, signInReturn, redirectTo, html = false, upload, expectWebp = false } = {},
+  fixture = primaryFixture,
 ) {
+  const token = session === "helper" ? fixture.helperSession : session ? fixture.session : null;
   const res = await fetch(base + path, {
     method,
     headers: {
-      ...(session === "helper" ? {cookie: "wp_session=" + helperSession} : session ? signed : {}),
+      ...(token ? { cookie: "wp_session=" + token } : {}),
       ...(method !== "GET" ? { origin: base, "content-type": upload ? "image/webp" : "application/json" } : {}),
     },
     body: upload ?? (body === undefined ? undefined : JSON.stringify(body)),
@@ -228,7 +231,19 @@ try {
   await checkDuoShortlist(journey);
   await checkJourneyEdges(journey);
   completed += await checkGuestVoting({ origin, session });
-  console.log(completed + " production HTTP journeys passed against the local PostgreSQL fixture.");
+  await stop();
+
+  // The profile smoke above deliberately leaves the Nami room unseeded.
+  const guides = await startFixtureServer({ fullChampionCatalog: true });
+  try {
+    await checkBuildGuides((path, options) => journey(path, { ...options, base: guides.origin }, guides));
+  } catch (error) {
+    console.error(guides.output());
+    throw error;
+  } finally {
+    await guides.stop();
+  }
+  console.log(completed + " production HTTP journeys passed against local PostgreSQL fixtures.");
 } catch (error) {
   console.error(output());
   throw error;
