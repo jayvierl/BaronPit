@@ -100,6 +100,7 @@ export default async function ComparePage({
       )}
       <BuildCompare
         key={`${catalog.patch}/${champion?.id ?? ""}/${selectedItem?.id ?? build ?? "default"}`}
+        shopPatch={catalog.patch}
         choices={choices}
         items={items}
         runes={catalog.runes}

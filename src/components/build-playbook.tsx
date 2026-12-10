@@ -1,3 +1,4 @@
+import { ItemPreview } from "@/components/item-preview";
 import styles from "./build-playbook.module.css";
 import { Suspense } from "react";
 import Link from "next/link";
@@ -36,7 +37,7 @@ export async function BuildPlaybook({userId,before,saved,notesBefore}: {userId:n
       const record=coreRecord(core,games);
       return <article className={`card ${styles.entry}`} key={core.id} id={"saved-"+core.id}>
         <h2>{core.champion} · {core.guide.title.replace(core.champion+" · ","")}</h2>
-        <p>{core.guide.items.map((id,index)=><span key={id}>{index>0 && " → "}<Link href={"/items/"+id}>{core.guide.itemNames?.[index] ?? names.get(id) ?? "Item "+id}</Link></span>)} · Patch {publicPatch(core.patch)}</p>
+        <p>{core.guide.items.map((id,index)=><span key={id}>{index>0 && " → "}<ItemPreview id={id} name={core.guide.itemNames?.[index] ?? names.get(id) ?? "Item "+id}/></span>)} · Patch {publicPatch(core.patch)}</p>
         <p>{core.guide.when}</p><details><summary>Trade-off</summary><p>{core.guide.tradeoff}</p></details>
         {account && <section><h3>How this build went for me</h3>
           <p>{record.eligible ? `${record.finished.length} of ${record.eligible} eligible games finished with both items.` : "No stored games with a known final inventory for this champion and patch."}

@@ -1,3 +1,4 @@
+import { ItemPreview } from "@/components/item-preview";
 import { TryBuild } from "./try-build";
 import Link from "next/link";
 import { championBuildGuides, dailyBuildGuide, GUIDE_VERSION, type BuildGuide } from "@/lib/champion-build-guides";
@@ -29,7 +30,7 @@ export function DailyBuild({day, browse = false}: {day: Date; browse?: boolean})
       <ChampionPortrait id={champion} patch={roster.patch} size={52}/>
       <div>
         <Link className={styles.title} href={guideHref(champion, guide)} prefetch={false}>{title}</Link>
-        <p className={styles.sequence}>{guide.items.map(id => itemNames.get(id)).join(" → ")}</p>
+        <p className={styles.sequence}>{guide.items.map((id,index) => <span key={id}>{index>0 && " → "}<ItemPreview id={id} name={itemNames.get(id) ?? "Item "+id}/></span>)}</p>
       </div>
     </div>
     <p className={styles.reason}>{guide.when}</p>
@@ -55,7 +56,7 @@ export function ChampionGuides({id, name}: {id: string; name: string}) {
     <p className="meta">Editorial core items · Summoner’s Rift · Guide patch {guidePatch}</p>
     {guides.map(guide => <article className={styles.path} key={guide.slug} id={"guide-" + guide.slug}>
       <h3>{guide.title}</h3>
-      <ol aria-label="Core item order">{guide.items.map(id => <li key={id}><Link href={`/items/${id}`} prefetch={false}>{itemNames.get(id)}</Link></li>)}</ol>
+      <ol aria-label="Core item order">{guide.items.map(id => <li key={id}><ItemPreview id={id} name={itemNames.get(id) ?? "Item "+id}/></li>)}</ol>
       <p>{guide.when}</p>
       <p><strong>Trade-off</strong> · {guide.tradeoff}</p>
       <BuildSituationalSwaps guide={guide}/>

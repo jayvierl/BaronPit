@@ -1,3 +1,4 @@
+import { ItemPreview } from "@/components/item-preview";
 import Link from "next/link";
 import { buildsHref } from "@/lib/build-sharing";
 import { GUIDE_VERSION } from "@/lib/champion-build-guides";
@@ -34,7 +35,7 @@ export async function SavedBuildPatchAlerts({ builds }: { builds: readonly Saved
             <p className="meta">Current guide reviewed for patch {versionLabel(GUIDE_VERSION)}.</p>
             <ul>
               {alert.changes.map(change => <li key={change.id}>
-                {change.removed ? <strong>{change.name}</strong> : <Link href={"/items/" + change.id} prefetch={false}>{change.name}</Link>}
+                {change.removed ? <strong>{change.name}</strong> : <ItemPreview id={change.id} name={change.name}/>}
                 {change.removed && " · No longer listed in Riot’s Summoner’s Rift shop data"}
                 {change.previousName && <> · Previously {change.previousName}</>}
                 {change.cost && <> · Cost {number.format(change.cost[0])} → {number.format(change.cost[1])} gold</>}
