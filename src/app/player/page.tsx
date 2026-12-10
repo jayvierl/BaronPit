@@ -24,6 +24,7 @@ import { playerSnapshotTiming } from "@/lib/player-summary";
 import { readSearchReturn, searchHref, withSearchReturn } from "@/lib/search-scopes";
 import { safeReturnTo } from "@/lib/signin-return";
 import { validId } from "@/lib/ids";
+import { RetryPage, SessionRecovery } from "@/components/page-recovery";
 import { LinkPlayerButton, LookupForm } from "@/components/social-ui";
 import { buildPlayerHrefs, type PlayerHrefContext } from "./player-hrefs";
 import { PlayerSections, playerLookupErrorText } from "./profile-sections";
@@ -108,6 +109,14 @@ export default async function PlayerPage({ searchParams }: {
   const lookupForm = <LookupForm key={JSON.stringify([input, platform])} platforms={PLATFORMS.map(({ id, label }) => ({ id, label }))}
     defaultPlatform={platform} initialRiotId={input} searchReturn={searchReturn} playerReturn={playerReturn} />;
 
+  const recordsUnavailable = () => <div className={profileStyles.lookup}>
+    {discussionLink || searchLink}
+    <h1 className="page-title">Player Stats</h1>
+    <p role="status">{playerLookupErrorText("unavailable", {name, tag, platform, bareNameMiss: false})}</p>
+    <RetryPage/>
+    {lookupForm}
+  </div>;
+
   // A bare game name (no '#' typed) resolves against stored players before
   // any default tag is assumed: Riot offers no name-only search, so only a
   // player Baron Pit has already stored can be opened this way. One stored
@@ -117,8 +126,10 @@ export default async function PlayerPage({ searchParams }: {
   // own ownership check untouched.
   let bareNameMiss = false;
   if (isBareRiotId(input) && sp.via !== "mention") {
-    const viewer = await getCurrentUser().catch(() => null);
-    const candidates = await resolvePlayerName(platform, name, viewer?.id ?? null).catch(() => []);
+    const viewer = await getCurrentUser().catch(() => undefined);
+    if (viewer === undefined) return <SessionRecovery title="Player Stats"/>;
+    const candidates = await resolvePlayerName(platform, name, viewer?.id ?? null).catch(() => null);
+    if (candidates === null) return recordsUnavailable();
     if (candidates.length === 1) {
       const params = new URLSearchParams();
       for (const [key, value] of Object.entries(sp)) if (typeof value === "string") params.set(key, value);
@@ -189,8 +200,9 @@ export default async function PlayerPage({ searchParams }: {
   // and the review=1 redirect keep the original blocking lookup.
   const force = sp.force === "1";
   const cached = !force && sp.via !== "mention"
-    ? await getCachedPlayerByRiotId(platform, name, tag).catch(() => null)
+    ? await getCachedPlayerByRiotId(platform, name, tag).catch(() => undefined)
     : null;
+  if (cached === undefined) return recordsUnavailable();
   const mode = playerServeMode({
     hasSnapshot: cached !== null,
     fresh: cached ? playerSnapshotTiming(cached.fetchedAt).fresh : false,
@@ -222,9 +234,9 @@ export default async function PlayerPage({ searchParams }: {
   } else {
     result = await lookupPlayer(platform, name, tag, { profile: true, force });
   }
-  const [patch, user] = await Promise.all([currentPatch(), session]);
 
   if (result && !result.ok) {
+    if (result.code === "unavailable") return recordsUnavailable();
     const text = playerLookupErrorText(result.code, { name, tag, platform, bareNameMiss });
     return (
       <div className={profileStyles.lookup}>
@@ -238,6 +250,8 @@ export default async function PlayerPage({ searchParams }: {
       </div>
     );
   }
+
+  const [patch, user] = await Promise.all([currentPatch(), session]);
 
   // The cached ID could have been reassigned while Riot refreshed the lookup.
   if (result?.ok && sp.via === "mention" && mentionKey(result.player.puuid) !== sp.playerKey) return tagUnavailable();

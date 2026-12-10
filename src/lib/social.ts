@@ -6,13 +6,9 @@ import { plainBodyText } from "./game-tags";
 import { includesRoomLink, roomWriteError } from "./room-safety";
 import { inProbation } from "./account-policy";
 import { validId } from "./ids";
-import { publicAvatar } from "./avatar";
 import type { DecisionContext } from "./decisions-input";
 import { preparePost, scoreSubmission, type CreatePostInput } from "./post-input";
 export type { CreatePostInput } from "./post-input";
-import type { SearchScope } from "./search-scopes";
-import type { PlatformId } from "./platforms";
-import { placedRank, readRankedEntries, socialRankLabel } from "./player-summary";
 import { HIDDEN_AUTHORS, visibleCommentsFor, visiblePostForInteraction } from "./community-queries";
 import { quoteSourceVisible } from "./quote-queries";
 import { PATCH_PUBLISHER } from "./patch-notes";
@@ -31,8 +27,8 @@ import { REACTION_EMOJIS, ENDORSE_KINDS } from "./pure";
 
 export { REACTION_EMOJIS, ENDORSE_KINDS };
 
-import { listRooms } from "./rooms";
 export { ensureRooms, getRoom, listRooms, setRoomMembership } from "./rooms";
+export { searchAll } from "./community-search";
 export type { Room } from "./rooms";
 export { runPatchWatch } from "./patch-briefings";
 export { dailyHighlight, todaysSpotlight } from "./player-insights";
@@ -379,7 +375,6 @@ export async function reconfirmBuild(user: User, postId: number): Promise<{ ok: 
     [user.id, postId])]);
   const prior = source[0]?.data as Record<string, unknown> | undefined;
   if (!prior) return { ok: false, error: "Only the author of a published build can re-confirm it." };
-  if (prior.swap !== undefined) return { ok: false, error: "This item swap is tied to its original patch. Share a new swap for the current patch." };
   if (catalog.patch !== patch) return { ok: false, error: "The current item and rune catalog is unavailable. Try again shortly." };
   const keystone = prior.keystone == null ? null : buildKeystone(prior.keystone);
   const loadout = prior.keystone == null || keystone ? verifyBuildLoadout(catalog, prior.items, keystone?.id) : null;
@@ -389,43 +384,6 @@ export async function reconfirmBuild(user: User, postId: number): Promise<{ ok: 
     WHERE p.id = $2 AND p.author_id = $1 AND p.kind = 'build' AND p.data = $4::jsonb AND ${visiblePostForInteraction}
     RETURNING p.id`, [user.id, postId, JSON.stringify({ patch, ...(loadout.keystone && { keystone: loadout.keystone }) }), JSON.stringify(prior)]);
   return rows.length ? { ok: true, patch } : { ok: false, error: "This build changed. Reload it before re-confirming." };
-}
-
-/* ---------------------------------- search --------------------------------- */
-
-export async function searchAll(term: string, viewer: User | null, scope: SearchScope = "all", platform?: PlatformId, guestKey: string | null = null) {
-  const t = term.trim().slice(0, 80);
-  const tag = t.startsWith("#") ? t.slice(1) : null;
-  const includes = (section: SearchScope) => scope === "all" || scope === section;
-  const limit = scope === "all" ? 8 : 24;
-  const [users, players, rooms, posts] = await Promise.all([
-    includes("people") && t.length >= 2 ? queryRows(`WITH ${HIDDEN_AUTHORS} SELECT id, display_name, avatar_hue, avatar_ref FROM wp_users
-      WHERE safety_status = 'visible' AND id NOT IN (SELECT id FROM hidden) AND strpos(lower(display_name), lower($2)) > 0
-      ORDER BY display_name, id LIMIT $3`, [viewer?.id ?? null, t, limit]) : [],
-    includes("players") && t.length >= 2 && tag === null ? queryRows(`WITH ${HIDDEN_AUTHORS}, matches AS (
-      SELECT DISTINCT ON (platform,lower(game_name),lower(tag_line)) puuid,platform,game_name,tag_line,rank_tier,
-        rank_div,fetched_at,snapshot->'rankedEntries' AS ranked_entries FROM wp_players
-      WHERE strpos(lower(game_name || '#' || tag_line),lower($2)) > 0 AND ($3::text IS NULL OR platform=$3)
-      ORDER BY platform,lower(game_name),lower(tag_line),fetched_at DESC,puuid
-    ) SELECT platform,game_name,tag_line,rank_tier,rank_div,fetched_at,ranked_entries FROM matches p
-      WHERE NOT EXISTS(SELECT 1 FROM wp_links l WHERE l.puuid=p.puuid AND l.verified AND l.user_id IN (SELECT id FROM hidden))
-      ORDER BY (lower(game_name || '#' || tag_line)=lower($2)) DESC,game_name,platform,tag_line LIMIT $4`,
-      [viewer?.id ?? null,t,platform ?? null,limit]) : [],
-    includes("rooms") && t ? listRooms(viewer?.id, limit, t) : [],
-    (includes("posts") || scope === "builds") && (tag ?? t).length >= 2
-      ? readPosts(viewer?.id ?? null, { ...(tag === null ? { text: t } : { tag }),
-          ...(scope === "builds" ? { kind: "build" } : {}) }, limit, guestKey) : [],
-  ]);
-  return {
-    users: users.map(u => ({ id: Number(u.id), name: String(u.display_name), hue: Number(u.avatar_hue), avatar: publicAvatar(u.avatar_ref) })),
-    players: players.map(p => {
-      const fields = {rankTier: p.rank_tier as string | null, rankDiv: p.rank_div as string | null,
-        rankedEntries: readRankedEntries(p.ranked_entries), fetchedAt: String(p.fetched_at)};
-      return {platform: String(p.platform), riotId: `${p.game_name}#${p.tag_line}`, rank: socialRankLabel(fields), tier: placedRank(fields).tier};
-    }),
-    rooms,
-    posts,
-  };
 }
 
 /* ---------------------------------- admin ---------------------------------- */

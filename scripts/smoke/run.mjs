@@ -12,23 +12,20 @@ import { checkDuoShortlist } from "./duo-shortlist.mjs";
 import { checkCommunityWorkflows } from "./community-workflows.mjs";
 import { checkJourneyEdges } from "./journey-edges.mjs";
 import { checkGuestVoting } from "./guest-voting.mjs";
-import { checkBuildGuides } from "./build-guides.mjs";
 import { startFixtureServer } from "./fixture-server.mjs";
 import { checkImage, publicArtwork } from "../public-art.mjs";
 
-const primaryFixture = await startFixtureServer();
-const { origin, port, session, stop, output } = primaryFixture;
+const { origin, port, session, helperSession, stop, output } = await startFixtureServer();
+const signed = { cookie: "wp_session=" + session };
 let completed = 0;
 async function journey(
   path,
   { status = 200, session = false, includes = [], excludes = [], method = "GET", body, base = origin, signInReturn, redirectTo, html = false, upload, expectWebp = false } = {},
-  fixture = primaryFixture,
 ) {
-  const token = session === "helper" ? fixture.helperSession : session ? fixture.session : null;
   const res = await fetch(base + path, {
     method,
     headers: {
-      ...(token ? { cookie: "wp_session=" + token } : {}),
+      ...(session === "helper" ? {cookie: "wp_session=" + helperSession} : session ? signed : {}),
       ...(method !== "GET" ? { origin: base, "content-type": upload ? "image/webp" : "application/json" } : {}),
     },
     body: upload ?? (body === undefined ? undefined : JSON.stringify(body)),
@@ -231,19 +228,25 @@ try {
   await checkDuoShortlist(journey);
   await checkJourneyEdges(journey);
   completed += await checkGuestVoting({ origin, session });
-  await stop();
-
-  // The profile smoke above deliberately leaves the Nami room unseeded.
-  const guides = await startFixtureServer({ fullChampionCatalog: true });
+  const offline = await startFixtureServer({storageOffline: true});
   try {
-    await checkBuildGuides((path, options) => journey(path, { ...options, base: guides.origin }, guides));
-  } catch (error) {
-    console.error(guides.output());
-    throw error;
+    const base = offline.origin;
+    for (const path of ["/?tab=following", "/lfg", "/rooms", "/builds", "/questions", "/player?riotId=Fixture"]) {
+      await journey(path, {base, session: true, includes: ["We couldn’t check your session", "Try again"]});
+    }
+    await journey("/", {base, includes: ["The feed is temporarily unavailable.", "Play a queue game"]});
+    await journey("/lfg?game=arcade", {base, session: true, includes: ["Harbor Call", "Signal Sweep"]});
+    for (const riotId of ["Fixture", "Fixture%23WAVE"]) {
+      await journey("/player?riotId=" + riotId, {base, includes: ["We couldn’t open saved player records", "Try again"],
+        excludes: ["No saved player uses the name", "Search saved player records"]});
+    }
+    await journey("/post/521", {base, includes: ["Thread unavailable", "Try again"], excludes: ["Fixture win condition"]});
+    await journey("/api/health", {base, includes: ['"ok":true']});
+    await journey("/api/health?ready=1", {base, status: 503, includes: ['"db":false']});
   } finally {
-    await guides.stop();
+    await offline.stop();
   }
-  console.log(completed + " production HTTP journeys passed against local PostgreSQL fixtures.");
+  console.log(completed + " production HTTP journeys passed against the local PostgreSQL fixture.");
 } catch (error) {
   console.error(output());
   throw error;

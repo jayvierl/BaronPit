@@ -1,6 +1,12 @@
 /** In-memory Postgres transport for testing production SQL without a Neon account. */
 import { PGlite } from "@electric-sql/pglite";
 
+// This harness impersonates a Neon endpoint through neonForTests below. Pin
+// the driver factory to its neon seam so fixture URLs (localhost, *.invalid)
+// are never mistaken for a plain-PostgreSQL target and handed to a real pg
+// connection. A test that wants the pg driver can stub DB_DRIVER itself.
+process.env.DB_DRIVER ??= "neon";
+
 export const postgres = new PGlite();
 type SqlStatement = { text: string; params: unknown[] };
 function statement(template: TemplateStringsArray | string, values: unknown[]): SqlStatement {
