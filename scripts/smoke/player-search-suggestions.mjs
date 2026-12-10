@@ -9,6 +9,27 @@ const playerUrl = (region, tag) => url => url.pathname === "/player" &&
   url.searchParams.get("platform") === region && url.searchParams.get("riotId") === "Jade Lantern#" + tag;
 
 async function keyboardSearch(page, origin) {
+  // Hold the actual Next.js runtime until a visitor types in the native field.
+  const scripts = Promise.withResolvers();
+  const holdScripts = async route => {
+    if (route.request().resourceType() === "script") await scripts.promise;
+    await route.fallback();
+  };
+  await page.route("**/_next/static/**", holdScripts);
+  const gameSearch = page.getByRole("combobox", { name: "Search champions and items" });
+  try {
+    await page.goto(origin + "/search?scope=league", { waitUntil: "commit" });
+    await gameSearch.fill("as");
+    assert.equal(await gameSearch.inputValue(), "as");
+  } finally {
+    scripts.resolve();
+  }
+  const ashe = await visible(page.getByRole("option").filter({hasText:"Ashe"}).filter({hasText:"Champion"}).first());
+  await gameSearch.press("ArrowDown");
+  assert.equal(await gameSearch.getAttribute("aria-activedescendant"), await ashe.getAttribute("id"));
+  await gameSearch.press("Enter");
+  await page.waitForURL(url => url.pathname === "/champions/Ashe");
+  await visible(page.getByRole("link", {name:"Back to search",exact:false}));
   await load(page, origin, "/search");
   const input = await visible(page.getByRole("combobox", allNames));
   await input.pressSequentially("JA");
@@ -62,7 +83,7 @@ async function outOfOrder(page) {
     await visible(archer);
     assert.equal(await matches(page, "TEST").count(), 0);
     await input.fill("UnmatchedFixtureName");
-    await visible(input.locator("..").getByRole("status").filter({ hasText: "No matching names." }));
+    await visible(input.locator("..").getByRole("status").filter({ hasText: "No matching champions, stored players or community profiles." }));
     await input.press("Enter");
     await page.waitForURL(url => url.searchParams.get("q") === "UnmatchedFixtureName");
     await visible(page.getByText(/No matches for.*UnmatchedFixtureName/).first());
@@ -79,6 +100,15 @@ export async function verifyPlayerSuggestions(browser, origin) {
     const page = await desktop.newPage();
     await keyboardSearch(page, origin);
     await outOfOrder(page);
+
+    await load(page, origin, "/");
+    await page.locator('summary[aria-label="Discover"]').click();
+    const discover = page.getByPlaceholder("Search players, champions or posts", { exact: true });
+    await discover.fill("Ashe");
+    await (await visible(page.getByRole("option").filter({ hasText: "Ashe" }).filter({ hasText: "Champion" }).first())).click();
+    await page.waitForURL(url => url.pathname === "/champions/Ashe");
+    const backToSearch = await visible(page.getByRole("link", { name: "Back to search", exact: false }));
+    assert.equal(new URL(await backToSearch.getAttribute("href"), origin).searchParams.get("q"), "Ashe");
 
     const phone = await mobile.newPage();
     await phone.emulateMedia({ colorScheme: "dark" });

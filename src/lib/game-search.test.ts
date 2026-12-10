@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { searchGameData } from "./game-search";
+import { gameSuggestions, searchGameData } from "./game-search";
 
-const { roster, items, rooms } = vi.hoisted(() => ({
-  roster: vi.fn(), items: vi.fn(), rooms: vi.fn(),
+const { roster, items, rooms, storedRoster, storedItems } = vi.hoisted(() => ({
+  roster: vi.fn(), items: vi.fn(), rooms: vi.fn(), storedRoster: vi.fn(), storedItems: vi.fn(),
 }));
-vi.mock("./riot", () => ({ championCatalog: roster }));
-vi.mock("./build-catalog", () => ({ buildCatalog: items, shopListed: (item: { shop: boolean; variant?: boolean }) => item.shop && !item.variant }));
+vi.mock("./riot", () => ({ championCatalog: roster, storedChampionCatalog: storedRoster }));
+vi.mock("./build-catalog", () => ({ buildCatalog: items, storedBuildCatalog: storedItems, shopListed: (item: { shop: boolean; variant?: boolean }) => item.shop && !item.variant }));
 vi.mock("./rooms", () => ({ visibleChampionRoomSlugs: rooms }));
 
 describe("game results in community search", () => {
@@ -33,5 +33,21 @@ describe("game results in community search", () => {
     expect((await searchGameData("Boots",3)).items.map(item => item.id)).toEqual([1001,3010,3011]);
     expect((await searchGameData("Boots",20)).items).toHaveLength(5);
     expect(await searchGameData(" - ",3)).toMatchObject({champions:[],items:[]});
+  });
+
+  it("matches names for accessible previews without room queries or per-keystroke Riot player requests", async () => {
+    storedRoster.mockReturnValue({ patch: "16.23.1", list: [{ id: "Kaisa", name: "Kai’Sa", title: "Daughter of the Void", tags: ["Marksman"] }] });
+    storedItems.mockReturnValue({ patch:"16.23.1", items:[{id:1001,name:"Boots",shop:true,gold:300}] });
+    roster.mockClear();
+    rooms.mockClear();
+    items.mockClear();
+    expect(await gameSuggestions("ka'i", false)).toEqual([
+      { kind: "champion", id: "Kaisa", name: "Kai’Sa", classes: ["Marksman"], patch: "16.23.1" },
+    ]);
+    expect(items).not.toHaveBeenCalled();
+    expect((await gameSuggestions("1001", true))[0]).toMatchObject({ kind: "item", id: 1001, name: "Boots" });
+    expect(rooms).not.toHaveBeenCalled();
+    expect(items).not.toHaveBeenCalled();
+    expect(roster).not.toHaveBeenCalled();
   });
 });

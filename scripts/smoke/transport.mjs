@@ -198,8 +198,9 @@ globalThis.fetch = async function fixtureFetch(input, init) {
   if (url.href === "https://api.resend.com/emails" && process.send && process.env.RESEND_API_KEY === "fixture-only") {
     const { to, text } = await req.json();
     const link = text.split("\n").find(line => line.startsWith(process.env.SMOKE_ORIGIN + "/signin/confirm#"));
-    if (!link || !to.endsWith("@example.invalid")) throw new Error("Unexpected fixture sign-in email");
-    process.send({ type: "fixture-mail", to, link });
+    const code = text.match(/^([0-9]{6})$/m)?.[1];
+    if (!link || !code || !to.endsWith("@example.invalid")) throw new Error("Unexpected fixture sign-in email");
+    process.send({ type: "fixture-mail", to, link, code });
     return Response.json({ id: "local-fixture-mail" });
   }
   if (req.url === fixturePhotoEnv.PROFILE_PHOTO_SCANNER_URL) return clearFixturePhoto(req);

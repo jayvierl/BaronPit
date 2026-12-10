@@ -23,6 +23,7 @@ import { signInHref } from "@/lib/signin-return";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { HomeComposer } from "@/components/home-composer";
+import { SearchNameFields } from "@/components/search-name-fields";
 import { HomeDiscoveryRail } from "@/components/home-discovery-rail";
 import { LookupForm } from "@/components/social-ui";
 import { getCurrentUser } from "@/lib/auth";
@@ -57,24 +58,20 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   if (before && params.before) summaryParams.set("before", params.before);
   const summaryHref = `/?${summaryParams}#tonight-in-the-pit-title`;
   if (activeTab === "following" && !user) redirect(signInHref(requestedSummary ? summaryHref : homeFeedHref(activeTab, before ? params.before : null)));
-  const viewerIdentity = publicAvatarIdentity(user);
   const today = now.toISOString().slice(0, 10);
   const available = dbAvailable();
   const rooms = available ? listFeaturedRooms(user?.id).catch(() => []) : Promise.resolve([]);
   const interests = user && available ? joinedRoomIds(user.id).catch(() => []) : Promise.resolve([]);
   const guestKey = await currentGuestKey().catch(() => null);
-  const [patch, page, champions, unread, duoInvite, tonight] = await Promise.all([
-    currentPatch(),
-    available ? readHomeFeedPage(user?.id ?? null, activeTab, before, now.getTime(), 30, guestKey).catch(error => {
-      const code = typeof error?.code === "string" && /^[A-Z0-9]{5}$/.test(error.code) ? error.code : "unclassified";
-      console.warn("Community feed read failed", { code });
-      return null;
-    }) : null,
-    user ? championList() : [],
-    user && available ? hasUnreadReplies(user.id).catch(() => false) : false,
-    user && available ? hasIncomingDuoRequest(user.id).catch(() => false) : false,
-    available && requestedSummary ? tonightInThePit(user?.id ?? null, now.getTime()).catch(() => null) : null,
-  ]);
+  const pageRead = available ? readHomeFeedPage(user?.id ?? null, activeTab, before, now.getTime(), 30, guestKey).catch(error => {
+    const code = typeof error?.code === "string" && /^[A-Z0-9]{5}$/.test(error.code) ? error.code : "unclassified";
+    console.warn("Community feed read failed", { code });
+    return null;
+  }) : Promise.resolve(null);
+  // Keep the actual feed in the initial HTML for readers without JavaScript.
+  // The editor catalog, activity indicators and optional summary can load independently.
+  const championsRead = user ? championList() : Promise.resolve([]);
+  const [patch, page] = await Promise.all([currentPatch(), pageRead]);
   return (
     <div className={`home-layout ${styles.home}`}>
       {user?.pilotActive && <PilotVisit kind="social"/>}
@@ -91,12 +88,12 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
               : <Link key={value} href={href}>{label}</Link>)}
           </nav>
           <Link className={styles.statsShortcut} href="/player" prefetch={false}>Player Stats</Link>
-          {!user && <Link className={styles.signUp} href={signInHref("/#compose", "signup")}>Create account</Link>}
+          {!user && <Link className={styles.signIn} href={signInHref(requestedSummary ? summaryHref : homeFeedHref(activeTab, before ? params.before : null))}>Sign in</Link>}
           <details className={styles.discover}>
             <summary aria-label="Discover"><span className={styles.magnifier} aria-hidden="true" /><span>Discover</span></summary>
             <div className={styles.discoverContent} id="home-discover" tabIndex={-1}>
               <form action="/search" method="get" role="search" aria-label="Community search" className={styles.search}>
-                <input type="search" name="q" enterKeyHint="search" aria-label="Search the community" placeholder="Search players, champions or posts" maxLength={80} required />
+                <SearchNameFields scope="all" initialQuery="" placeholder="Search players, champions or posts" required/>
                 <button type="submit" aria-label="Search"><span className={styles.magnifier} aria-hidden="true" /></button>
               </form>
               <HomeDiscoveryRail asOf={now.getTime()} activeTab={activeTab} posts={page?.posts ?? []} roomsRead={rooms} interestsRead={interests} patch={patch} viewerId={user?.id ?? null}/>
@@ -104,13 +101,11 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           </details>
         </header>
         <section id="home-feed" tabIndex={-1} className={styles.feed} aria-label="Conversations">
-          <HomeComposer viewerId={user?.id ?? null} patch={patch} champions={champions.map(c => c.id)} viewerIdentity={viewerIdentity}
-            initialKind={params.kind === "build" ? "build" : undefined}/>
-          {(unread || duoInvite) && <nav className={styles.activity} aria-label="New activity">
-            {unread && <Link href="/activity">New replies</Link>}
-            {duoInvite && <Link href="/activity?tab=duos">New duo request</Link>}
-          </nav>}
-          <HomeTimeline user={user} activeTab={activeTab} patch={patch} rooms={rooms} page={page} older={!!before} />
+          <Suspense fallback={<p className="meta" role="status" data-pending-composer>Loading composer…</p>}>
+            <HomeComposePanel user={user} patch={patch} championsRead={championsRead} initialKind={params.kind === "build" ? "build" : undefined}/>
+          </Suspense>
+          {user && available && <Suspense fallback={null}><HomeActivity userId={user.id}/></Suspense>}
+          <HomeTimeline user={user} activeTab={activeTab} patch={patch} rooms={rooms} page={page} older={!!before}/>
         </section>
       </div>
 
@@ -126,7 +121,10 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
             {available && <Suspense fallback={null}><CommunityObjective viewerId={user?.id ?? null}/></Suspense>}
             {available && <Suspense fallback={null}><DailyCallHome viewerId={user?.id ?? null}/></Suspense>}
           </>}
-          {available && requestedSummary && <TonightInThePit summary={tonight} now={now.getTime()}/>}
+          {available && requestedSummary && <Suspense fallback={null}>
+            {tonightInThePit(user?.id ?? null, now.getTime()).catch(() => null).then(summary =>
+              <TonightInThePit summary={summary} now={now.getTime()}/>)}
+          </Suspense>}
           {available && <Suspense fallback={null}><HomeSpotlight today={today} viewerId={user?.id ?? null} patch={patch}/></Suspense>}
           <details className="community-lookup">
             <summary>Look up a player</summary>
@@ -138,6 +136,29 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
       </div>
     </div>
   );
+}
+
+async function HomeComposePanel({ user, patch, championsRead, initialKind }: {
+  user: Awaited<ReturnType<typeof getCurrentUser>>;
+  patch: string;
+  championsRead: ReturnType<typeof championList>;
+  initialKind?: "build";
+}) {
+  const champions = await championsRead;
+  return <HomeComposer viewerId={user?.id ?? null} patch={patch} champions={champions.map(c => c.id)}
+    viewerIdentity={publicAvatarIdentity(user)} initialKind={initialKind}/>;
+}
+
+async function HomeActivity({ userId }: { userId: number }) {
+  const [unread, duoInvite] = await Promise.all([
+    hasUnreadReplies(userId).catch(() => false),
+    hasIncomingDuoRequest(userId).catch(() => false),
+  ]);
+  if (!unread && !duoInvite) return null;
+  return <nav className={styles.activity} aria-label="New activity">
+    {unread && <Link href="/activity">New replies</Link>}
+    {duoInvite && <Link href="/activity?tab=duos">New duo request</Link>}
+  </nav>;
 }
 
 async function HomeTimeline({ user, activeTab, patch, rooms, page, older }: {

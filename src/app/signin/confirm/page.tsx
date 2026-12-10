@@ -5,6 +5,7 @@ import { safeReturnTo, signInHref } from "@/lib/signin-return";
 import { postJson } from "@/lib/client";
 import Link from "next/link";
 import { TERMS_VERSION, isAgeBand } from "@/lib/account-policy";
+import styles from "../signin.module.css";
 import { AgeField, TermsField } from "../declaration";
 
 export default function ConfirmSignIn() {
@@ -79,7 +80,8 @@ export default function ConfirmSignIn() {
       window.location.replace(safeReturnTo(result.data.returnTo));
     } catch(e) { setError(e instanceof Error ? e.message : "Check your connection and try again."); setBusy(false); }
   }
-  return <div className="card" style={{maxWidth:480,margin:"30px auto"}}><h1>Confirm sign-in</h1>
+  const requestHref = returnTo === "/me" ? "/signin" : signInHref(returnTo);
+  return <div className={styles.sheet}><h1>Confirm sign-in</h1>
     {error && <p role="alert" className="notice err">{error}</p>}
     {!error && !info && <p role="status">Checking your link…</p>}
     {retryable && <button className="btn secondary" type="button" onClick={() => {
@@ -93,6 +95,9 @@ export default function ConfirmSignIn() {
       <button className="btn gold" disabled={busy || (info.needsConsent && (!isAgeBand(ageBand) || !accepted))}>{busy ? "Signing in…" : "Sign in to my account"}</button>
     </form>}
     <noscript><p>Enable JavaScript to check and confirm your email link.</p></noscript>
-    <p><Link href={returnTo === "/me" ? "/signin" : signInHref(returnTo)}>Request a fresh link</Link></p>
+    <div className={styles.actions}>
+      <Link href={requestHref}>Request a fresh link</Link>
+      <Link href={requestHref + (requestHref.includes("?") ? "&" : "?") + "method=code"}>Enter a code instead</Link>
+    </div>
   </div>;
 }

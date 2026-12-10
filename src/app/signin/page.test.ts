@@ -33,3 +33,22 @@ it("continues when terms are already current and shows a retry state for session
   session.mockRejectedValueOnce(new Error("fixture unavailable"));
   expect(renderToStaticMarkup(await eligibility())).toContain("Refresh this page to try again.");
 });
+
+it("opens directly to a single code form with OS autofill and an email recovery action", async () => {
+  const html = renderToStaticMarkup(await SignInPage({ searchParams: Promise.resolve({ method: "code", next }) }));
+  expect(html.match(/<form\b/g)).toHaveLength(1);
+  expect(html).toContain("Enter your sign-in code");
+  expect(html).toContain('autoComplete="one-time-code"');
+  expect(html).toContain("Back to email sign-in");
+  expect(html).not.toContain("Email me a sign-in link");
+});
+
+it("keeps explicit signup age gating and the original protected destination", async () => {
+  const html = renderToStaticMarkup(await SignInPage({
+    searchParams: Promise.resolve({ method: "code", mode: "signup", next: "/profile/edit" }),
+  }));
+  expect(html).toContain("Create your account");
+  expect(html).toContain("After sign-in, you’ll return to the profile editor.");
+  expect(html).toContain("Choose your age group");
+  expect(html).not.toContain('autoComplete="one-time-code"');
+});

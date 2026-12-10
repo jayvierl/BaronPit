@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import Form from "next/form";
 import { ChampionGuideLinks, ChampionGuides, DailyBuild } from "@/components/editorial-builds";
 import { BuildsLink } from "@/components/builds-link";
 import { Composer } from "@/components/composer";
@@ -58,6 +59,7 @@ export default async function BuildsPage({ searchParams }: { searchParams: Promi
   const filters = { champion: filteredChampion || undefined, item: itemId, offMeta };
   const browseReturn = readBuildBrowseReturn(params.from);
   const showGuides = !composing && !itemId && !offMeta;
+  const buildsRead = user === undefined ? null : buildFeed(user, filters).catch(() => null);
   const [editionCatalog, saved] = showGuides && champion ? await Promise.all([
     buildCatalog(patch),
     user ? savedGuideIds(user.id, champion.id).catch(() => undefined) : undefined,
@@ -66,7 +68,7 @@ export default async function BuildsPage({ searchParams }: { searchParams: Promi
   if (user === undefined) return <div><h1 className="page-title">{champion ? champion.name + " builds" : "Builds"}</h1>
     {editorial}<p role="status">We couldn’t load your community builds. We couldn’t check your session. Try again shortly.</p><RetryPage/><Link href="/champions">Browse champions</Link></div>;
   const [builds, catalog, candidate] = await Promise.all([
-    buildFeed(user, filters).catch(() => null),
+    buildsRead,
     itemId || guide ? buildCatalog(patch) : null,
     roomRequested && champion ? getRoom(`champ-${champion.id.toLowerCase()}`, user?.id).catch(() => null) : null,
   ]);
@@ -133,7 +135,7 @@ export default async function BuildsPage({ searchParams }: { searchParams: Promi
           </>}
       </section>}
       {itemId && !item && !composing && <p role="status" className="meta">The selected item is unavailable in the catalog.</p>}
-      <form method="get" className={styles.filters} key={collectionHref}>
+      <Form action="/builds" prefetch={false} className={styles.filters} key={collectionHref}>
         {browseReturn && <input type="hidden" name="from" value={browseReturn}/>}
         {itemId && <input type="hidden" name="item" value={itemId}/>}
         <input className="inline" name="champ" aria-label="Filter by champion" list="build-champs" placeholder="Filter by champion…" defaultValue={filteredChampion}/>
@@ -141,7 +143,7 @@ export default async function BuildsPage({ searchParams }: { searchParams: Promi
         <label className={styles.filterCheck}><input type="checkbox" name="offmeta" value="1" defaultChecked={offMeta}/> Off-meta only</label>
         <button type="submit" className="btn small">Filter</button>
         {(filteredChampion || offMeta || itemId) && <Link href={buildsHref({ from: browseReturn })} className="btn small secondary">Clear</Link>}
-      </form>
+      </Form>
       {showGuides && <h2>Community builds</h2>}
       {builds === null ? <p className="notice warn" role="status">Community builds are temporarily unavailable. Try again shortly.</p> : builds.length === 0
         ? <div className={styles.empty}>

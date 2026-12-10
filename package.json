@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "smoke": "node scripts/smoke/run.mjs",
+    "smoke:navigation": "node scripts/smoke/navigation-transitions.mjs && node scripts/smoke/sign-in.mjs",
     "smoke:queue": "node scripts/smoke/signal-sweep.mjs && node scripts/smoke/queue-arcade.mjs",
     "check:release": "node scripts/check-release.mjs"
   },

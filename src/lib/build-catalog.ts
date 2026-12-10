@@ -163,6 +163,11 @@ function exactBuildCatalog(patch: string): Promise<BuildCatalog | null> {
   return read.promise;
 }
 
+/** Synchronous catalog for autocomplete, without starting a patch check. */
+export function storedBuildCatalog(): BuildCatalog {
+  return lastAvailable;
+}
+
 export async function currentBuildCatalog() {
   const patch = await confirmedPatch();
   const catalog = patch ? await exactBuildCatalog(patch) : null;

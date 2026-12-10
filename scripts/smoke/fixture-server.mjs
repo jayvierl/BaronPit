@@ -64,8 +64,12 @@ export async function startFixtureServer({ demo = false, fullChampionCatalog = f
     },
   );
   const mailbox = new Map();
+  const codes = new Map();
   server.on("message", message => {
-    if (message.type === "fixture-mail") mailbox.set(message.to, message.link);
+    if (message.type === "fixture-mail") {
+      mailbox.set(message.to, message.link);
+      codes.set(message.to, message.code);
+    }
   });
   let output = "";
   let startupError;
@@ -86,7 +90,7 @@ export async function startFixtureServer({ demo = false, fullChampionCatalog = f
       if (startupError) throw startupError;
       if (server.exitCode !== null || server.signalCode !== null) throw new Error("Local production server exited");
       if (/Ready in|Ready on/.test(output)) {
-        return { origin, port, session, helperSession, mailbox, stop, output: () => output };
+        return { origin, port, session, helperSession, mailbox, codes, stop, output: () => output };
       }
       await delay(100);
     }

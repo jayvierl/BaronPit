@@ -15,11 +15,11 @@
 }
 .option[aria-selected="true"] { background: var(--field); outline: 1px solid var(--border-strong); outline-offset: -1px; }
 @media (hover: hover) { .option:hover { background: var(--field); } }
-.identity { min-width: 0; display: block; overflow-wrap: anywhere; font-size: .94rem; }
+.identity { flex: 1; min-width: 0; display: block; overflow-wrap: anywhere; font-size: .94rem; }
 .identity strong { font-weight: 600; }
 .identity span, .option small, .message { color: var(--ink-mid); }
 .identity span { font-size: .86em; }
-.option small { text-align: end; font-size: .77rem; }
+.option small { max-width: 48%; text-align: end; font-size: .77rem; }
 .message { margin: 0; padding: .65rem .7rem; font-size: .88rem; }
 
 .identity mark { color: var(--accent-ink); font-weight: 750; background: transparent; }
