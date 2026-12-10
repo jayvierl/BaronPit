@@ -5,7 +5,9 @@ import { getCurrentUser } from "@/lib/auth";
 import { buildFeed, getPost } from "@/lib/social";
 import { validId } from "@/lib/ids";
 import { currentBuildCatalog } from "@/lib/build-catalog";
-import { buildItemId } from "@/lib/build-sharing";
+import roster from "@/lib/champion-catalog.json";
+import { championBuildGuides } from "@/lib/champion-build-guides";
+import { buildItemId, buildsHref } from "@/lib/build-sharing";
 import { examplePaths, pathFromPost } from "@/lib/build-comparison";
 import { BuildCompare } from "@/components/build-compare";
 
@@ -23,14 +25,15 @@ export const dynamic = "force-dynamic";
 export default async function ComparePage({
   searchParams,
 }: {
-  searchParams: Promise<{ build?: string; item?: string }>;
+  searchParams: Promise<{ build?: string; item?: string; champ?: string }>;
 }) {
   const shop = currentBuildCatalog();
-  const [{ build, item }, user] = await Promise.all([searchParams, getCurrentUser()]);
+  const [{ build, item, champ }, user] = await Promise.all([searchParams, getCurrentUser().catch(() => undefined)]);
+  const champion = typeof champ === "string" ? roster.list.find(entry => entry.id.toLowerCase() === champ.toLowerCase()) : undefined;
   const [{ catalog, current }, community, target] = await Promise.all([
     shop,
-    buildFeed(user, {}).catch(() => null),
-    typeof build === "string" && /^[1-9]\d{0,9}$/.test(build) && validId(Number(build))
+    user === undefined ? null : buildFeed(user, champion ? {champion: champion.id} : {}).catch(() => null),
+    user !== undefined && typeof build === "string" && /^[1-9]\d{0,9}$/.test(build) && validId(Number(build))
       ? getPost(Number(build), user).catch(() => null)
       : null,
   ]);
@@ -41,7 +44,13 @@ export default async function ComparePage({
   const keystoneIds = new Set(catalog.runes.filter(rune => rune.slot === 0).map(rune => rune.id));
   const builds = new Map((community ?? []).map((p) => [p.id, p]));
   if (target) builds.set(target.id, target);
+  const guides = champion ? championBuildGuides(champion.id) : [];
+  const editorial = guides.filter(guide => guide.items.every(id => shopIds.has(id))).map(guide => ({
+    key: "guide-" + guide.slug, title: guide.title, rationale: guide.when + " " + guide.tradeoff,
+    items: [...guide.items], runes: [], secondaryTree: "", runeNotes: "",
+  }));
   const choices = [
+    ...editorial,
     ...examplePaths(items, catalog.runes),
     ...Array.from(builds.values()).flatMap((p) => pathFromPost(p, shopIds, keystoneIds) ?? []),
   ];
@@ -68,7 +77,7 @@ export default async function ComparePage({
   });
   return (
     <div>
-      <Link href="/builds">Builds</Link>
+      <Link href={buildsHref({champion: champion?.id})}>{champion ? champion.name + " builds" : "Builds"}</Link>
       <h1 className="page-title">Compare build paths</h1>
       <p>
         Compare shop costs and rune effects. Add a matchup as a note.
@@ -77,6 +86,9 @@ export default async function ComparePage({
         Shop costs and effects from Riot for patch {publicPatch(catalog.patch) ?? "unavailable"}.
         {!current && " Riot’s current shop could not be verified. This comparison uses the last available catalog."}
       </p>
+      {champion && <p>{champion.name} · {editorial.length === guides.length && editorial.length >= 2
+        ? "Compare the two editorial core paths using shop prices below."
+        : "Some editorial paths are unavailable in this shop catalog. Use the item selectors to compare alternatives."}</p>}
       {community === null && (
         <p className="notice">
           Community builds are temporarily unavailable. You can still compare shop items.
@@ -87,7 +99,7 @@ export default async function ComparePage({
         <p className="notice">This build is unavailable for comparison with this shop catalog.</p>
       )}
       <BuildCompare
-        key={`${catalog.patch}/${selectedItem?.id ?? build ?? "default"}`}
+        key={`${catalog.patch}/${champion?.id ?? ""}/${selectedItem?.id ?? build ?? "default"}`}
         choices={choices}
         items={items}
         runes={catalog.runes}

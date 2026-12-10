@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import styles from "./home.module.css";
+import { DailyBuild } from "@/components/editorial-builds";
 import { FollowingStarter } from "@/components/following-starter";
 import { hasIncomingDuoRequest } from "@/lib/duo-activity";
 import { Suspense } from "react";
@@ -41,7 +42,8 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 export default async function HomePage({ searchParams }: { searchParams: Promise<{ tab?: string; before?: string; summary?: string; kind?: string }> }) {
-  const [params,user] = await Promise.all([searchParams,getCurrentUser()]);
+  const [params,user] = await Promise.all([searchParams,getCurrentUser().catch(() => undefined)]);
+  if (user === undefined) return <><DailyBuild day={new Date()} browse/><p role="status">We couldn’t load your community feed. Try again shortly.</p></>;
   const activeTab: HomeFeedTab = params.tab === "following" ? "following" : "everyone";
   const now = new Date();
   const before = readFeedCursor(params.before, activeTab, now.getTime());
@@ -69,6 +71,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     <div className={`home-layout ${styles.home}`}>
       {user?.pilotActive && <PilotVisit kind="social"/>}
       <div className={styles.column}>
+        {activeTab === "everyone" && !before && <DailyBuild day={now} browse/>}
         <ReviewHero platforms={PLATFORMS.map(({id,label}) => ({id,label}))}/>
         <header className={styles.heading}>
           <nav className={styles.feeds} aria-label="Feed selection">

@@ -1,0 +1,24 @@
+.feature, .guides, .quick { color: var(--ink); min-width: 0; }
+.feature {
+  padding: 1rem var(--post-row-inline, 1rem);
+  border-block: 1px solid var(--border);
+  background: linear-gradient(110deg, color-mix(in srgb, var(--accent) 6%, var(--bg)), var(--bg) 76%);
+}
+.kicker, .foot { display: flex; align-items: baseline; flex-wrap: wrap; gap: .25rem .8rem; justify-content: space-between; }
+.kicker h2, .guides h2, .quick h2 { font-size: 1.05rem; line-height: 1.3; margin: 0; }
+.kicker time, .foot small, .sequence { color: var(--ink-soft); font-size: .84rem; }
+.identity { display: flex; align-items: center; gap: .8rem; margin: .75rem 0; }
+.identity > div { min-width: 0; }
+.title { font-size: clamp(1.05rem, 3vw, 1.3rem); font-weight: 680; letter-spacing: -.025em; }
+.sequence { margin: .2rem 0 0; }
+.reason { margin: 0 0 .65rem; }
+.foot a, .compare, .quick a { color: var(--accent-ink); font-size: .9rem; font-weight: 600; padding-block: .35rem; }
+.guides, .quick { margin-block: 1.25rem; }
+.guides > p { margin-block: .25rem .9rem; }
+.path { scroll-margin-top: 5rem; border-top: 1px solid var(--border); padding-block: 1rem; }
+.path h3 { font-size: 1rem; margin: 0; }
+.path p { margin: .4rem 0 0; }
+.path ol { display: flex; align-items: baseline; flex-wrap: wrap; gap: .25rem 1.75rem; padding-left: 1.25rem; margin: .6rem 0; }
+.path li::marker { color: var(--ink-soft); font-size: .82rem; }
+.path a { text-decoration: underline; text-underline-offset: .17em; }
+.quick a { display: inline-block; margin-right: 1rem; }

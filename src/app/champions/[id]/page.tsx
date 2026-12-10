@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ChampionGuideLinks } from "@/components/editorial-builds";
 import { ChampionPortrait } from "@/components/champion-portrait";
 import { championCatalog } from "@/lib/riot";
 import { publicPatch } from "@/lib/patch-notes";
@@ -92,6 +93,7 @@ export default async function ChampionPage({ params }: { params: Promise<{ id: s
       <small className="meta">Riot Data Dragon · Patch {publicPatch(catalog.patch) ?? catalog.patch}</small>
       {rooms.length > 0 && <p><Link href={`/rooms/${rooms[0]}`} prefetch={false}>Visit the {champ.name} room</Link></p>}
     </header>
+    <ChampionGuideLinks id={champ.id} name={champ.name}/>
     <section className="card">
       <h2>About {champ.name}</h2>
       {details?.blurb && <p>{details.blurb}</p>}

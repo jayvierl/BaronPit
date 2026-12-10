@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { championBuildGuides } from "@/lib/champion-build-guides";
 import { buildsHref, buildThreadReturn } from "@/lib/build-sharing";
 import { withSearchReturn } from "@/lib/search-scopes";
 import BuildsPage from "./page";
@@ -19,6 +20,7 @@ vi.mock("@/lib/riot", () => ({
 
 describe("contextual build sharing", () => {
   beforeEach(() => {
+    vi.clearAllMocks();
     fixture.builds.mockResolvedValue([]);
     fixture.user.mockResolvedValue(null);
     fixture.room.mockResolvedValue(null);
@@ -72,6 +74,21 @@ describe("contextual build sharing", () => {
     expect(buildThreadReturn(collection, "Ashe", [1001])).toEqual({ href: collection, label: "Back to builds" });
     expect(buildThreadReturn("/builds?item=bad", "Ashe", [1001])).toBeNull();
     expect(buildThreadReturn("/builds?from=https%3A%2F%2Foutside.invalid", "Ashe", [1001])).toMatchObject({ href: "/builds" });
+  });
+  it("opens the two champion paths together in the comparison editor", async () => {
+    const html = renderToStaticMarkup(await ComparePage({ searchParams: Promise.resolve({ champ: "Kayn" }) }));
+    for (const guide of championBuildGuides("Kayn")) {
+      expect(html).toMatch(new RegExp('value="guide-' + guide.slug + '" selected=""'));
+      expect(html).toContain(guide.title);
+    }
+    expect(fixture.builds).toHaveBeenCalledWith(null, {champion: "Kayn"});
+  });
+  it("serves editorial guides without issuing anonymous community reads when session storage fails", async () => {
+    fixture.user.mockRejectedValueOnce(new Error("Storage unavailable"));
+    const html = renderToStaticMarkup(await BuildsPage({ searchParams: Promise.resolve({ champ: "Ashe" }) }));
+    expect(html).toContain("Build paths for Ashe");
+    expect(html).toContain("We couldn’t load your community builds.");
+    expect(fixture.builds).not.toHaveBeenCalled();
   });
   it("describes comparison data and its optional matchup note accurately", async () => {
     const html = renderToStaticMarkup(await ComparePage({ searchParams: Promise.resolve({ item: "1001" }) }));

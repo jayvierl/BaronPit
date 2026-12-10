@@ -4,7 +4,7 @@ export const APP_TAGLINE = "Never take Baron alone.";
 export const POST_TO_THE_PIT = "Post to the Pit";
 export const SAFETY_CENTER = "Safety Center";
 export const APP_DESCRIPTION =
-  "Talk League of Legends, check player stats and find a partner for ranked Solo/Duo.";
+  "Explore League of Legends champion builds, talk through your matches, and find a ranked duo.";
 
 export const SUPPORT_EMAIL = "support@baronpit.com";
 export const SAFETY_EMAIL = "safety@baronpit.com";

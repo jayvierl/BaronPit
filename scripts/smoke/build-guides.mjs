@@ -1,0 +1,79 @@
+import assert from "node:assert/strict";
+
+const guideLink = /href="(\/builds\?champ=[A-Za-z][A-Za-z0-9]*#guide-[a-z0-9-]+)"/;
+const guideAnchor = /\bid="guide-[a-z0-9-]+"/;
+const buildOfTheDay = /Build of the day/i;
+
+function dailyDestination(html, page) {
+  const section = html.match(/<section\b[^>]*aria-label="Build of the day"[^>]*>([\s\S]*?)<\/section>/)?.[1];
+  assert.ok(section, `${page} renders the daily-build section`);
+  const href = section.match(guideLink)?.[1];
+  assert.ok(href, `${page} links to the daily build's champion and stable guide anchor`);
+  return new URL(href, "https://baronpit.example");
+}
+
+export async function checkBuildGuides(journey) {
+  const home = await journey("/", { html: true });
+  const builds = await journey("/builds", { html: true });
+  const daily = dailyDestination(home, "Home");
+  assert.equal(dailyDestination(builds, "Builds").href, daily.href);
+  await journey(daily.pathname + daily.search, { includes: [`id="${daily.hash.slice(1)}"`] });
+
+  const kaynBuilds = await journey("/builds?champ=Kayn", { html: true });
+  assert.match(kaynBuilds, /<h1[^>]*>Kayn builds<\/h1>/);
+  const guides = [...kaynBuilds.matchAll(/<article\b[^>]*id="(guide-[a-z0-9-]+)"[^>]*>([\s\S]*?)<\/article>/g)];
+  const guideIds = [];
+  const itemLinks = new Set();
+  for (const form of ["Rhaast", "Shadow Assassin"]) {
+    const guide = guides.find(([, , body]) => body.match(/<h3[^>]*>([^<]+)<\/h3>/)?.[1].includes(form));
+    assert.ok(guide, `${form} has a separately linkable guide`);
+    const [, id, body] = guide;
+    guideIds.push(id);
+    assert.match(body, /aria-label="Core item order"/);
+    assert.match(body, /Trade-off/);
+    const item = body.match(/href="(\/items\/\d+)"/)?.[1];
+    assert.ok(item, `${form} links to item details`);
+    itemLinks.add(item);
+  }
+  assert.equal(new Set(guideIds).size, 2, "Kayn forms have distinct anchors");
+  for (const item of itemLinks) await journey(item, { includes: ["See builds with this item"] });
+  await journey("/builds/compare?champ=Kayn", { includes: ["Rhaast", "Shadow Assassin"] });
+
+  const champion = await journey("/champions/Kayn", { html: true });
+  assert.match(champion, /<h1[^>]*>Kayn<\/h1>/);
+  const championLinks = champion.match(/<nav\b[^>]*aria-label="Kayn build paths"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
+  assert.ok(championLinks, "The champion page groups the two form paths");
+  for (const id of guideIds) assert.ok(championLinks.includes(`href="/builds?champ=Kayn#${id}"`), `Kayn links to ${id}`);
+
+  const offMetaBoots = "Fixture Kayn: try early movement when crossing the river.";
+  const standardBoots = "Fixture Kayn: return to lanes sooner after the first recall.";
+  const offMetaSword = "Fixture Kayn: consider a sword when you can clear uninterrupted.";
+  const posted = [];
+  try {
+    for (const [body, itemId, offMeta] of [[offMetaBoots, 1001, true], [standardBoots, 1001, false], [offMetaSword, 1036, true]]) {
+      const result = await journey("/api/social/post", {
+        method: "POST", session: true, body: { kind: "build", body, data: { champion: "Kayn", items: [itemId], offMeta } },
+        includes: ['"status":"visible"'],
+      });
+      assert.equal(result.ok, true);
+      assert.ok(Number.isSafeInteger(result.postId));
+      posted.push(result.postId);
+    }
+
+    for (const [suffix, includes, excludes] of [
+      ["&item=1001", [offMetaBoots, standardBoots], [offMetaSword]],
+      ["&offmeta=1", [offMetaBoots, offMetaSword], [standardBoots]],
+      ["&compose=1", [offMetaBoots, standardBoots, offMetaSword, "Build reasoning", "Publish build"], []],
+      ["&item=1001&offmeta=1&compose=1", [offMetaBoots, "Boots", "Build reasoning"], [standardBoots, offMetaSword]],
+    ]) {
+      const path = "/builds?champ=Kayn" + suffix;
+      const html = await journey(path, { html: true, session: true, includes, excludes });
+      assert.doesNotMatch(html, guideAnchor, `${path} stays focused on community builds`);
+      assert.doesNotMatch(html, buildOfTheDay, `${path} skips the daily feature`);
+    }
+  } finally {
+    for (const id of posted) {
+      await journey("/api/social/withdraw", { method: "POST", session: true, body: { kind: "post", id } });
+    }
+  }
+}
