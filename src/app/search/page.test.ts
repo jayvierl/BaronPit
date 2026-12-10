@@ -1,18 +1,25 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { searchHref, withSearchReturn } from "@/lib/search-scopes";
 import type { PostView } from "@/lib/post-types";
 import PostPage from "../post/[id]/page";
 import SearchPage from "./page";
 
-const fixture = vi.hoisted(() => ({ post: vi.fn() }));
-vi.mock("@/lib/auth", () => ({ getCurrentUser: async () => null }));
+const fixture = vi.hoisted(() => ({ post: vi.fn(), user: vi.fn(), community: vi.fn(), catalog: vi.fn() }));
+vi.mock("@/lib/auth", () => ({ getCurrentUser: fixture.user }));
 vi.mock("@/lib/riot", () => ({ currentPatch: async () => "16.23.1" }));
-vi.mock("@/lib/social", () => ({
-  searchAll: async () => ({ users: [], players: [], rooms: [], posts: [fixture.post()] }),
-  getPost: async () => fixture.post(),
-}));
+vi.mock("@/lib/social", () => ({ getPost: async () => fixture.post() }));
+vi.mock("@/lib/community-search", () => ({ searchAll: fixture.community }));
+vi.mock("@/lib/game-search", () => ({ searchGameData: fixture.catalog }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({}), usePathname: () => "/search" }));
+
+const emptyCommunity = { users: [], players: [], rooms: [], posts: [], unavailable: [] };
+beforeEach(() => {
+  fixture.user.mockReset().mockResolvedValue(null);
+  fixture.community.mockReset().mockImplementation(async () => ({ ...emptyCommunity, posts: [fixture.post()] }));
+  fixture.catalog.mockReset().mockResolvedValue({ championPatch: "16.23.1", itemPatch: "16.23.1", items: [],
+    champions: [{ id: "Ashe", name: "Ashe", tags: ["Marksman"], hasRoom: false }] });
+});
 
 it.each(["all", "players", "people", "league", "builds", "posts", "rooms"])(
   "renders the native %s search with name suggestions only in identity scopes", async scope => {
@@ -61,4 +68,37 @@ it("opens a tagged discovery thread with readable champion and item links", asyn
   expect(thread).toContain('aria-label="Infinity Edge, item"');
   expect(thread).toContain('href="/items/3031"');
   expect(thread).not.toMatch(/\[\[[ci]:/);
+});
+
+it("keeps champion and profile results visible when only one community category fails", async () => {
+  fixture.community.mockResolvedValue({ ...emptyCommunity, unavailable: ["posts"], users: [{ id: 27, name: "Ashe fan", hue: 30 }] });
+  const html = renderToStaticMarkup(await SearchPage({ searchParams: Promise.resolve({ q: "Ashe" }) }));
+  expect(html).toContain('href="/champions?q=Ashe&amp;from=%2Fsearch%3Fq%3DAshe"');
+  expect(html).toContain('href="/u/27?from=%2Fsearch%3Fq%3DAshe"');
+  expect(html).toContain("Post search is temporarily unavailable.");
+  expect(html).toContain('href="/search?q=Ashe">Try again');
+  expect(html).not.toContain("No matches");
+});
+
+it("does not substitute guest social results when session storage fails, and skips auth for Game data", async () => {
+  fixture.user.mockRejectedValue(new Error("Session storage is unavailable"));
+  const all = renderToStaticMarkup(await SearchPage({ searchParams: Promise.resolve({ q: "Ashe" }) }));
+  expect(all).toContain("Community results are temporarily unavailable.");
+  expect(all).toContain("Catalog");
+  expect(fixture.community).not.toHaveBeenCalled();
+
+  fixture.user.mockClear();
+  const league = renderToStaticMarkup(await SearchPage({ searchParams: Promise.resolve({ scope: "league", q: "Ashe" }) }));
+  expect(league).toContain("Catalog");
+  expect(league).not.toContain("temporarily unavailable");
+  expect(fixture.user).not.toHaveBeenCalled();
+});
+
+it.each([["posts", "Post"], ["rooms", "Room"]])("scopes unavailable %s feedback and preserves the retry filters", async (scope, label) => {
+  fixture.community.mockResolvedValue({ ...emptyCommunity, unavailable: [scope] });
+  const html = renderToStaticMarkup(await SearchPage({ searchParams: Promise.resolve({ q: "Ashe", scope, region: "euw1" }) }));
+  expect(html).toContain(`${label} search is temporarily unavailable.`);
+  expect(html).toContain(`href="/search?scope=${scope}&amp;q=Ashe&amp;region=euw1">Try again`);
+  expect(html).not.toContain("No matches");
+  expect(fixture.catalog).not.toHaveBeenCalled();
 });

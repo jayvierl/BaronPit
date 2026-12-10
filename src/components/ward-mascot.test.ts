@@ -14,12 +14,13 @@ it("keeps empty states to the description and one action with a 72-pixel mascot"
   expect(html.match(/<a\b/g)).toHaveLength(1);
 });
 
-it("uses the compact crop and gives missing or failed pages one home action", () => {
+it("offers home for missing pages and retries the current route for render failures", () => {
   expect(renderToStaticMarkup(createElement(WardMascot, { size: 36, compact: true }))).toContain('/mascot-avatar.png');
-  for (const element of [createElement(MissingPage), createElement(PageError, { reset() {} })]) {
-    const html = renderToStaticMarkup(element);
-    expect(html).toContain('data-page-unavailable="true"');
-    expect(html).toContain("The pit is quiet here.</h1>");
-    expect(html.match(/<a\b[^>]*>/g)).toEqual(['<a href="/">']);
-  }
+  const missing = renderToStaticMarkup(createElement(MissingPage));
+  expect(missing).toContain("The pit is quiet here.</h1>");
+  expect(missing).toContain('<a href="/">Return home</a>');
+
+  const failed = renderToStaticMarkup(createElement(PageError, { retry() {} }));
+  expect(failed).toContain("This page couldn’t load.</h1>");
+  expect(failed).toContain("Try again</button>");
 });

@@ -16,6 +16,10 @@ export function searchScope(value: unknown): SearchScope {
   return searchScopes.find(scope => scope.id === value)?.id ?? "all";
 }
 
+export function searchTerm(value: unknown): string {
+  return typeof value === "string" ? value.replace(/\p{Cc}/gu, " ").trim().slice(0, 80) : "";
+}
+
 export function isExactRiotId(value: string): boolean {
   const [name, tag, extra] = value.trim().split("#");
   if (!tag || extra !== undefined) return false;
@@ -38,7 +42,7 @@ export function readSearchReturn(value: unknown): string | undefined {
   if (typeof value !== "string" || !value.startsWith("/search?") || value.length > 1200) return undefined;
   const params = new URLSearchParams(value.slice("/search?".length));
   const region = params.get("region") ?? "";
-  return searchHref(searchScope(params.get("scope")), (params.get("q") ?? "").trim().slice(0, 80),
+  return searchHref(searchScope(params.get("scope")), searchTerm(params.get("q")),
     isPlatform(region) ? region : undefined, true);
 }
 

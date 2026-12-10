@@ -5,6 +5,7 @@ import { BuildsLink } from "@/components/builds-link";
 import { Composer } from "@/components/composer";
 import { GuestPostDraft } from "@/components/guest-draft";
 import { PostCard } from "@/components/post-card";
+import { RetryPage } from "@/components/page-recovery";
 import { getCurrentUser } from "@/lib/auth";
 import { publicAvatarIdentity } from "@/lib/author-identity";
 import { buildCatalog } from "@/lib/build-catalog";
@@ -47,7 +48,7 @@ export default async function BuildsPage({ searchParams }: { searchParams: Promi
   const showGuides = !composing && !itemId && !offMeta;
   const editorial = showGuides && (champion ? <ChampionGuides id={champion.id} name={champion.name}/> : !lookup && <DailyBuild day={new Date()}/>);
   if (user === undefined) return <div><h1 className="page-title">{champion ? champion.name + " builds" : "Builds"}</h1>
-    {editorial}<p role="status">We couldn’t load your community builds. Try again shortly.</p><Link href="/champions">Browse champions</Link></div>;
+    {editorial}<p role="status">We couldn’t load your community builds. We couldn’t check your session. Try again shortly.</p><RetryPage/><Link href="/champions">Browse champions</Link></div>;
   const [builds, catalog, candidate] = await Promise.all([
     buildFeed(user, filters).catch(() => null),
     itemId || guide ? buildCatalog(patch) : null,

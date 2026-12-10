@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { SessionRecovery } from "@/components/page-recovery";
 import { getCurrentUser } from "@/lib/auth";
 import { featuredRooms, listRooms } from "@/lib/rooms";
 import { currentPatch } from "@/lib/riot";
@@ -23,7 +24,8 @@ export const metadata: Metadata = {
 };
 
 export default async function RoomsPage({searchParams}: {searchParams: Promise<{q?: string; limit?: string}>}) {
-  const [user, patch, params] = await Promise.all([getCurrentUser(), currentPatch(), searchParams]);
+  const [user, patch, params] = await Promise.all([getCurrentUser().catch(() => undefined), currentPatch(), searchParams]);
+  if (user === undefined) return <SessionRecovery title="Rooms"/>;
   const asOf = new Date();
   const rooms = await listRooms(user?.id).catch(() => null);
   if (rooms === null) return <div className="empty"><h1>Rooms</h1><p>The room directory is temporarily unavailable. Please try again shortly.</p></div>;

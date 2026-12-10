@@ -9,7 +9,7 @@ import { fixturePhotoEnv } from "./photo-scanner.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 
-export async function startFixtureServer({ demo = false, fullChampionCatalog = false } = {}) {
+export async function startFixtureServer({ demo = false, fullChampionCatalog = false, storageOffline = false } = {}) {
   await access(new URL("../../.next/BUILD_ID", import.meta.url)).catch(() => {
     throw new Error("Run npm run build before starting the local fixture.");
   });
@@ -37,6 +37,7 @@ export async function startFixtureServer({ demo = false, fullChampionCatalog = f
         NEXT_TELEMETRY_DISABLED: "1",
         DATABASE_URL: "postgresql://fixture:fixture@ep-fixture.invalid/ward_smoke",
         SMOKE_ORIGIN: origin,
+        SMOKE_STORAGE_OFFLINE: storageOffline ? "1" : "",
         SMOKE_SESSION: session,
         SMOKE_HELPER_SESSION: helperSession,
         SMOKE_MATCH_DISCUSSION: demo ? "1" : "",
