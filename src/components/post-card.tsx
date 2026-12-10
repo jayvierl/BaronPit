@@ -304,7 +304,7 @@ export function PostCard({
           </a>
         )}
         {visible && !threadPage && (post.kind === "build" || matchContext || post.isQuestion || post.lastReplyId) && <div className={styles.discussionLinks}>
-          {post.kind === "build" && <Link href={threadHref} prefetch={false}>Discuss this build →</Link>}
+          {post.kind === "build" && <Link href={threadHref} prefetch={false}>{d.swap ? "Discuss this swap" : "Discuss this build"} →</Link>}
           {matchContext && !post.isQuestion && <Link href={threadHref} prefetch={false}>View discussion →</Link>}
           {post.isQuestion && <Link href={threadHref} prefetch={false}>Discuss this decision →</Link>}
           {post.lastReplyId && post.lastReplyAt && <Link href={`${threadHref}#reply-${post.lastReplyId}`} prefetch={false}>Latest player reply{" "}

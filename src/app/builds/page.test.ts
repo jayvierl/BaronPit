@@ -15,7 +15,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
 vi.mock("@/lib/riot", () => ({
   currentPatch: async () => "16.23.1",
   confirmedPatch: async () => "16.23.1",
-  championList: async () => [{ id: "Ashe", name: "Ashe" }, { id: "Nami", name: "Nami" }],
+  championList: async () => [{ id: "Ashe", name: "Ashe" }, { id: "Nami", name: "Nami" }, { id: "Kayn", name: "Kayn" }],
 }));
 
 describe("contextual build sharing", () => {
@@ -39,6 +39,30 @@ describe("contextual build sharing", () => {
   it("rejects an unavailable room rather than opening a composer in a different audience", async () => {
     const html = renderToStaticMarkup(await BuildsPage({ searchParams: Promise.resolve({ champ: "ashe", compose: "1", room: "1" }) }));
     expect(html).toContain("This champion room is unavailable");
+    expect(html).not.toContain("<textarea");
+  });
+  it("keeps the exact public item swap guide through sign-in and explains the draft", async () => {
+    const html = renderToStaticMarkup(await BuildsPage({ searchParams: Promise.resolve({ champ: "Kayn", compose: "1", swap: "kayn-rhaast" }) }));
+    expect(html).toContain("Propose an item swap");
+    expect(html).toContain("Black Cleaver");
+    expect(html).toContain("Spear of Shojin");
+    expect(html).toContain('href="/builds?champ=Kayn#guide-kayn-rhaast"');
+    expect(html).toContain('aria-label="Swap reasoning"');
+    const signIn = html.match(/href="(\/signin\?next=[^"]+)"/)?.[1];
+    expect(new URL(signIn!, "https://fixture.invalid").searchParams.get("next"))
+      .toBe("/builds?champ=Kayn&compose=1&swap=kayn-rhaast#compose");
+  });
+  it("opens the signed-in swap editor with one original choice and a replacement search", async () => {
+    fixture.user.mockResolvedValue({ id: 7, displayName: "River", avatarHue: 42 });
+    const html = renderToStaticMarkup(await BuildsPage({ searchParams: Promise.resolve({ champ: "Kayn", compose: "1", swap: "kayn-shadow-assassin" }) }));
+    for (const text of ["Item to replace", "Search replacement items", "Swap reasoning", "Publish swap", "Bastionbreaker"]) expect(html).toContain(text);
+    expect(html.match(/>Propose an item swap</g)).toHaveLength(1);
+    expect(html).not.toContain("Keystone");
+    expect(html).not.toContain("Build paths for Kayn");
+  });
+  it("does not fall back to an unrelated build composer when the swap guide is invalid", async () => {
+    const html = renderToStaticMarkup(await BuildsPage({ searchParams: Promise.resolve({ champ: "Ashe", compose: "1", swap: "kayn-rhaast" }) }));
+    expect(html).toContain("This guide is unavailable for an item swap.");
     expect(html).not.toContain("<textarea");
   });
   it("seeds an existing item from its detail page and keeps the filtered collection useful", async () => {

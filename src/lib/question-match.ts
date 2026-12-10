@@ -1,14 +1,10 @@
 import { HIDDEN_AUTHORS } from "./community-queries";
 import { dbAvailable, queryRows } from "./db";
 import { parseMatchSelection, projectMatchContext, type MatchContext, type MatchSelection } from "./match-context";
-import { matchObservedMs } from "./match-observation";
+import { MATCH_SOURCE_MAX_AGE_MS, matchObservedMs } from "./match-observation";
 import { publicPatch } from "./patch-notes";
 import { splitRiotId } from "./platforms";
 import { teamBaronFields, type MatchSummary } from "./pure";
-
-// A completed game result is immutable. Allow time to draft and use email
-// sign-in, while requiring that Riot refreshed the bounded source within a day.
-const MATCH_SOURCE_MAX_AGE_MS = 24 * 60 * 60_000;
 
 export type QuestionMatchPreview = MatchContext & { items: number[] };
 export type ResolvedQuestionMatch = { sourcePuuid: string; preview: QuestionMatchPreview; baron: ReturnType<typeof teamBaronFields> };

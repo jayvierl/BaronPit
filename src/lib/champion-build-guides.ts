@@ -6,6 +6,9 @@ export type BuildGuide = {
   tradeoff: string;
 };
 
+// Riot Data Dragon edition used to review the editorial paths and swaps.
+export const GUIDE_VERSION = "16.24.1";
+
 function path(slug: string, title: string, items: readonly number[], when: string, tradeoff: string): BuildGuide {
   return Object.freeze({ slug, title, items: Object.freeze(items), when, tradeoff });
 }

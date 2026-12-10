@@ -2,19 +2,25 @@ import { validId } from "./ids";
 import { readChampionDirectoryReturn } from "./champion-navigation";
 import { readSearchReturn, withSearchReturn } from "./search-scopes";
 import type { BuildCatalog } from "./build-catalog";
+import { buildGuideSlug } from "./build-swap";
 
-type BuildsFilter = { champion?: string; item?: number; offMeta?: boolean; compose?: boolean; room?: boolean; from?: string };
+type BuildsFilter = { champion?: string; item?: number; offMeta?: boolean; compose?: boolean; room?: boolean; from?: string; swap?: string };
 export type BuildKeystone = { id: number; name: string };
 
-export function buildsHref({ champion, item, offMeta, compose, room, from }: BuildsFilter = {}) {
+export function buildsHref({ champion, item, offMeta, compose, room, from, swap }: BuildsFilter = {}) {
   const query = new URLSearchParams();
   if (champion) query.set("champ", champion);
   if (validId(item)) query.set("item", String(item));
   if (offMeta) query.set("offmeta", "1");
   if (compose) query.set("compose", "1");
   if (room && champion && compose) query.set("room", "1");
+  if (champion && compose && buildGuideSlug(swap)) query.set("swap", swap);
   if (from) query.set("from", from);
   return `/builds${query.size ? `?${query}` : ""}${compose ? "#compose" : ""}`;
+}
+
+export function buildGuideHref(champion: string, slug: string) {
+  return buildsHref({ champion }) + "#guide-" + slug;
 }
 
 export function readBuildBrowseReturn(value: unknown) {

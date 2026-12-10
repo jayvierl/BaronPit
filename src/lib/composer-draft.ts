@@ -7,11 +7,12 @@ export type PostKind = "text" | "build" | "poll" | "clip";
 export const emptyPostDraft = {
   kind: "text" as PostKind, body: "", champion: "", items: [] as number[], itemQuery: "", runes: "",
   keystoneId: null as number | null, offMeta: false, options: ["", ""], baronCall: false, clipUrl: "", submissionId: null as string | null,
+  swapOriginalId: null as number | null, swapReplacementId: null as number | null,
 };
 export type PostDraft = typeof emptyPostDraft;
 export function hasPostDraft(draft: PostDraft) {
   return Boolean(draft.body || draft.champion || draft.items.length || draft.itemQuery || draft.runes || draft.keystoneId ||
-    draft.offMeta || draft.options.some(Boolean) || draft.baronCall || draft.clipUrl || draft.kind !== "text");
+    draft.offMeta || draft.options.some(Boolean) || draft.baronCall || draft.clipUrl || draft.swapOriginalId || draft.swapReplacementId || draft.kind !== "text");
 }
 
 /** Also accepts the older, text-only draft handed off by the signed-out composer. */
@@ -25,6 +26,8 @@ export function readPostDraft(input: Record<string, unknown>): PostDraft {
     body: text("body",2000), champion: text("champion",100), itemQuery: text("itemQuery",120),
     items: Array.isArray(input.items) ? input.items.filter(validId).slice(0,6) : [],
     runes: text("runes",240), keystoneId: validId(input.keystoneId) ? input.keystoneId : null,
+    swapOriginalId: validId(input.swapOriginalId) ? input.swapOriginalId : null,
+    swapReplacementId: validId(input.swapReplacementId) ? input.swapReplacementId : null,
     clipUrl: text("clipUrl",2048), options, offMeta: input.offMeta === true,
     baronCall: input.baronCall === true, submissionId: validSubmissionId(input.submissionId) ? input.submissionId : null,
   };

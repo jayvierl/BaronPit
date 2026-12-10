@@ -128,6 +128,13 @@
 }
 .attachmentHeading { display: flex; align-items: center; flex-wrap: wrap; gap: .62rem; }
 .attachmentHeading > div { min-width: 0; overflow-wrap: anywhere; }
+.buildSwap { margin-block: .65rem .45rem; }
+.buildSwap p { margin: 0 0 .25rem; }
+.swapItems { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr)); gap: .5rem; margin: 0; }
+.swapItems > div { min-width: 0; padding: .42rem .5rem; border-radius: .45rem; background: var(--field); }
+.swapItems dt { color: var(--ink-mid); font-size: .76rem; }
+.swapItems dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.swapItems a { text-decoration: underline; text-underline-offset: .13em; }
 .reconfirm { margin-inline-start: .36rem; font-size: .82rem; }
 .runes { color: var(--ink-mid); font-size: .82rem; overflow-wrap: anywhere; }
 .discussionLinks { display:flex; flex-wrap:wrap; gap:.28rem .8rem; margin:.35rem 0; font-size:.82rem; }

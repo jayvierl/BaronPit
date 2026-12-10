@@ -22,3 +22,5 @@
 .path li::marker { color: var(--ink-soft); font-size: .82rem; }
 .path a { text-decoration: underline; text-underline-offset: .17em; }
 .quick a { display: inline-block; margin-right: 1rem; }
+
+.actions { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; margin-top: .75rem; }

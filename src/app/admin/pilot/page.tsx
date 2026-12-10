@@ -1,4 +1,5 @@
 import { DuoEveningTotals } from "@/components/duo-evening";
+import { buildReturnMetric } from "@/lib/build-trials";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getCurrentUser, isAdmin, isBanned } from "@/lib/auth";
@@ -26,7 +27,7 @@ export default async function AdminPilotPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/signin?next=%2Fadmin%2Fpilot");
   if (!isAdmin(user.email) || isBanned(user)) notFound();
-  const [data, feature, discussions] = await Promise.all([pilotDashboard().catch(() => null), featuredResults().catch(() => null), matchDiscussionMetrics().catch(() => null)]);
+  const [data, feature, discussions, buildReturns] = await Promise.all([pilotDashboard().catch(() => null), featuredResults().catch(() => null), matchDiscussionMetrics().catch(() => null), buildReturnMetric().catch(() => null)]);
   if (!data)
     return (
       <div>
@@ -48,6 +49,7 @@ export default async function AdminPilotPage() {
           Results will appear as members participate.
         </p>
       )}
+      <section className="card"><h2>Saved build follow-up</h2><p>{buildReturns ? fraction(buildReturns.returned,buildReturns.eligible) : "Measurement unavailable."}</p><small>Players who kept a save for seven days and returned on a later UTC day within that week to attach a match or write a note. Fixture accounts are excluded.</small></section>
       <QueuePilotResults />
       <DuoEveningTotals />
       <DuoPilotResults />

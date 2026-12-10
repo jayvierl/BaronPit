@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { buildKeystone, buildsHref } from "@/lib/build-sharing";
+import { buildGuideHref, buildKeystone, buildsHref } from "@/lib/build-sharing";
+import { readBuildSwap } from "@/lib/build-swap";
 import { publicPatch } from "@/lib/patch-notes";
 import type { PostView } from "@/lib/post-types";
 import { samePatch } from "@/lib/pure";
@@ -24,17 +25,18 @@ export function BuildAttachment({ post, patch, canReconfirm }: { post: PostView;
   const champion = typeof data.champion === "string" ? data.champion : null;
   const keystone = buildKeystone(data.keystone);
   const notes = typeof data.runes === "string" ? data.runes : "";
+  const swap = readBuildSwap(data.swap, data.items);
   const compareHref = `/builds/compare?build=${post.id}`;
 
   return <div className={styles.buildAttachment}>
     <div className={styles.attachmentHeading}>
       {champion && <ChampionPortrait compact id={champion} patch={patch} size={36}/>}
       <div>
-        <strong>{champion ? `${champion} build` : "Community build"}</strong>
+        <strong>{champion ? `${champion} ${swap ? "item swap" : "build"}` : "Community build"}</strong>
         <div className="meta">{buildPatch ? `Patch ${buildPatch}` : "Patch unavailable"}
           {data.offMeta === true && <> · <span className="offmeta">Off-meta</span></>}
           {stale && <> · <span className="stale-tag">Unconfirmed for patch {currentPatch}</span>
-            {canReconfirm && <button type="button" className={`text-btn ${styles.reconfirm}`} disabled={action.busy}
+            {canReconfirm && !swap && <button type="button" className={`text-btn ${styles.reconfirm}`} disabled={action.busy}
               onClick={async () => {
                 const result = await action.send("/api/social/builds/reconfirm", { postId: post.id });
                 if (typeof result?.patch === "string") { setConfirmed(publicPatch(result.patch)); router.refresh(); }
@@ -43,13 +45,21 @@ export function BuildAttachment({ post, patch, canReconfirm }: { post: PostView;
         </div>
       </div>
     </div>
+    {swap && <section aria-label="Item swap" className={styles.buildSwap}>
+      <p className="meta">{swap.guideTitle}</p>
+      <dl className={styles.swapItems}>
+        <div><dt>Original item</dt><dd><Link href={`/items/${swap.original.id}`} prefetch={false}>{swap.original.name}</Link></dd></div>
+        <div><dt>Replacement</dt><dd><Link href={`/items/${swap.replacement.id}`} prefetch={false}>{swap.replacement.name}</Link></dd></div>
+      </dl>
+    </section>}
     <ItemIcons ids={Array.isArray(data.items) ? data.items : []} patch={post.itemPatch ?? patch} details={post.itemDetails}/>
     {itemPatch && itemPatch !== buildPatch && post.itemDetails?.length ? <p className="meta">Item details use Riot catalog patch {itemPatch}.</p> : null}
     {keystone && <div className={styles.runes}>Keystone · {keystone.name}</div>}
     {notes && <div className={styles.runes}>Rune notes · {notes}</div>}
     {post.status === "visible" && <div className={styles.discussionLinks}>
       <Link href={compareHref} prefetch={false}>Compare this build</Link>
-      {champion && <Link href={buildsHref({ champion })} prefetch={false}>More {champion} builds</Link>}
+      {champion && (swap ? <Link href={buildGuideHref(champion, swap.guideSlug)} prefetch={false}>View current guide</Link>
+        : <Link href={buildsHref({ champion })} prefetch={false}>More {champion} builds</Link>)}
     </div>}
     <ActionFeedback error={action.error}/>
   </div>;

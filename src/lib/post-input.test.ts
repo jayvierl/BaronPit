@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, afterEach } from "vitest";
+import { describe, expect, it, vi, afterEach, beforeEach } from "vitest";
 const riot = vi.hoisted(() => ({championCatalog:vi.fn(),confirmedPatch:vi.fn(),getCachedPlayer:vi.fn()}));
 const match = vi.hoisted(() => ({ resolveQuestionMatch: vi.fn() }));
 vi.mock("./riot", () => riot);
@@ -58,5 +58,60 @@ describe("public post payloads", () => {
   it("does not assign motion to an incomplete match record", async () => {
     match.resolveQuestionMatch.mockResolvedValue(null);
     expect(await preparePost({kind:"card",body:"Last match",data:{puuid:"player",matchId:"NA1_1",motion:"victory"}})).toMatchObject({ok:false});
+  });
+});
+
+describe("public guide item swaps", () => {
+  const guideSwap = { guideSlug: "kayn-rhaast", originalId: 3071, replacementId: 1001 };
+  const draft = { kind: "build" as const, body: "Early Boots help me catch up to ranged targets." };
+  const loadout = { champion: "Kayn", items: [1001, 3161], patch: "16.23.1" };
+
+  beforeEach(() => {
+    riot.confirmedPatch.mockResolvedValue(loadout.patch);
+    riot.championCatalog.mockResolvedValue({ current: true, patch: loadout.patch, list: [
+      { name: "Kayn", id: "Kayn" }, { name: "Ashe", id: "Ashe" },
+    ] });
+  });
+
+  it("keeps one slot replacement and derives the persisted guide and item names on the server", async () => {
+    const result = await preparePost({ ...draft, data: { ...loadout, offMeta: true, swap: {
+      ...guideSwap, guideTitle: "Client title", original: { id: 3071, name: "Client name" },
+      replacement: { id: 1001, name: "Other client name" }, privateNote: "Do not persist",
+    } } });
+    expect(result).toMatchObject({ ok: true, fields: [draft.body, ""], data: { ...loadout, offMeta: true } });
+    expect(result.ok && result.data.swap).toEqual({
+      guideSlug: "kayn-rhaast", guideTitle: "Rhaast · Fight through the frontline",
+      original: { id: 3071, name: "Black Cleaver" }, replacement: { id: 1001, name: "Boots" },
+    });
+  });
+
+  it.each([
+    { name: "another champion's guide", changes: { champion: "Ashe" } },
+    { name: "an unknown guide", changes: { swap: { ...guideSwap, guideSlug: "missing-guide" } } },
+    { name: "the other Kayn form", changes: { swap: { ...guideSwap, guideSlug: "kayn-shadow-assassin" } } },
+    { name: "an original item outside the guide", changes: { swap: { ...guideSwap, originalId: 3142 } } },
+    { name: "reordering", changes: { items: [3161, 1001] } },
+    { name: "a second replacement", changes: { items: [1001, 1036] } },
+    { name: "an extra slot", changes: { items: [1001, 3161, 1036] } },
+    { name: "a no-op replacement", changes: { items: [3071, 3161], swap: { ...guideSwap, replacementId: 3071 } } },
+    { name: "an item already in the guide", changes: { items: [3161, 3161], swap: { ...guideSwap, replacementId: 3161 } } },
+    { name: "an unknown shop item", changes: { items: [99999, 3161], swap: { ...guideSwap, replacementId: 99999 } } },
+    { name: "a catalog item not sold in the shop", changes: { items: [1104, 3161], swap: { ...guideSwap, replacementId: 1104 } } },
+    { name: "a mode-variant shop item", changes: { items: [323075, 3161], swap: { ...guideSwap, replacementId: 323075 } } },
+    { name: "an extra keystone", changes: { keystoneId: 8465 } },
+    { name: "extra rune notes", changes: { runes: "Take Guardian too" } },
+    { name: "malformed swap metadata", changes: { swap: [] } },
+  ])("rejects $name", async ({ changes }) => {
+    const result = await preparePost({ ...draft, data: { ...loadout, swap: guideSwap, ...changes } });
+    expect(result).toMatchObject({ ok: false });
+  });
+
+  it("rejects swaps sent from a stale patch and still accepts ordinary builds with runes", async () => {
+    const stale = await preparePost({ ...draft, data: { ...loadout, patch: "16.22.1", swap: guideSwap } });
+    expect(stale).toMatchObject({ ok: false, error: expect.stringContaining("The patch changed") });
+    const standard = await preparePost({ ...draft, data: { ...loadout, keystoneId: 8465, runes: "Guardian when peeling" } });
+    expect(standard.ok && standard.data).toEqual({
+      ...loadout, offMeta: false, keystone: { id: 8465, name: "Guardian" }, runes: "Guardian when peeling",
+    });
   });
 });

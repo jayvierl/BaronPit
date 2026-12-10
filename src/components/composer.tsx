@@ -7,10 +7,12 @@ import { clearTabDrafts, COMPOSER_SIGNOUT, emptyPostDraft, hasPostDraft, openTab
 import { useRouter } from "next/navigation";
 import { clipLink } from "@/lib/clip-link";
 import { buildThreadReturn } from "@/lib/build-sharing";
+import { swapCoreItems, type BuildSwapGuide } from "@/lib/build-swap";
 import { BARON_CALL_OPTIONS } from "@/lib/poll";
 import { POST_TO_THE_PIT } from "@/lib/brand";
 import { ActionFeedback, usePostAction } from "./post-action";
 import { BuildFields, type BuildShop } from "./build-fields";
+import { BuildSwapFields } from "./build-swap-fields";
 import { TagFieldWrap, useTagSuggest } from "./tag-suggest";
 import { Avatar } from "./ui";
 import type { AvatarIdentity } from "@/lib/author-identity";
@@ -37,7 +39,7 @@ export function Composer({
   viewerId: number;
   anchorId?: string | null;
   onDraftChange?: (hasDraft: boolean) => void;
-  buildContext?: { scope: string; champion?: string; item?: number; offMeta: boolean; returnHref: string; roomSlug?: string };
+  buildContext?: { scope: string; champion?: string; item?: number; offMeta: boolean; returnHref: string; roomSlug?: string; swap?: BuildSwapGuide };
   initialKind?: PostKind;
 }) {
   const router = useRouter();
@@ -45,6 +47,7 @@ export function Composer({
   const presetChampion = buildContext?.champion;
   const presetItem = buildContext?.item;
   const presetOffMeta = buildContext?.offMeta;
+  const swapGuide = buildContext?.swap;
   const initialDraft = useMemo<PostDraft>(() => buildScope ? {
     ...emptyPostDraft, kind: "build", champion: presetChampion ?? "", items: presetItem ? [presetItem] : [], offMeta: presetOffMeta === true,
   } : initialKind ? { ...emptyPostDraft, kind: initialKind } : emptyPostDraft, [buildScope, presetChampion, presetItem, presetOffMeta, initialKind]);
@@ -52,7 +55,7 @@ export function Composer({
   const live = useRef(draft);
   const storage = useRef<ReturnType<typeof openTabDraft> | null>(null);
   const touched = useRef(false);
-  const { kind, body, champion, items, runes, keystoneId, offMeta, options, baronCall, clipUrl } = draft;
+  const { kind, body, champion, items, runes, keystoneId, offMeta, options, baronCall, clipUrl, swapOriginalId, swapReplacementId } = draft;
   const [loadedShop, setShop] = useState<BuildShop | null>(null);
   const [msg, setMsg] = useState<Notice | null>(null);
   const action = usePostAction();
@@ -62,6 +65,7 @@ export function Composer({
   const scope = buildScope ?? `post:${roomId ?? "home"}`;
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const countId = useId();
+  const bodyId = useId();
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [storageError, setStorageError] = useState(false);
 
@@ -170,10 +174,12 @@ export function Composer({
   const selectedOptions = baronCall ? BARON_CALL_OPTIONS : options.map((o) => o.trim()).filter(Boolean);
   const knownChampion = champions.find((c) => c.toLowerCase() === champion.trim().toLowerCase());
   const availableItems = shop ? new Set(shop.choices.map(item => item.id)) : null;
+  const guideIds = swapGuide?.items.map(item => item.id);
+  const buildItems = guideIds ? swapCoreItems(guideIds, swapOriginalId, swapReplacementId) ?? [] : items;
   const canPost =
     kind === "build"
-      ? !!knownChampion && !!shop && items.length > 0 && items.every(id => availableItems?.has(id)) && !!body.trim() &&
-        (keystoneId === null || shop.keystones.some(rune => rune.id === keystoneId))
+      ? !!knownChampion && !!shop && buildItems.length > 0 && buildItems.every(id => availableItems?.has(id)) && !!body.trim() &&
+        (guideIds ? guideIds.every(id => availableItems?.has(id)) : keystoneId === null || shop.keystones.some(rune => rune.id === keystoneId))
       : kind === "poll"
         ? body.trim().length >= 3 &&
           selectedOptions.length >= 2 &&
@@ -184,7 +190,9 @@ export function Composer({
 
   const data =
     kind === "build"
-      ? { champion: knownChampion, items, runes, keystoneId, offMeta, patch }
+      ? { champion: knownChampion, items: buildItems, offMeta, patch, ...(swapGuide
+        ? { swap: { guideSlug: swapGuide.slug, originalId: swapOriginalId, replacementId: swapReplacementId } }
+        : { runes, keystoneId }) }
       : kind === "poll"
         ? { options: selectedOptions, ...(baronCall && {call: true}) }
         : kind === "clip"
@@ -208,9 +216,10 @@ export function Composer({
     clearDraft();
     setConfirmDiscard(false);
     const receipt = postReceipt(result);
-    const source = buildContext && buildThreadReturn(buildContext.returnHref, knownChampion, items, buildContext.roomSlug);
+    const source = buildContext && buildThreadReturn(buildContext.returnHref, knownChampion, buildItems, buildContext.roomSlug);
     if (kind === "build" && receipt.label === "View thread" && receipt.href) {
-      setMsg({ ...receipt, label: "View build discussion", href: source ? `${receipt.href}?${new URLSearchParams({ fromBuild: source.href })}` : receipt.href });
+      setMsg({ ...receipt, label: swapGuide ? "View swap discussion" : "View build discussion",
+        href: source ? `${receipt.href}?${new URLSearchParams({ fromBuild: source.href })}` : receipt.href });
     } else setMsg(receipt);
     router.refresh();
   }
@@ -221,20 +230,23 @@ export function Composer({
       disabled={action.busy}
       className={`composer ${styles.editor}`}
       id={anchorId ?? undefined}
-      aria-label={buildContext ? "Share a build" : roomId === undefined ? POST_TO_THE_PIT : "Post in this room"}
+      aria-label={swapGuide ? "Propose an item swap" : buildContext ? "Share a build" : roomId === undefined ? POST_TO_THE_PIT : "Post in this room"}
     >
+      {swapGuide && <BuildSwapFields guide={swapGuide} draft={draft} edit={edit} shop={shop} shopError={itemError} retry={() => setRetry(value => value + 1)}/>}
       <div className="composer-head">
         {viewerIdentity && <Avatar {...viewerIdentity} size={40} />}
         <TagFieldWrap>
+          {swapGuide && <label className="meta" htmlFor={bodyId}>Swap reasoning</label>}
           <textarea
             ref={bodyRef}
             {...tagSuggest.fieldProps}
-            aria-label={kind === "build" ? "Build reasoning" : "Post text"}
+            id={swapGuide ? bodyId : undefined}
+            aria-label={swapGuide ? undefined : kind === "build" ? "Build reasoning" : "Post text"}
             aria-describedby={countId}
             disabled={action.busy}
             rows={2}
             placeholder={
-              kind === "build"
+              swapGuide ? "When would you make this swap, and why?" : kind === "build"
                 ? "When would you play this build, and why?"
                 : kind === "poll"
                   ? "What should the room vote on?"
@@ -263,7 +275,7 @@ export function Composer({
           </button>
         ))}
       </div>}
-      {kind === "build" && <BuildFields draft={draft} edit={edit} champions={champions} lockedChampion={presetChampion}
+      {kind === "build" && !swapGuide && <BuildFields draft={draft} edit={edit} champions={champions} lockedChampion={presetChampion}
         patch={patch} shop={shop} shopError={itemError} retry={() => setRetry(value => value + 1)}/>}
       {kind === "poll" && (
         <div className="composer-extra" style={{ marginTop: 4, display: "grid", gap: 8 }}>
@@ -364,7 +376,7 @@ export function Composer({
           disabled={action.busy || !canPost || reconsider}
           onClick={() => submit()}
         >
-          {action.busy ? "Posting…" : kind === "build" ? "Publish build" : "Post"}
+          {action.busy ? "Posting…" : swapGuide ? "Publish swap" : kind === "build" ? "Publish build" : "Post"}
         </button>
       </div>
     </fieldset>
