@@ -65,3 +65,25 @@ it("keeps one shop entry per item name, preferring the standard cross-map entry 
   expect(listed.filter(item => item.name === "Kalista's Black Spear").map(item => item.id)).toEqual([3599, 3600]);
   expect(listed.filter(item => item.name === "Boots")).toHaveLength(1);
 });
+
+it("retains patch-sourced recipes, categories and verified stats, withholding unresolved effects", () => {
+  const item = (description: string) => ({
+    name: "Test item", maps: { 11: true }, tags: ["Boots"], from: ["1001", "1001"],
+    description, gold: { total: 1000, base: 400, purchasable: true },
+  });
+  const data = Object.fromEntries([
+    "<stats>55 Move Speed</stats><br><br><passive>Sabotage</passive><br>Grants Sabotage for 25000 seconds.",
+    "<stats>55 Move Speed</stats><br>{{ Item_Melee_Ranged_Rules }}",
+    "<stats>55 Move Speed</stats><br><br>Fleetfooted<br>Reduces slows by 25%.",
+  ].map((effect, i) => [String(i + 1), item(effect)]));
+  const { items } = parseBuildCatalog("16.24.1", { version: "16.24.1", data },
+    [{ name: "Precision", slots: [{ runes: [{ id: 1, name: "Fixture" }] }] }]);
+  for (const result of items.slice(0, 2)) {
+    expect(result.effect).toMatch(/^55 Move Speed.*unavailable/s);
+    expect(result.effect).not.toMatch(/25000|\{\{/);
+  }
+  expect(items[2]).toMatchObject({
+    category: "Movement", statsLength: "55 Move Speed".length, combineGold: 400,
+    components: [1001, 1001], effect: "55 Move Speed\n\nFleetfooted\nReduces slows by 25%.",
+  });
+});

@@ -37,15 +37,19 @@ async function checkItemPreview(page, origin, phone) {
   await load(page, origin, "/builds?champ=Ashe");
   const core = page.getByRole("list", { name: "Core item order" }).first();
   const item = core.getByRole("link").first();
-  const name = await item.innerText();
+  const name = await item.getAttribute("aria-label");
+  assert.ok(name, "Core item links have a stable accessible name");
   const href = await item.getAttribute("href");
   const button = core.getByRole("button", {name:"Preview "+name, exact:true});
-  if (phone) await button.tap();
-  else await item.hover();
+  if (phone) {
+    const bounds = await button.boundingBox();
+    assert.ok(bounds && bounds.width >= 44 && bounds.height >= 44, "Item preview touch target");
+    await button.tap();
+  } else await item.hover();
   const tip = await visible(page.getByRole("tooltip"));
   await visible(tip.getByText(/gold · Patch/));
   assert.equal(await tip.getByText(name, {exact:true}).count(), 1);
-  const description = await tip.locator("span").last().textContent();
+  const description = await tip.locator("[data-item-description]").textContent();
   const catalog = await (await page.request.get(origin+"/api/game-tags")).json();
   const itemId = Number(href.split("/").at(-1));
   assert.equal(description, catalog.items.find(entry => entry.id === itemId).effect.trim());
@@ -83,6 +87,14 @@ try {
     page.on("pageerror", error => errors.push(error.message));
     const activate = locator => phone ? locator.tap() : locator.press("Enter");
     const match = index => page.locator("#match-" + depthMatchId(index));
+    await load(page, fixture.origin, "/player");
+    await page.waitForLoadState("networkidle");
+    await page.getByRole("combobox", { name: "Server" }).selectOption("euw1");
+    await page.waitForFunction(() => localStorage.getItem("bp-lookup-region") === "euw1");
+    await page.reload();
+    await page.waitForFunction(() => document.querySelector('select[name="platform"]')?.value === "euw1");
+    await load(page, fixture.origin, "/player?platform=na1");
+    assert.equal(await page.getByRole("combobox", { name: "Server" }).inputValue(), "na1");
     await load(page, fixture.origin, "/search");
     await activate(page.getByRole("navigation", { name: "Search categories" }).getByRole("link", { name: "Player stats" }));
     const search = await visible(page.getByRole("combobox", { name: "Player name or Riot ID" }));

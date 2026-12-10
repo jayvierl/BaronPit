@@ -242,7 +242,9 @@
 .unrated { color: var(--ink-mid); font-size: .74rem; }
 .finalItems { display: flex; flex-wrap: wrap; gap: .2rem; padding: 0; margin: .2rem 0 0; list-style: none; }
 .finalItems a { display: inline-flex; align-items: center; min-height: 32px; }
-.teamMembers li[data-viewed] { background: var(--field); }
+.teamMembers li[data-viewed] { background: var(--field); box-shadow: inset 3px 0 currentColor; }
+.ratingLink { color: inherit; text-decoration: none; border-radius: .25rem; }
+.scoreReason { scroll-margin-block: 5rem; }
 .teamMembers .rating strong { font-size: .85rem; }
 .teamMembers .rating small { font-size: .65rem; }
 @media (max-width: 560px) {

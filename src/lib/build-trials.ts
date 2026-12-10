@@ -22,6 +22,13 @@ export async function saveCore(userId: number, champion: string, slug: string) {
   return Number(row.id);
 }
 
+export async function savedGuideIds(userId: number, champion: string) {
+  const rows = await q`SELECT id,slug FROM wp_build_trials
+    WHERE user_id=${userId} AND champion=${champion} AND edition=${GUIDE_VERSION}
+    AND slug=ANY(${championBuildGuides(champion).map(guide => guide.slug)}::text[])`;
+  return new Map(rows.map(row => [String(row.slug), Number(row.id)]));
+}
+
 export async function savedCores(userId: number, before: number | null, notePage?: {trial:number;before:number}) {
   const rows = await q`SELECT t.id,t.champion,t.edition,t.guide,coalesce((
     SELECT jsonb_agg(to_jsonb(r) ORDER BY r.id DESC) FROM (

@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { PLATFORMS } from "@/lib/platforms";
 import type { SearchSuggestion } from "@/lib/search-suggestions";
+import { MatchedName } from "./matched-name";
 import styles from "./player-name-input.module.css";
 
 type Props = {
@@ -111,7 +112,7 @@ export function PlayerNameInput({ name, label, placeholder, value, onChange, sco
           return <li key={player ? `${item.platform}/${item.riotId}` : item.id} id={`${listId}-${index}`}
             role="option" aria-selected={active === index} className={styles.option}
             onPointerDown={event => { if (event.button === 0) event.preventDefault(); }} onClick={() => choose(item)}>
-            <span className={styles.identity}><strong>{tag < 0 ? text : text.slice(0, tag)}</strong>{tag >= 0 && <span>{text.slice(tag)}</span>}</span>{" "}
+            <span className={styles.identity}><strong><MatchedName name={tag < 0 ? text : text.slice(0, tag)} query={query}/></strong>{tag >= 0 && <span>{text.slice(tag)}</span>}</span>{" "}
             <small>{detail}</small>
           </li>;
         })}

@@ -1,5 +1,6 @@
 "use client";
 
+import { formatGold } from "@/lib/item-presentation";
 import Link from "next/link";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -8,7 +9,7 @@ import { publicPatch } from "@/lib/patch-notes";
 import { GameAssetIcon } from "./game-asset-icon";
 import styles from "./item-preview.module.css";
 
-type ItemDetails = { effect: string; gold: number; patch: string };
+type ItemDetails = { effect: string; gold: number; patch: string; statsLength?: number };
 type Props = { id: number; name: string; href?: string; children?: ReactNode; label?: string; className?: string; details?: ItemDetails };
 
 function PreviewContents({id,name,details}: Pick<Props,"id"|"name"|"details">) {
@@ -18,7 +19,7 @@ function PreviewContents({id,name,details}: Pick<Props,"id"|"name"|"details">) {
     let active = true;
     void loadTagCatalog().then(catalog => {
       const item = catalog?.items.find(entry => entry.id === id);
-      if (active) setLoaded(item && catalog ? { effect:item.effect,gold:item.gold,patch:catalog.itemPatch } : null);
+      if (active) setLoaded(item && catalog ? { effect:item.effect,statsLength:item.statsLength,gold:item.gold,patch:catalog.itemPatch } : null);
     });
     return () => { active = false; };
   }, [id,details]);
@@ -26,9 +27,9 @@ function PreviewContents({id,name,details}: Pick<Props,"id"|"name"|"details">) {
   return <>
     <span className={styles.heading}>
       {item && <GameAssetIcon size={44} name={name} src={`https://ddragon.leagueoflegends.com/cdn/${item.patch}/img/item/${id}.png`}/>}
-      <span><strong>{name}</strong>{item && <small>{item.gold.toLocaleString("en-US")} gold · Patch {publicPatch(item.patch) ?? item.patch}</small>}</span>
+      <span><strong>{name}</strong>{item && <small>{formatGold(item.gold)} gold · Patch {publicPatch(item.patch) ?? item.patch}</small>}</span>
     </span>
-    <span className={styles.description}>{item === undefined ? "Loading item details…" : item === null
+    <span data-item-description="" className={styles.description}>{item?.statsLength ? <><b>{item.effect.slice(0,item.statsLength)}</b>{item.effect.slice(item.statsLength)}</> : item === undefined ? "Loading item details…" : item === null
       ? "Item details are unavailable." : item.effect.trim() || "Riot lists no description for this item."}</span>
   </>;
 }

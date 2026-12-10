@@ -39,6 +39,7 @@ export default async function ComparePage({
   ]);
   const items = catalog.items
     .filter((i) => i.shop)
+    .map(({id,name,shop,gold,effect,statsLength}) => ({id,name,shop,gold,effect,statsLength}))
     .sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id);
   const shopIds = new Set(items.map((i) => i.id));
   const keystoneIds = new Set(catalog.runes.filter(rune => rune.slot === 0).map(rune => rune.id));

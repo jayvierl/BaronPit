@@ -1,58 +1,6 @@
-/* Homepage review hero — a compact violet-tinted panel above the feed with
-   the contour motif (concentric arcs) in the corner, a gold letterspaced
-   eyebrow and the lavender primary action from the concept. Tokens only. */
-.hero {
-  position: relative;
-  overflow: hidden;
-  border: 1px solid var(--win-edge);
-  border-radius: 1.1rem;
-  background: var(--win-tint);
-  padding: 1.15rem var(--post-row-inline, 1.25rem) 1.25rem;
-  margin: 1rem var(--post-row-inline, 1.25rem) .25rem;
-}
-
-.contours {
-  position: absolute;
-  inset: 0 0 auto auto;
-  width: min(58%, 26rem);
-  height: 100%;
-  pointer-events: none;
-}
-
-.contours circle {
-  stroke: var(--accent);
-  stroke-width: 1.5;
-  opacity: .16;
-}
-
-.eyebrow {
-  position: relative;
-  margin: 0 0 .5rem;
-  font-size: .72rem;
-  font-weight: 700;
-  letter-spacing: .16em;
-  text-transform: uppercase;
-  color: var(--warn-ink);
-}
-
-.title {
-  position: relative;
-  margin: 0;
-  font-family: var(--font-display), var(--font-body), system-ui, sans-serif;
-  font-size: clamp(1.65rem, 5.5vw, 2.3rem);
-  line-height: 1.12;
-  font-weight: 720;
-  letter-spacing: -.03em;
-}
-
-.sub {
-  position: relative;
-  margin: .55rem 0 0;
-  max-width: 34rem;
-  color: var(--ink-mid);
-  font-size: 1.02rem;
-}
-
+.hero { padding-inline: var(--post-row-inline, 1rem); border-bottom: 1px solid var(--border); }
+.hero > summary { width: fit-content; padding-block: .7rem; font-weight: 580; color: var(--ink-mid); cursor: pointer; }
+.hero[open] { padding-bottom: 1rem; }
 .form {
   position: relative;
   display: flex;

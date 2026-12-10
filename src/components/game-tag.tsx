@@ -1,5 +1,6 @@
 "use client";
 
+import { formatGold } from "@/lib/item-presentation";
 import Link from "next/link";
 import { playerStatsHref } from "@/lib/platforms";
 import { useId, useRef, useState } from "react";
@@ -87,7 +88,7 @@ function CatalogTag({ tag }: { tag: Exclude<TagRef, { kind: "player" }> }) {
               {champion && <span className={styles.cardSub}>{champion.title}</span>}
               {item && (
                 <span className={styles.cardSub}>
-                  <strong>{item.gold} gold</strong>
+                  <strong>{formatGold(item.gold)} gold</strong>
                   {!item.shop && " · Not in the current shop"}
                 </span>
               )}

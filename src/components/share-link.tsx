@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ThreadIcon } from "./thread-icon";
 
-export function ShareLink({ path, kind }: { path: string; kind: "room" | "profile" | "thread" }) {
+export function ShareLink({ path, kind }: { path: string; kind: "room" | "profile" | "thread" | "guide" | "swap" }) {
   const [notice, setNotice] = useState("");
   const [manual, setManual] = useState("");
   const label = `Share ${kind}`;

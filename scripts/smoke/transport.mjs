@@ -58,6 +58,11 @@ async function seed(tx) {
     INSERT INTO wp_follows(follower_id,followee_id) VALUES (501,502);
     INSERT INTO wp_blocks(blocker_id,blocked_id) VALUES (503,501);
   `);
+  if (process.env.SMOKE_FEED_PAGES === "1") {
+    await tx.exec(`INSERT INTO wp_posts(id,author_id,kind,body,room_id,created_at)
+      SELECT 1000+i,502,'text','Earlier conversation ' || i,541,now()-interval '60 days'-(i*interval '1 minute')
+      FROM generate_series(1,39) i`);
+  }
   if (discussionDemo) {
     await tx.exec(`INSERT INTO wp_users (id,email,display_name,age_band,terms_version,terms_accepted_at,created_at) VALUES
       (551,'demo-river@example.invalid','Demo River','adult','2026-11-26',now(),now()-interval '3 days'),

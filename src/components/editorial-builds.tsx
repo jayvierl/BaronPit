@@ -2,7 +2,13 @@ import { ItemPreview } from "@/components/item-preview";
 import { TryBuild } from "./try-build";
 import Link from "next/link";
 import { championBuildGuides, dailyBuildGuide, GUIDE_VERSION, type BuildGuide } from "@/lib/champion-build-guides";
-import { buildsHref } from "@/lib/build-sharing";
+import { ThreadIcon } from "./thread-icon";
+import { ShareLink } from "./share-link";
+import { GameAssetIcon } from "./game-asset-icon";
+import { itemIconUrl } from "@/lib/game-tags";
+import { pathCost } from "@/lib/build-comparison";
+import type { BuildCatalog } from "@/lib/build-catalog";
+import { buildsHref, shareGuideHref } from "@/lib/build-sharing";
 import { publicPatch } from "@/lib/patch-notes";
 import roster from "@/lib/champion-catalog.json";
 import shop from "@/lib/build-catalog.json";
@@ -27,15 +33,14 @@ export function DailyBuild({day, browse = false}: {day: Date; browse?: boolean})
   return <section className={styles.feature} aria-label="Build of the day">
     <div className={styles.kicker}><h2>Build of the day</h2><time dateTime={iso}>{date} UTC</time></div>
     <div className={styles.identity}>
-      <ChampionPortrait id={champion} patch={roster.patch} size={52}/>
-      <div>
-        <Link className={styles.title} href={guideHref(champion, guide)} prefetch={false}>{title}</Link>
-        <p className={styles.sequence}>{guide.items.map((id,index) => <span key={id}>{index>0 && " → "}<ItemPreview id={id} name={itemNames.get(id) ?? "Item "+id}/></span>)}</p>
-      </div>
+      <ChampionPortrait id={champion} patch={roster.patch} size={52} compact/>
+      <Link className={styles.title} href={guideHref(champion, guide)} prefetch={false}>{title}</Link>
     </div>
-    <p className={styles.reason}>{guide.when}</p>
-    <div className={styles.foot}><TryBuild champion={champion} slug={guide.slug}/><small>Editorial pick · Guide patch {guidePatch}</small>
-      <Link href={browse ? "/builds" : guideHref(champion, guide)} prefetch={false}>{browse ? "Browse all builds" : "Open build"} <span aria-hidden="true">→</span></Link></div>
+    <p className={styles.sequence}>{guide.items.map((id,index) => <span key={id}>{index>0 && <span aria-hidden="true">→ </span>}<ItemPreview id={id} name={itemNames.get(id) ?? "Item "+id}/></span>)}</p>
+    <p className={styles.reason}><strong>Why today</strong> · {guide.when}</p>
+    <div className={styles.foot}><Link href={guideHref(champion, guide)}>Open guide <ThreadIcon name="forward"/></Link>
+      <small>Editorial pick · <span className="keep-together">Guide patch {guidePatch}</span></small>
+      {!browse && <TryBuild champion={champion} slug={guide.slug}/>}</div>
   </section>;
 }
 
@@ -44,25 +49,36 @@ export function ChampionGuideLinks({id, name}: {id: string; name: string}) {
   if (!guides.length) return null;
   return <nav className={styles.quick} aria-label={name + " build paths"}>
     <h2>Build paths for {name}</h2>
-    {guides.map(guide => <Link key={guide.slug} href={guideHref(id, guide)} prefetch={false}>{guide.title} <span aria-hidden="true">→</span></Link>)}
+    {guides.map(guide => <Link key={guide.slug} href={guideHref(id, guide)} prefetch={false}>{guide.title} <ThreadIcon name="forward"/></Link>)}
   </nav>;
 }
 
-export function ChampionGuides({id, name}: {id: string; name: string}) {
+export function ChampionGuides({id, name, catalog, saved, selectedSlug, choice}: {id: string; name: string; catalog: BuildCatalog; saved?: ReadonlyMap<string,number>; selectedSlug?: string; choice?: number}) {
   const guides = championBuildGuides(id);
   if (!guides.length) return null;
+  const shopItems = new Map(catalog.items.map(item => [item.id, item]));
   return <section className={styles.guides} aria-label={name + " build paths"}>
     <h2>Build paths for {name}</h2>
-    <p className="meta">Editorial core items · Summoner’s Rift · Guide patch {guidePatch}</p>
-    {guides.map(guide => <article className={styles.path} key={guide.slug} id={"guide-" + guide.slug}>
+    <p className="meta">Editorial core items · Summoner’s Rift · <span className="keep-together">Guide patch {guidePatch}</span></p>
+    {guides.map(guide => <article className={styles.path} key={id + guide.slug} id={"guide-" + guide.slug}>
       <h3>{guide.title}</h3>
-      <ol aria-label="Core item order">{guide.items.map(id => <li key={id}><ItemPreview id={id} name={itemNames.get(id) ?? "Item "+id}/></li>)}</ol>
       <p>{guide.when}</p>
+      <ol aria-label="Core item order">{guide.items.map(id => {
+        const item = shopItems.get(id);
+        const name = item?.name ?? itemNames.get(id) ?? "Item " + id;
+        return <li key={id}><ItemPreview id={id} name={name} label={name} className={styles.itemLink} details={item && {effect:item.effect,gold:item.gold,statsLength:item.statsLength,patch:catalog.patch}}>
+          <GameAssetIcon size={32} name={name} src={itemIconUrl(catalog.patch,id)}/>{name}
+        </ItemPreview></li>;
+      })}</ol>
+      {guide.items.every(id => shopItems.has(id)) && <small className="meta">
+        Core cost · <span className="keep-together">{pathCost(guide.items,shopItems).toLocaleString("en-US")} gold</span>
+        {catalog.patch !== GUIDE_VERSION && <> · Shop patch {publicPatch(catalog.patch)}</>}
+      </small>}
       <p><strong>Trade-off</strong> · {guide.tradeoff}</p>
-      <BuildSituationalSwaps guide={guide}/>
-      <div className={styles.actions}><TryBuild champion={id} slug={guide.slug}/>
-        <Link href={buildsHref({champion:id,compose:true,swap:guide.slug})}>Discuss an item swap</Link></div>
+      <BuildSituationalSwaps champion={id} guide={guide} choice={selectedSlug === guide.slug ? choice : undefined}/>
+      <div className={styles.actions}><TryBuild champion={id} slug={guide.slug} initialId={saved?.get(guide.slug)}/>
+        <Link href={buildsHref({champion:id,compose:true,swap:guide.slug})}>Discuss an item swap</Link><ShareLink kind="guide" path={shareGuideHref(id,guide.slug)}/></div>
     </article>)}
-    <Link className={styles.compare} href={`/builds/compare?champ=${encodeURIComponent(id)}`} prefetch={false}>Compare these paths <span aria-hidden="true">→</span></Link>
+    <Link className={styles.compare} href={`/builds/compare?champ=${encodeURIComponent(id)}`} prefetch={false}>Compare these paths <ThreadIcon name="forward"/></Link>
   </section>;
 }

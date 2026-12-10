@@ -1,5 +1,9 @@
 "use client";
 
+import { TaggedDraftPreview } from "./tagged-draft-preview";
+import { previouslyClosed } from "./feed-reading-position";
+import { useReplyReturnPoint } from "./reply-return-point";
+
 import { useRouter } from "next/navigation";
 import { beginDraftSignIn, restoreAfterMount } from "@/lib/auth-draft";
 import { validId } from "@/lib/ids";
@@ -62,6 +66,7 @@ function visibleReplyCount(comments: CommentView[]): number {
 
 export function CommentSection({
   postId,
+  topic,
   active = true,
   visit = 1,
   threadPage = false,
@@ -76,6 +81,7 @@ export function CommentSection({
   onReplyCount,
 }: {
   postId: number;
+  topic?: string;
   active?: boolean;
   visit?: number;
   threadPage?: boolean;
@@ -101,6 +107,13 @@ export function CommentSection({
   const [notice, setNotice] = useState("");
   const [collapsed, setCollapsed] = useState<Set<number>>(() => new Set());
   const sectionRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (threadPage) return;
+    const ids = previouslyClosed(viewerId ?? null, postId);
+    if (!ids.length) return;
+    const frame = requestAnimationFrame(() => setCollapsed(new Set(ids)));
+    return () => cancelAnimationFrame(frame);
+  }, [postId, threadPage, viewerId]);
   const action = usePostAction();
   const inputRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
   const oneFixRef = useRef<HTMLInputElement>(null);
@@ -127,7 +140,7 @@ export function CommentSection({
       setReplyTo(target);
       setMatchRef(typeof saved.matchRef === "string" ? saved.matchRef : null);
       setOneFix(saved.oneFix === true && target === null);
-      setNotice("Your reply is ready to review.");
+      setNotice("Draft restored. Your reply is ready to review.");
       inputRef.current?.focus();
     });
   }, [scope, signedIn]);
@@ -166,6 +179,7 @@ export function CommentSection({
     ? { postId, revision, visit, comments: initialComments }
     : thread?.postId === postId && thread.revision === revision && thread.visit === visit ? thread : null;
   const renderedComments = current?.comments;
+  const unread = useReplyReturnPoint(active && threadPage ? renderedComments : undefined, postId, viewerId ?? null, sectionRef);
   const { counts: replyCounts, commentsById } = useMemo(() => {
     const counts = new Map<number, number>();
     const commentsById = new Map<number, CommentView>();
@@ -180,7 +194,7 @@ export function CommentSection({
   }, [renderedComments]);
   const replyTarget = typeof replyTo === "number" ? commentsById.get(replyTo) : undefined;
   const unavailableTarget = replyTo !== null && !replyTarget;
-  const replyContext = replyTarget ? `Replying to ${replyTarget.authorName}`
+  const replyContext = replyTarget ? [`Replying to ${replyTarget.authorName}`, topic].filter(Boolean).join(" · ")
     : replyTo === "reselect" ? "Choose a comment to address this draft to."
     : current ? "This comment is unavailable. Choose another comment or cancel to reply to the post."
     : "Loading the reply recipient…";
@@ -255,6 +269,7 @@ export function CommentSection({
     const replyLabel = count === 1 ? "1 reply" : `${count} replies`;
     return (
       <div key={c.id} className={threadStyles.replyBranch}>
+        {unread === c.id && <p className={threadStyles.unread}>New replies</p>}
         <div id={`reply-${c.id}`} className={`comment-row ${threadStyles.replyRow}`} tabIndex={-1}>
           <div className="comment-rail">
             <AvatarProfileLink userId={c.authorId} className={threadStyles.avatarLink}
@@ -304,7 +319,7 @@ export function CommentSection({
             </div>
           </div>
         </div>
-        {count > 0 && <details className={threadStyles.replyGroup} open={!collapsed.has(c.id)}
+        {count > 0 && <details className={threadStyles.replyGroup} data-reply-branch={c.id} open={!collapsed.has(c.id)}
           onToggle={event => {
             if (event.target === event.currentTarget) setBranchOpen(c.id, event.currentTarget.open);
           }}>
@@ -428,6 +443,7 @@ export function CommentSection({
               {action.busy ? "Sending…" : signedIn ? "Reply" : "Sign in to reply"}
             </button>
           </div>
+          <TaggedDraftPreview body={draft}/>
           {!signedIn && <noscript><p className="meta">Copy your reply before signing in. Draft saving requires JavaScript. <a href={signInHref(destination)}>Sign in</a></p></noscript>}
         </form>}
     </section>

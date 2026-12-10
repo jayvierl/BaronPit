@@ -22,6 +22,12 @@ export async function checkBuildGuides(journey) {
   const kaynBuilds = await journey("/builds?champ=Kayn", { html: true });
   assert.match(kaynBuilds, /<h1[^>]*>Kayn builds<\/h1>/);
   const guides = [...kaynBuilds.matchAll(/<article\b[^>]*id="(guide-[a-z0-9-]+)"[^>]*>([\s\S]*?)<\/article>/g)];
+  assert.ok(kaynBuilds.indexOf('aria-label="Kayn build paths"') < kaynBuilds.indexOf('aria-label="Build tools"'), "Both forms precede publishing and filtering");
+  const shared = await journey("/builds?champ=Kayn&guide=kayn-rhaast&choice=3065", {html:true});
+  assert.match(shared, /<details[^>]+open[^>]*>\s*<summary>Situational swaps/);
+  assert.match(shared, /id="swap-kayn-rhaast-3065"/);
+  assert.ok(shared.includes("/builds/card?champ=Kayn") && shared.includes("Core cost"));
+  await journey("/builds/card?champ=Kayn&guide=unknown", {status:404});
   const guideIds = [];
   const itemLinks = new Set();
   for (const form of ["Rhaast", "Shadow Assassin"]) {

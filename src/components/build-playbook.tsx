@@ -1,3 +1,6 @@
+import { championBuildGuides, GUIDE_VERSION } from "@/lib/champion-build-guides";
+import { GameAssetIcon } from "./game-asset-icon";
+import { itemIconUrl } from "@/lib/game-tags";
 import { ItemPreview } from "@/components/item-preview";
 import styles from "./build-playbook.module.css";
 import { Suspense } from "react";
@@ -34,10 +37,20 @@ export async function BuildPlaybook({userId,before,saved,notesBefore}: {userId:n
       : <p className="meta">{account.riotId} · Up to 100 stored games · Snapshot updated {new Date(account.updated).toLocaleDateString("en-US",{timeZone:"UTC"})} UTC</p>}
     {cores.map(core=>{
       const games=account?.matches.filter(m=>m.champion===core.champion) ?? [];
-      const record=coreRecord(core,games);
+      const record = coreRecord(core,games);
+      const current = championBuildGuides(core.champion).find(guide => guide.slug === core.guide.slug);
+      const swaps = current?.items.flatMap((id, slot) => {
+        const before = core.guide.items[slot];
+        return before && before !== id ? [{before, id, slot}] : [];
+      }) ?? [];
       return <article className={`card ${styles.entry}`} key={core.id} id={"saved-"+core.id}>
         <h2>{core.champion} · {core.guide.title.replace(core.champion+" · ","")}</h2>
         <p>{core.guide.items.map((id,index)=><span key={id}>{index>0 && " → "}<ItemPreview id={id} name={core.guide.itemNames?.[index] ?? names.get(id) ?? "Item "+id}/></span>)} · Patch {publicPatch(core.patch)}</p>
+        {swaps.map(({before,id,slot}) => <p className="meta" key={slot}>
+          {slot === 0 ? "First" : "Second"} core item changed in the current guide ·{" "}
+          <GameAssetIcon size={24} name={names.get(before)} src={itemIconUrl(core.patch,before)}/> {core.guide.itemNames?.[slot] ?? names.get(before) ?? before} →{" "}
+          <GameAssetIcon size={24} name={names.get(id)} src={itemIconUrl(GUIDE_VERSION,id)}/> {names.get(id) ?? id}
+        </p>)}
         <p>{core.guide.when}</p><details><summary>Trade-off</summary><p>{core.guide.tradeoff}</p></details>
         {account && <section><h3>How this build went for me</h3>
           <p>{record.eligible ? `${record.finished.length} of ${record.eligible} eligible games finished with both items.` : "No stored games with a known final inventory for this champion and patch."}

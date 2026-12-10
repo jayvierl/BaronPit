@@ -20,7 +20,7 @@ describe("patch-stamped build comparisons", () => {
       createElement(ItemIcons, { ids: [3190], patch: catalog.patch, details }),
     );
     expect(html).toContain('href="/items/3190"');
-    expect(html).toContain("Locket of the Iron Solari, 2200 gold");
+    expect(html).toContain("Locket of the Iron Solari, 2,200 gold");
   });
   it("filters outdated or hidden community paths, while preserving original author text", () => {
     const base = {

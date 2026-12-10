@@ -9,7 +9,7 @@ import { fixturePhotoEnv } from "./photo-scanner.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 
-export async function startFixtureServer({ demo = false, fullChampionCatalog = false, storageOffline = false } = {}) {
+export async function startFixtureServer({ demo = false, fullChampionCatalog = false, feedPages = false, storageOffline = false } = {}) {
   await access(new URL("../../.next/BUILD_ID", import.meta.url)).catch(() => {
     throw new Error("Run npm run build before starting the local fixture.");
   });
@@ -35,8 +35,11 @@ export async function startFixtureServer({ demo = false, fullChampionCatalog = f
         TMPDIR: process.env.TMPDIR,
         NODE_ENV: "production",
         NEXT_TELEMETRY_DISABLED: "1",
+        // The isolated transport implements Neon HTTP against in-process PGlite.
+        DB_DRIVER: "neon",
         DATABASE_URL: "postgresql://fixture:fixture@ep-fixture.invalid/ward_smoke",
         SMOKE_ORIGIN: origin,
+        SMOKE_FEED_PAGES: feedPages ? "1" : "",
         SMOKE_STORAGE_OFFLINE: storageOffline ? "1" : "",
         SMOKE_SESSION: session,
         SMOKE_HELPER_SESSION: helperSession,

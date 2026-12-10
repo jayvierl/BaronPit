@@ -23,6 +23,14 @@ export function buildGuideHref(champion: string, slug: string) {
   return buildsHref({ champion }) + "#guide-" + slug;
 }
 
+/** Search parameters identify the edition's path to link unfurlers, which never receive URL fragments. */
+export function shareGuideHref(champion: string, slug: string, replacement?: number) {
+  const query = new URLSearchParams({ champ: champion, guide: slug });
+  if (replacement) query.set("choice", String(replacement));
+  const anchor = replacement ? `swap-${slug}-${replacement}` : `guide-${slug}`;
+  return `/builds?${query}#${anchor}`;
+}
+
 export function readBuildBrowseReturn(value: unknown) {
   return readSearchReturn(value) ?? readChampionDirectoryReturn(value);
 }

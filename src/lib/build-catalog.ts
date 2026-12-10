@@ -1,4 +1,5 @@
 import { catalogText as plain } from "./catalog-text";
+import { itemPresentation } from "./item-presentation";
 import bundled from "./build-catalog.json";
 import { confirmedPatch } from "./riot";
 
@@ -7,6 +8,10 @@ export interface ShopItem {
   name: string;
   gold: number;
   effect: string;
+  statsLength?: number;
+  category?: string;
+  components?: number[];
+  combineGold?: number;
   shop: boolean;
   /** A mode-variant duplicate of a same-name shop item (e.g. the Swiftplay
    * copy of Abyssal Mask): purchasable in its mode, but not the canonical
@@ -62,7 +67,7 @@ export function parseBuildCatalog(patch: string, itemPayload: unknown, runePaylo
       id: Number(key),
       name: plain(i.name),
       gold: Number(gold.total),
-      effect: plain(i.description) || plain(i.plaintext),
+      ...itemPresentation(i),
       shop:
         maps["11"] === true &&
         gold.purchasable === true &&

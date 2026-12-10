@@ -107,7 +107,7 @@ export default async function PlayerPage({ searchParams }: {
     typeof sp.match === "string" && matchSectionId(sp.match) ? Number(sp.fromDiscussion) : null;
   const discussionLink = discussionId && <Link href={`/post/${discussionId}`} className={styles.searchLink} prefetch={false}>← Back to discussion</Link>;
   const lookupForm = <LookupForm key={JSON.stringify([input, platform])} platforms={PLATFORMS.map(({ id, label }) => ({ id, label }))}
-    defaultPlatform={platform} initialRiotId={input} searchReturn={searchReturn} playerReturn={playerReturn} />;
+    defaultPlatform={input || sp.platform ? platform : undefined} initialRiotId={input} searchReturn={searchReturn} playerReturn={playerReturn} />;
 
   const recordsUnavailable = () => <div className={profileStyles.lookup}>
     {discussionLink || searchLink}

@@ -13,6 +13,7 @@ import { isPlatform, playerStatsHref, splitRiotId, PLATFORMS } from "@/lib/platf
 import { resolvePlayerName } from "@/lib/player-name-resolution";
 import { isExactRiotId, searchHref, searchScope, searchScopes, searchTerm, withSearchReturn } from "@/lib/search-scopes";
 import { RankBadge } from "@/components/rank-badge";
+import { MatchedName } from "@/components/matched-name";
 import { Avatar } from "@/components/ui";
 import { LookupForm, PostCard } from "@/components/social-ui";
 import { WardEmptyState } from "@/components/ward-mascot";
@@ -121,7 +122,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       {results.users.length > 0 && <section>
         <h2 className="section">Community profiles</h2>
         {results.users.map(u => <Link key={u.id} href={withSearchReturn(`/u/${u.id}`, searchReturn)} className={styles.result}>
-          <Avatar name={u.name} hue={u.hue} avatar={u.avatar} size={36}/><strong className={styles.identity}>{u.name}</strong>
+          <Avatar name={u.name} hue={u.hue} avatar={u.avatar} size={36}/><strong className={styles.identity}><MatchedName name={u.name} query={term}/></strong>
         </Link>)}
       </section>}
       {roomResults.length > 0 && <section>
@@ -133,7 +134,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       {results.players.length > 0 && <section>
         <h2 className="section">Riot players</h2>
         {results.players.map(p => <Link key={p.platform + "/" + p.riotId} className={styles.result} href={withSearchReturn(playerStatsHref(p.platform, p.riotId), searchReturn)}>
-          <span className={styles.identity}><strong>{p.riotId}</strong><small>{PLATFORMS.find(region => region.id === p.platform)?.label ?? p.platform}</small></span>
+          <span className={styles.identity}><strong><MatchedName name={p.riotId.split("#")[0]} query={term}/><span className="meta">{p.riotId.includes("#") ? p.riotId.slice(p.riotId.lastIndexOf("#")) : ""}</span></strong><small>{PLATFORMS.find(region => region.id === p.platform)?.label ?? p.platform}</small></span>
           <RankBadge tier={p.tier}>{p.rank}</RankBadge>
         </Link>)}
       </section>}
