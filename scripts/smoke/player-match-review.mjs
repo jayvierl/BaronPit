@@ -45,7 +45,7 @@ async function checkItemPreview(page, origin, phone) {
   const tip = await visible(page.getByRole("tooltip"));
   await visible(tip.getByText(/gold · Patch/));
   assert.equal(await tip.getByText(name, {exact:true}).count(), 1);
-  const description = await tip.locator("span").last().innerText();
+  const description = await tip.locator("span").last().textContent();
   const catalog = await (await page.request.get(origin+"/api/game-tags")).json();
   const itemId = Number(href.split("/").at(-1));
   assert.equal(description, catalog.items.find(entry => entry.id === itemId).effect.trim());
