@@ -153,8 +153,9 @@ function primaryRole(matches: readonly MatchSummary[]): string | null {
   return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 }
 
-export function buildPerformanceIndex(matches: readonly MatchSummary[], pool: readonly PoolGame[]): PerformanceIndex | null {
+export function buildPerformanceIndex(matches: readonly MatchSummary[], sampled: readonly PoolGame[], playerKey?: string): PerformanceIndex | null {
   if (matches.length < INDEX_MIN_GAMES) return null;
+  const pool = playerKey ? sampled.filter(game => game.playerKey !== playerKey) : sampled;
   const role = primaryRole(matches);
   const roleLabel = role ? ROLE_LABELS[role] : null;
   const ownGames: PoolGame[] = matches.map(match => ({ playerKey: "self", role: match.role, ...gameScalars(match) }));

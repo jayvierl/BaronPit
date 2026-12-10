@@ -73,14 +73,13 @@ export async function loadTeamForms(
   const rates = new Map<string, number | null>();
   if (keys.size) {
     const rows = await queryRows(
-      `SELECT game_name, tag_line, snapshot FROM wp_players
+      `SELECT game_name, tag_line, snapshot->'matches' AS recent_matches FROM wp_players
        WHERE platform = $1 AND (lower(game_name) || '#' || lower(tag_line)) = ANY($2::text[])`,
       [platform, [...keys]],
     );
     for (const row of rows) {
       const key = `${String(row.game_name).toLowerCase()}#${String(row.tag_line).toLowerCase()}`;
-      const stored = row.snapshot as { matches?: unknown } | null;
-      rates.set(key, lastTenWinRate(readStoredMatches(stored?.matches, TEAM_FORM_WINDOW * 3)));
+      rates.set(key, lastTenWinRate(readStoredMatches(row.recent_matches, TEAM_FORM_WINDOW * 3)));
     }
   }
   const rateOf = (player: MatchParticipantSummary): number | null => {

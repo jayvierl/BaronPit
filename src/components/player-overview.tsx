@@ -31,9 +31,12 @@ export function RecentResults({ matches, historyPath, partial = false, limit = 1
           const id = matchSectionId(match.matchId);
           const result = match.win ? "W" : "L";
           const description = `${match.win ? "Victory" : "Defeat"} on ${match.champion}, game ${index + 1}`;
+          const linkProps = { "aria-label": `${result} · ${description}`, title: description, className: styles.result, "data-result": result };
+          if (!id) return <li key={match.matchId}><span {...linkProps}>{result}<span className="sr-only"> · {description}</span></span></li>;
           return <li key={match.matchId}>
-            {id ? <a href={`${historyPath}#${id}`} aria-label={`${result} · ${description}`} title={description} className={styles.result} data-result={result}>{result}</a>
-              : <span className={styles.result} data-result={result}>{result}<span className="sr-only"> · {description}</span></span>}
+            {historyPath
+              ? <Link {...linkProps} href={`${historyPath}#${id}`} prefetch={false}>{result}</Link>
+              : <a {...linkProps} href={`#${id}`}>{result}</a>}
           </li>;
         })}
       </ol>

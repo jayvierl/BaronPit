@@ -94,8 +94,7 @@ export function PerformanceIndexCard({ index, bests, bestBaseHref, partial, best
         <p className={styles.headline}><strong>{index.score}</strong><span> / 100</span></p>
       </div>
       <p className={styles.meta}>
-        Scored against {index.roleLabel ? `${index.roleLabel} games` : "games"} sampled from other Baron Pit players, across the {scope}.
-        Damage is not stored in match records, so Aggression reflects kill participation only.
+        Your {scope} compared with other Baron Pit players. Aggression measures kill participation.
       </p>
       <div className={styles.layout}>
         <Radar index={index} />
@@ -105,7 +104,7 @@ export function PerformanceIndexCard({ index, bests, bestBaseHref, partial, best
               <span>{dimension.label}</span>
               <span className={styles.track} aria-hidden="true"><i style={{ width: `${dimension.score}%` }} /></span>
               <strong>{dimension.score}</strong>
-              <small>{DIMENSION_FORMAT[dimension.key](dimension.playerAvg)} · sample {DIMENSION_FORMAT[dimension.key](dimension.poolAvg)} from {dimension.poolGames} sampled games · better than {dimension.percentile}%</small>
+              <small>{DIMENSION_FORMAT[dimension.key](dimension.playerAvg)} · sample {DIMENSION_FORMAT[dimension.key](dimension.poolAvg)} from {dimension.poolGames} {dimension.key === "consistency" ? "players" : dimension.poolScope === "role" ? `${index.roleLabel} games` : "games"} · percentile {dimension.percentile}</small>
             </li>
           ))}
         </ul>

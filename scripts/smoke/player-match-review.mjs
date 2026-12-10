@@ -73,7 +73,7 @@ async function checkItemPreview(page, origin, phone) {
   await visible(page.getByRole("heading",{name,exact:true}));
 }
 
-const fixture = await startFixtureServer();
+const fixture = await startFixtureServer({ fullChampionCatalog: true });
 let browser;
 try {
   browser = await openFixtureBrowser();
@@ -189,6 +189,28 @@ try {
     await visible(match(3).getByText(/Only ranked Solo\/Duo and Flex games are rated/));
     assert.ok(await match(3).getByText(/Normal Draft/).isVisible());
     await checkCatalog(page, fixture.origin, activate);
+    await load(page, fixture.origin, "/");
+    const daily = page.getByRole("region", { name: "Build of the day" });
+    const reasoning = daily.locator("details p");
+    assert.equal(await reasoning.isVisible(), false);
+    await activate(daily.locator("summary"));
+    await visible(reasoning);
+    const guide = daily.locator('a[href*="#guide-"]');
+    const guideUrl = new URL(await guide.getAttribute("href"), fixture.origin);
+    await activate(guide);
+    await page.waitForURL(guideUrl.href);
+    await visible(page.locator(guideUrl.hash));
+
+    await load(page, fixture.origin, "/u/504");
+    await activate(page.locator("summary").filter({ hasText: "League form" }));
+    await page.waitForLoadState("networkidle");
+    const win = page.getByRole("region", { name: "Recent form" }).getByRole("link").first();
+    const target = new URL(await win.getAttribute("href"), fixture.origin);
+    await page.evaluate(() => { window.formNavigationMarker = true; });
+    await activate(win);
+    await page.waitForURL(target.href);
+    await visible(page.locator(target.hash));
+    assert.equal(await page.evaluate(() => window.formNavigationMarker), true, "Recent form keeps the current document");
     await checkItemPreview(page, fixture.origin, phone);
     assert.deepEqual(errors, []);
     await context.close();

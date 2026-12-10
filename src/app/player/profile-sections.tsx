@@ -9,7 +9,7 @@ import { ChampionSummary } from "./champion-summary";
 import styles from "./history.module.css";
 import profileStyles from "./profile.module.css";
 import { buildPlayerAnalytics, enemyChampionRecords, formComparison, personalTierList } from "@/lib/player-analytics";
-import { buildPerformanceIndex, formCurve, personalBests, ratingTrend, teammateRecords, type PoolGame } from "@/lib/performance-index";
+import { buildPerformanceIndex, INDEX_MIN_GAMES, formCurve, personalBests, ratingTrend, teammateRecords } from "@/lib/performance-index";
 import { performancePool } from "@/lib/performance-pool";
 import { DuoSynergySection, EnemyCountersSection, FormCurveSparkline, FormDeltas, PerformanceIndexCard, PersonalBestsSection, PersonalTierListSection, RatingTrendSection } from "@/components/player-insights";
 import { PlayerActivity, PlayerChampionAnalytics, PlayerPerformance, PlayerPlayStyle, PlayerRoleBreakdown, type ChampionSort } from "@/components/player-analytics";
@@ -118,11 +118,6 @@ export async function PlayerSections(props: PlayerSectionsProps) {
   const analytics = buildPlayerAnalytics(matches, undefined, { excludeEarlySurrenders: true });
   const recentSummary = buildRecentSummary(matches);
   const incompleteHistory = partial || player.matchHistory?.complete === false;
-  const [roomSlugs, masteryCatalog] = await Promise.all([
-    visibleChampionRoomSlugs(analytics.champions.map(entry => entry.id)).catch(() => []),
-    masteryNeedsCatalog(player.championMastery) ? championList() : [],
-  ]);
-  const publicRooms = new Set(roomSlugs);
   const canOpenMatchContext = !partial && user !== undefined;
   const badges = earnedBadges(snap);
   const history = recentMatchHistory(matches, queue, champion, role, patchFilter, resultFilter);
@@ -132,7 +127,11 @@ export async function PlayerSections(props: PlayerSectionsProps) {
   // detailed window plus the anchored older match, if any. Stored data
   // only — any failure simply hides the figures.
   const teamFormTargets = [...latest, ...history.matches.filter(entry => entry.matchId === match && !latest.includes(entry))];
-  const [teamForms, seasonRanked, participantRanks] = await Promise.all([
+  const insightWindow = matches.slice(0, 20);
+  const [roomSlugs, masteryCatalog, pool, teamForms, seasonRanked, participantRanks] = await Promise.all([
+    visibleChampionRoomSlugs(analytics.champions.map(entry => entry.id)).catch(() => []),
+    masteryNeedsCatalog(player.championMastery) ? championList() : [],
+    insightWindow.length >= INDEX_MIN_GAMES ? performancePool(user?.id ?? null).catch(() => []) : [],
     loadTeamForms(teamFormTargets, player.platform, matches).catch(() => new Map()),
     readChampionSeason(player.puuid, currentSeason()).catch(() => null),
     // Scoreboard ranks come from the same stored-only evidence as team form:
@@ -140,6 +139,7 @@ export async function PlayerSections(props: PlayerSectionsProps) {
     // match date. Any failure simply leaves the board rank-free.
     loadParticipantRanks(teamFormTargets, player.platform, player.puuid).catch(() => new Map()),
   ]);
+  const publicRooms = new Set(roomSlugs);
   const filtered = Boolean(history.queue || history.champion || history.role || history.patch || history.result);
   const championSort: ChampionSort | undefined = props.csort || props.cdir ? {
     key: (["games", "winrate", "kda", "cs", "rating", "damage"] as const).find(key => key === props.csort) ?? "games",
@@ -162,9 +162,7 @@ export async function PlayerSections(props: PlayerSectionsProps) {
   // The percentile pool is a cached sample of other stored snapshots; any
   // failure simply hides the index — bests and duo records are computed from
   // this player alone.
-  const insightWindow = matches.slice(0, 20);
-  const pool: PoolGame[] = await performancePool(user?.id ?? null).catch(() => []);
-  const performanceIndex = buildPerformanceIndex(insightWindow, pool);
+  const performanceIndex = buildPerformanceIndex(insightWindow, pool, player.puuid);
   // Records and duo synergy run over the full stored sample (recent + older,
   // up to 100 games) and are labelled with that sample wherever they render.
   const bests = personalBests(matches);

@@ -225,3 +225,11 @@ it("returns no rating trend below three rated games", () => {
   ], now)).toBeNull();
   expect(ratingTrend([], now)).toBeNull();
 });
+
+it("excludes the viewed player before counting evidence for the peer comparison", () => {
+  const own = Array.from({ length: 5 }, (_, i) => game(i));
+  const peers = midPool().slice(0, 29);
+  expect(buildPerformanceIndex(own, [...peers, poolGame("viewed-player")], "viewed-player")).toBeNull();
+  expect(buildPerformanceIndex(own, [...midPool(), poolGame("viewed-player")], "viewed-player"))
+    .toEqual(buildPerformanceIndex(own, midPool()));
+});

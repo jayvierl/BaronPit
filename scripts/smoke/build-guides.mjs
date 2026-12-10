@@ -7,6 +7,8 @@ const buildOfTheDay = /Build of the day/i;
 function dailyDestination(html, page) {
   const section = html.match(/<section\b[^>]*aria-label="Build of the day"[^>]*>([\s\S]*?)<\/section>/)?.[1];
   assert.ok(section, `${page} renders the daily-build section`);
+  assert.equal([...section.matchAll(new RegExp(guideLink, "g"))].length, 1, "One link opens the featured guide");
+  assert.match(section, /<summary>When to use this build<\/summary>/);
   const href = section.match(guideLink)?.[1];
   assert.ok(href, `${page} links to the daily build's champion and stable guide anchor`);
   return new URL(href, "https://baronpit.example");
