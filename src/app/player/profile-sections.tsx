@@ -10,8 +10,9 @@ import styles from "./history.module.css";
 import profileStyles from "./profile.module.css";
 import { buildPlayerAnalytics, enemyChampionRecords, formComparison, personalTierList } from "@/lib/player-analytics";
 import { buildPerformanceIndex, formCurve, personalBests, ratingTrend, teammateRecords, type PoolGame } from "@/lib/performance-index";
+import { buildPlayerStrengths } from "@/lib/player-strengths";
 import { performancePool } from "@/lib/performance-pool";
-import { DuoSynergySection, EnemyCountersSection, FormCurveSparkline, FormDeltas, PerformanceIndexCard, PersonalBestsSection, PersonalTierListSection, RatingTrendSection } from "@/components/player-insights";
+import { DuoSynergySection, EnemyCountersSection, FormCurveSparkline, FormDeltas, PerformanceIndexCard, PersonalBestsSection, PersonalTierListSection, RatingTrendSection, RecentStrengths } from "@/components/player-insights";
 import { PlayerActivity, PlayerChampionAnalytics, PlayerPerformance, PlayerPlayStyle, PlayerRoleBreakdown, type ChampionSort } from "@/components/player-analytics";
 import { masteryNeedsCatalog, PlayerMastery } from "@/components/player-mastery";
 import { PlayerRankHistory } from "@/components/player-rank-history";
@@ -189,6 +190,7 @@ export async function PlayerSections(props: PlayerSectionsProps) {
       )}
       <div id="summary" className={profileStyles.anchor}>
         <PlayerStats player={player} source={result.source} variant="profile" />
+        <RecentStrengths summary={buildPlayerStrengths(matches)} />
         <RecentResults matches={history.matches} historyPath={formPath} partial={partial} />
       </div>
       <div className={profileStyles.layout}>

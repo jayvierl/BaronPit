@@ -1,4 +1,6 @@
 import Link from "next/link";
+import type { ReactElement } from "react";
+import type { buildPlayerStrengths } from "@/lib/player-strengths";
 import { matchSectionId } from "@/lib/match-history";
 import type { EnemyChampionRecords, FormComparison, PersonalTierList } from "@/lib/player-analytics";
 import type { DimensionScore, DuoPartner, FormCurve, PerformanceIndex, PersonalBest, RatingTrend } from "@/lib/performance-index";
@@ -11,6 +13,26 @@ const DIMENSION_FORMAT: Record<DimensionScore["key"], (value: number) => string>
   vision: value => `${value.toFixed(1)} vision/min`,
   consistency: value => `${value.toFixed(1)} rating spread`,
 };
+
+export function RecentStrengths({ summary }: { summary: ReturnType<typeof buildPlayerStrengths> }) {
+  const { games, strengths } = summary;
+  return (
+    <section className={styles.strengths} aria-labelledby="recent-strengths">
+      <header>
+        <h2 id="recent-strengths">Recent strengths</h2>
+        {games > 0 && <span>{games} recent Rift {games === 1 ? "game" : "games"} · 15+ min</span>}
+      </header>
+      {strengths.length > 0 ? (
+        <ul>
+          {strengths.map(strength => <li key={strength.key}>
+            <strong>{strength.label}</strong>
+            <span>{strength.evidence}</span>
+          </li>)}
+        </ul>
+      ) : <p>No repeated strengths to highlight in the available games yet.</p>}
+    </section>
+  );
+}
 
 function Radar({ index }: { index: PerformanceIndex }) {
   const size = 230;
@@ -95,7 +117,7 @@ export function PerformanceIndexCard({ index, bests, bestBaseHref, partial, best
       </div>
       <p className={styles.meta}>
         Scored against {index.roleLabel ? `${index.roleLabel} games` : "games"} sampled from other Baron Pit players, across the {scope}.
-        Damage is not stored in match records, so Aggression reflects kill participation only.
+        Aggression measures kill participation.
       </p>
       <div className={styles.layout}>
         <Radar index={index} />
@@ -183,6 +205,20 @@ export function PersonalBestsSection({ bests, bestBaseHref, partial, sampleGames
   );
 }
 
+function ShortRecordList({ children, className, noun }: {
+  children: ReactElement[]; className: string; noun: "champion" | "partner";
+}) {
+  const visible = 3;
+  const remaining = children.length - visible;
+  return <>
+    <ul className={className}>{children.slice(0, visible)}</ul>
+    {remaining > 0 && <details className={styles.moreRecords}>
+      <summary>{remaining} more {noun}{remaining === 1 ? "" : "s"}</summary>
+      <ul className={className}>{children.slice(visible)}</ul>
+    </details>}
+  </>;
+}
+
 export function DuoSynergySection({ partners, identifiedGames, sampleGames }: {
   partners: DuoPartner[];
   /** Stored games where at least one teammate is identified by name and tag. */
@@ -195,17 +231,17 @@ export function DuoSynergySection({ partners, identifiedGames, sampleGames }: {
       <h2 id="duo-synergy">Duo synergy</h2>
       <p className={styles.meta}>
         {identifiedGames < sampleGames
-          ? `Records with teammates met at least twice, from the ${identifiedGames} of ${sampleGames} stored games where teammates are identified by name and tag. Teammates stored without a tag are not counted.`
-          : `Records with teammates met at least twice. Teammates are identified by name and tag in all ${sampleGames} stored games.`}
+          ? `2+ games together · teammates identified in ${identifiedGames} of ${sampleGames} stored games.`
+          : `2+ games together · teammates identified in all ${sampleGames} stored games.`}
       </p>
-      <ul className={styles.deltas}>
+      <ShortRecordList className={styles.deltas} noun="partner">
         {partners.map(partner => (
           <li key={`${partner.name}#${partner.tag}`}>
             <span>{partner.name}#{partner.tag}</span>
             <strong>{partner.wins}W–{partner.losses}L · {partner.games} games together</strong>
           </li>
         ))}
-      </ul>
+      </ShortRecordList>
     </section>
   );
 }
@@ -214,17 +250,17 @@ export function EnemyCountersSection({ counters }: { counters: EnemyChampionReco
   if (!counters.records.length) return null;
   return (
     <section className={styles.panel} aria-labelledby="enemy-counters">
-      <h2 id="enemy-counters">Record vs enemy champions</h2>
+      <h2 id="enemy-counters">Most-faced enemy champions</h2>
       <p className={styles.meta}>
-        {counters.coveredGames < counters.sampleGames
-          ? `Games with each champion on the enemy team, from the ${counters.coveredGames} of your ${counters.sampleGames} stored games with a full enemy team recorded. Only champions faced at least 3 times are listed. This counts enemy-team appearances, not lane matchups.`
-          : `Games with each champion on the enemy team, from all ${counters.sampleGames} stored games with a full enemy team recorded. Only champions faced at least 3 times are listed. This counts enemy-team appearances, not lane matchups.`}
+        Enemy-team picks from {counters.coveredGames < counters.sampleGames
+          ? `${counters.coveredGames} of ${counters.sampleGames}`
+          : counters.sampleGames} stored games · 3+ appearances each
       </p>
       <ul className={styles.deltas}>
-        {counters.records.map(record => (
+        {counters.records.slice(0, 5).map(record => (
           <li key={record.id}>
             <span>{record.name}</span>
-            <strong>{record.wins}W–{record.losses}L · {record.games} games against</strong>
+            <strong>{record.wins}W–{record.losses}L · {record.games} games</strong>
           </li>
         ))}
       </ul>
@@ -238,10 +274,9 @@ export function PersonalTierListSection({ tier }: { tier: PersonalTierList }) {
     <section className={styles.panel} aria-labelledby="personal-tier-list">
       <h2 id="personal-tier-list">Your champions by your results</h2>
       <p className={styles.meta}>
-        Champions with at least 3 games across your {tier.sampleGames} stored games, ordered by win rate.
-        This ranks your own history only — it is not a meta tier list. Averages use the games where each figure is stored.
+        Highest personal win rates · 3+ games per champion · {tier.sampleGames} stored games.
       </p>
-      <ul className={styles.bests}>
+      <ShortRecordList className={styles.bests} noun="champion">
         {tier.entries.map(entry => (
           <li key={entry.id}>
             <div className={styles.card}>
@@ -258,7 +293,7 @@ export function PersonalTierListSection({ tier }: { tier: PersonalTierList }) {
             </div>
           </li>
         ))}
-      </ul>
+      </ShortRecordList>
     </section>
   );
 }
