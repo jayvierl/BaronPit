@@ -8,6 +8,11 @@ const nextConfig: NextConfig = {
   // reachable from client components for shared helpers, but the pg code
   // path only ever executes on the server.
   serverExternalPackages: ["pg"],
+  turbopack: {
+    resolveAlias: {
+      pg: { browser: "./src/lib/pg-browser-stub.ts" },
+    },
+  },
   webpack: (config, { isServer }) => {
     if (!isServer) {
       config.resolve = config.resolve ?? {};
