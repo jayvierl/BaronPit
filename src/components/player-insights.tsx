@@ -214,17 +214,17 @@ export function EnemyCountersSection({ counters }: { counters: EnemyChampionReco
   if (!counters.records.length) return null;
   return (
     <section className={styles.panel} aria-labelledby="enemy-counters">
-      <h2 id="enemy-counters">Record vs enemy champions</h2>
+      <h2 id="enemy-counters">Most-faced enemy champions</h2>
       <p className={styles.meta}>
-        {counters.coveredGames < counters.sampleGames
-          ? `Games with each champion on the enemy team, from the ${counters.coveredGames} of your ${counters.sampleGames} stored games with a full enemy team recorded. Only champions faced at least 3 times are listed. This counts enemy-team appearances, not lane matchups.`
-          : `Games with each champion on the enemy team, from all ${counters.sampleGames} stored games with a full enemy team recorded. Only champions faced at least 3 times are listed. This counts enemy-team appearances, not lane matchups.`}
+        Enemy-team picks from {counters.coveredGames < counters.sampleGames
+          ? `${counters.coveredGames} of ${counters.sampleGames}`
+          : counters.sampleGames} stored games · 3+ appearances each
       </p>
       <ul className={styles.deltas}>
-        {counters.records.map(record => (
+        {counters.records.slice(0, 5).map(record => (
           <li key={record.id}>
             <span>{record.name}</span>
-            <strong>{record.wins}W–{record.losses}L · {record.games} games against</strong>
+            <strong>{record.wins}W–{record.losses}L · {record.games} games</strong>
           </li>
         ))}
       </ul>

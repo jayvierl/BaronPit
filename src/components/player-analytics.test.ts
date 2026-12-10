@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 import { buildPlayerAnalytics } from "@/lib/player-analytics";
 import type { MatchSummary } from "@/lib/pure";
+import { EnemyCountersSection } from "./player-insights";
 import { PlayerActivity, PlayerChampionAnalytics, PlayerPerformance, PlayerPlayStyle, PlayerRoleBreakdown } from "./player-analytics";
 
 const now = Date.parse("2026-11-27T00:00:00Z");
@@ -77,4 +78,21 @@ it("keeps champion room and build links working without presenting the seven-day
   expect(result).toContain("Solo/Duo and Flex games in this snapshot");
   expect(result).toContain("1W–0L");
   expect(result).toContain("0W–1L");
+});
+
+it("shows at most five most-faced champions and keeps the sample coverage visible", () => {
+  const records = ["Miss Fortune", "Yasuo", "Jhin", "Lux", "Tristana", "Kayn"].map((name, i) =>
+    ({ id: name, name, games: 10 - i, wins: 4, losses: 6 - i }));
+  function render(count: number) {
+    return renderToStaticMarkup(createElement(EnemyCountersSection, {
+      counters: { records: records.slice(0, count), coveredGames: 70, sampleGames: 79 },
+    }));
+  }
+  const html = render(6);
+  expect(html.match(/<li>/g)).toHaveLength(5);
+  expect(html).toContain("Tristana");
+  expect(html).not.toContain("Kayn");
+  expect(html).toContain("70 of 79 stored games");
+  expect(render(2).match(/<li>/g)).toHaveLength(2);
+  expect(render(0)).toBe("");
 });
