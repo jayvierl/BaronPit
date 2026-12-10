@@ -28,7 +28,7 @@ import { createDatabaseClient, type Sql } from "./db-driver";
  */
 // Keep the deployed pre-generation bundle from replaying old DDL during a rolling release.
 const LEGACY_SCHEMA_REVISION = "baron-profile-avatar-20261126-1";
-const SCHEMA_GENERATION = 12;
+const SCHEMA_GENERATION = 13;
 let client: Sql | undefined;
 let ready: Promise<void> | undefined;
 
@@ -441,6 +441,17 @@ export function schemaStatements(sql: Sql, checkAfterLock = false) {
     ...[...ownershipSchema, ...decisionSchema, ...moderationDecisionsSchema, ...librarySchema, ...pilotSchema, ...duoExtraSchema, ...duoFitSchema, ...reviewHourSchema, ...communityObjectiveSchema, ...spotlightSchema, ...dailyCallSchema, ...quoteSchema].map(text => sql(text, [])),
     sql`CREATE TABLE IF NOT EXISTS wp_safety_page_delivery (receipt uuid PRIMARY KEY, opened_at timestamptz NOT NULL,
       attempts integer NOT NULL DEFAULT 0, next_attempt timestamptz NOT NULL DEFAULT now(), lease_id uuid, delivered_at timestamptz)`,
+    sql`CREATE TABLE IF NOT EXISTS wp_build_trials (
+      id SERIAL PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES wp_users(id) ON DELETE CASCADE,
+      champion TEXT NOT NULL, slug TEXT NOT NULL, edition TEXT NOT NULL, guide JSONB NOT NULL,
+      saved_at TIMESTAMPTZ NOT NULL DEFAULT now(), UNIQUE(user_id,champion,slug,edition))`,
+    sql`CREATE INDEX IF NOT EXISTS wp_build_trials_recent ON wp_build_trials(user_id,id DESC)`,
+    sql`CREATE TABLE IF NOT EXISTS wp_build_reflections (
+      id SERIAL PRIMARY KEY, trial_id INTEGER NOT NULL REFERENCES wp_build_trials(id) ON DELETE CASCADE,
+      submission UUID NOT NULL, verdict TEXT NOT NULL CHECK (verdict IN ('again','change','note')),
+      note TEXT NOT NULL CHECK (length(note)<=500), match_id TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      UNIQUE(trial_id,submission))`,
+    sql`CREATE INDEX IF NOT EXISTS wp_build_reflections_recent ON wp_build_reflections(trial_id,id DESC)`,
     ...profilePhotoSchema(sql),
     sql`INSERT INTO wp_meta(key,value) VALUES ('schema_revision',${LEGACY_SCHEMA_REVISION})
       ON CONFLICT(key) DO UPDATE SET value=excluded.value WHERE wp_meta.value IS DISTINCT FROM excluded.value`,

@@ -2,6 +2,7 @@
 // SQL queries, schema, signed cookies and route handlers. No test hooks are present in src/.
 import { createHash } from "node:crypto";
 import { PGlite } from "@electric-sql/pglite";
+import championRoster from "../../src/lib/champion-catalog.json" with { type: "json" };
 import { clearFixturePhoto, fixturePhotoEnv } from "./photo-scanner.mjs";
 import { seedPlayerDepth } from "./profile-depth-fixture.mjs";
 
@@ -16,6 +17,12 @@ const feedSeededAt = new Date(Date.now() - 60_000).toISOString();
 // Ballots sit a little older than the feed posts so they never reorder it.
 const ballotSeededAt = new Date(Date.now() - 120_000).toISOString();
 const realFetch = globalThis.fetch;
+const availableChampionIds = new Set(process.env.SMOKE_MATCH_DISCUSSION === "1" ? ["Ashe", "Nami", "Lulu"] : ["Ashe"]);
+const allChampions = process.env.SMOKE_FULL_CHAMPION_CATALOG === "1";
+const fixtureChampions = Object.fromEntries(championRoster.list
+  .filter(champion => allChampions || availableChampionIds.has(champion.id))
+  .map(champion => [champion.id, champion]));
+fixtureChampions.Ashe = { ...fixtureChampions.Ashe, tags: ["Marksman", "Support"] };
 const rawParsers = Object.fromEntries(
   [
     16, 17, 18, 19, 20, 21, 23, 25, 26, 114, 700, 701, 1043, 1082, 1114, 1184, 1700, 2950, 3802, 1000, 1005,
@@ -327,15 +334,7 @@ globalThis.fetch = async function fixtureFetch(input, init) {
         spells: ["Ranger’s Focus", "Volley", "Hawkshot", "Enchanted Crystal Arrow"].map(name => ({ name, description: "Fixture ability description." })),
       } } });
     if (url.pathname === "/cdn/16.23.1/data/en_US/champion.json")
-      return Response.json({
-        data: {
-          Ashe: { id: "Ashe", key: 22, name: "Ashe", title: "the Frost Archer", tags: ["Marksman", "Support"] },
-          ...(process.env.SMOKE_MATCH_DISCUSSION === "1" ? {
-            Nami: { id: "Nami", key: 267, name: "Nami", title: "the Tidecaller", tags: ["Support", "Mage"] },
-            Lulu: { id: "Lulu", key: 117, name: "Lulu", title: "the Fae Sorceress", tags: ["Support", "Mage"] },
-          } : {}),
-        },
-      });
+      return Response.json({ data: fixtureChampions });
   }
   if (url.origin === process.env.SMOKE_ORIGIN) return realFetch(input, init);
   throw new Error("A fixture attempted an unconfigured external request.");

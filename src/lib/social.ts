@@ -375,6 +375,7 @@ export async function reconfirmBuild(user: User, postId: number): Promise<{ ok: 
     [user.id, postId])]);
   const prior = source[0]?.data as Record<string, unknown> | undefined;
   if (!prior) return { ok: false, error: "Only the author of a published build can re-confirm it." };
+  if (prior.swap !== undefined) return { ok: false, error: "This item swap is tied to its original patch. Share a new swap for the current patch." };
   if (catalog.patch !== patch) return { ok: false, error: "The current item and rune catalog is unavailable. Try again shortly." };
   const keystone = prior.keystone == null ? null : buildKeystone(prior.keystone);
   const loadout = prior.keystone == null || keystone ? verifyBuildLoadout(catalog, prior.items, keystone?.id) : null;
