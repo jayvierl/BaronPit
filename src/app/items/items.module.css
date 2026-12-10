@@ -10,3 +10,5 @@
 
 .grid li > span { display: flex; align-items: center; }
 .grid li > span > a { flex: 1; }
+
+.pendingResults { opacity: .5; }

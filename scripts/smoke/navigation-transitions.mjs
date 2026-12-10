@@ -16,8 +16,18 @@ try {
     page.on("request", request => {
       if (request.resourceType() === "document" && request.frame() === page.mainFrame()) documents.push(request.url());
     });
+    const pendingRead = Promise.withResolvers();
+    await page.route("**/items?*", async route => {
+      const url = new URL(route.request().url());
+      if (url.searchParams.get("q") === "boots" && route.request().headers().rsc) await pendingRead.promise;
+      await route.fallback();
+    });
     await page.getByRole("searchbox", { name: "Item name or ID" }).fill("boots");
-    await page.getByRole("button", { name: "Apply" }).click();
+    try {
+      await page.getByRole("button", { name: "Apply" }).click();
+      await page.getByText("Updating items…", { exact: true }).waitFor();
+      assert.equal(await page.locator("main [inert] a").count() > 0, true, "Stale item links must be inert during filtering");
+    } finally { pendingRead.resolve(); }
     await page.waitForURL(url => url.pathname === "/items" && url.searchParams.get("q") === "boots");
     const nav = page.getByRole("navigation", { name: mobile ? "Primary" : "Primary desktop", exact: true });
     await nav.getByRole("link", { name: "Search", exact: true }).click();
