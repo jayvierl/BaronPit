@@ -1,3 +1,4 @@
+import { COMMUNITY_MATCH_LIMIT, PROFILE_MATCH_LIMIT, OLDER_MATCH_LIMIT, hasBoundedOlderWindow } from "./match-window";
 import { consumeWindow } from "./rate-window";
 import { matchRegion } from "./match-context";
 import { createHash } from "node:crypto";
@@ -9,7 +10,7 @@ import { playerSnapshotTiming, readRankedEntries, type RankedEntry } from "./pla
 /**
  * Riot API access — on-demand recent form ONLY (build brief §2/§8).
  * A player's wp_players row holds a bounded on-demand sample. The latest 20
- * keep their existing community semantics; the profile can extend it to 100.
+ * keep their existing community semantics; the profile can extend it to 25.
  */
 
 import { PLATFORMS, isPlatform, type PlatformId } from "./platforms";
@@ -24,8 +25,6 @@ import { eligibleForMatchRating, MATCH_DETAILS_VERSION } from "./match-performan
 export { summarize, EMPTY_SNAPSHOT };
 export type { MatchSummary, PlayerSnapshot };
 
-const COMMUNITY_MATCH_LIMIT = 20;
-const PROFILE_MATCH_LIMIT = 100;
 export const PLAYER_UPDATE_INTERVAL_MS = 2 * 60_000;
 
 function regionFor(platform: string): "americas" | "europe" | "asia" | "sea" {
@@ -204,17 +203,17 @@ function storedMastery(raw: unknown): ChampionMastery | undefined {
 }
 
 export function playerFromRow(r: Record<string, unknown>): Player {
-  const stored = r.snapshot as Partial<PlayerSnapshot> & { olderMatches?: unknown; historyComplete?: unknown; rankedEntries?: unknown; championMastery?: unknown } | null;
+  const stored = r.snapshot as Partial<PlayerSnapshot> & { olderMatches?: unknown; historyComplete?: unknown; matchWindow?: unknown; rankedEntries?: unknown; championMastery?: unknown } | null;
   const recent = readStoredMatches(stored?.matches, COMMUNITY_MATCH_LIMIT);
-  const older = readStoredMatches(stored?.olderMatches, PROFILE_MATCH_LIMIT - COMMUNITY_MATCH_LIMIT, recent);
+  const older = hasBoundedOlderWindow(stored) ? readStoredMatches(stored?.olderMatches, OLDER_MATCH_LIMIT, recent) : [];
   // Aggregate-only rows cannot establish which games were public. Valid excluded
   // queues still count toward source completeness, as their details were retrieved.
   const snapshot = Array.isArray(stored?.matches)
     ? { ...summarize(recent.filter(match => isPublicMatchQueue(match.queueId))),
         coverageFrom: stored.coverageFrom, coverageThrough: stored.coverageThrough }
     : EMPTY_SNAPSHOT;
-  const complete = stored?.historyComplete === true && older.length === (Array.isArray(stored.olderMatches) ? stored.olderMatches.length : 0) &&
-    recent.length === stored.matches?.length && [...recent, ...older].every(match => Number.isSafeInteger(match.queueId) && match.queueId >= 0);
+  const complete = stored?.historyComplete === true && older.length === (Array.isArray(stored.olderMatches) ? Math.min(stored.olderMatches.length, OLDER_MATCH_LIMIT) : 0) &&
+    Array.isArray(stored.matches) && recent.length === Math.min(stored.matches.length, COMMUNITY_MATCH_LIMIT) && [...recent, ...older].every(match => Number.isSafeInteger(match.queueId) && match.queueId >= 0);
   const publicOlder = older.filter(match => isPublicMatchQueue(match.queueId));
   return {
     puuid: String(r.puuid),
@@ -502,12 +501,12 @@ async function loadPlayer(platform: string, gameName: string, tagLine: string, s
   const rawCore = matchList?.slice(0, COMMUNITY_MATCH_LIMIT) ?? [];
   const coreIds = [...new Set(rawCore.filter(validMatchId))];
   const allIds = [...new Set(matchList?.filter(validMatchId) ?? [])];
-  const olderIds = allIds.filter(id => !coreIds.includes(id)).slice(0, PROFILE_MATCH_LIMIT - COMMUNITY_MATCH_LIMIT);
+  const olderIds = allIds.filter(id => !coreIds.includes(id)).slice(0, OLDER_MATCH_LIMIT);
   const coreSet = new Set(coreIds);
   const known = new Map((fallback?.matchHistory?.matches ?? fallback?.snapshot.matches ?? []).map(match => [match.matchId, match]));
   const storedHistory = fallback ? observed.snapshot as { matches?: unknown; olderMatches?: unknown } | null : null;
   const priorCore = readStoredMatches(storedHistory?.matches, COMMUNITY_MATCH_LIMIT, [], true);
-  const priorOlder = readStoredMatches(storedHistory?.olderMatches, PROFILE_MATCH_LIMIT - COMMUNITY_MATCH_LIMIT, priorCore);
+  const priorOlder = readStoredMatches(storedHistory?.olderMatches, OLDER_MATCH_LIMIT, priorCore);
   if (fallback) {
     for (const match of priorOlder) {
       if (allIds.includes(match.matchId)) known.set(match.matchId, match);
@@ -550,11 +549,7 @@ async function loadPlayer(platform: string, gameName: string, tagLine: string, s
     const legacy = [...new Set([...rankedLegacy, ...missingDetails])].slice(0, 4);
     const accepting = await collectMatchDetails(legacy, region, puuid, known, deadline, coreSet);
     const missing = olderIds.filter(id => !known.has(id));
-    // Coordinate large cold backfills across function instances. Ordinary
-    // handfuls of new games and cached rows do not require the application lease.
-    const bulkAllowed = missing.length <= 8 || (accepting && !retryAt() &&
-      await claimRiotWindow("riot:profile-deep").catch(() => false));
-    if (accepting && bulkAllowed) {
+    if (accepting) {
       await collectMatchDetails(missing, region, puuid, known, deadline, coreSet);
     }
   }
@@ -565,8 +560,11 @@ async function loadPlayer(platform: string, gameName: string, tagLine: string, s
     const olderMatches = olderIds.flatMap(id => known.get(id) ?? []);
     history = { olderMatches, historyComplete: matchList?.length === allIds.length && recentMatches.length + olderMatches.length === allIds.length };
   } else if (fallback?.matchHistory && rawCore.length === COMMUNITY_MATCH_LIMIT) {
-    const olderMatches = [...priorCore.filter(match => !coreSet.has(match.matchId)), ...priorOlder.filter(match => !coreSet.has(match.matchId))]
-      .slice(0, PROFILE_MATCH_LIMIT - COMMUNITY_MATCH_LIMIT);
+    // A community refresh requests only 20 IDs. Keep older rows only when the
+    // previous window contains the boundary ID and proves what followed it.
+    const prior = [...priorCore, ...priorOlder];
+    const boundary = prior.findIndex(match => match.matchId === coreIds.at(-1));
+    const olderMatches = !fallback.matchHistory.complete || boundary < 0 ? [] : prior.slice(boundary + 1, boundary + 1 + OLDER_MATCH_LIMIT);
     history = { olderMatches, historyComplete: fallback.matchHistory.complete && coreIds.every((id, index) => id === priorCore[index]?.matchId) };
   }
   // Retain the bounded source rows for private duo checks and incremental reuse.
@@ -577,8 +575,8 @@ async function loadPlayer(platform: string, gameName: string, tagLine: string, s
     snapshot.coverageThrough = Math.max(...recentMatches.map(m => m.playedAt));
     snapshot.coverageFrom = recentMatches.length < COMMUNITY_MATCH_LIMIT ? 0 : Math.min(...recentMatches.map(m => m.startedAt!));
   }
-  if (history) history.olderMatches = readStoredMatches(history.olderMatches, PROFILE_MATCH_LIMIT - COMMUNITY_MATCH_LIMIT, recentMatches);
-  const stored = { ...snapshot, rankedEntries, rankObservedAt, matchObservedAt: Date.now(), championMastery, ...history };
+  if (history) history.olderMatches = readStoredMatches(history.olderMatches, OLDER_MATCH_LIMIT, recentMatches);
+  const stored = { ...snapshot, rankedEntries, rankObservedAt, matchObservedAt: Date.now(), matchWindow: PROFILE_MATCH_LIMIT, championMastery, ...history };
   const rows = await q`WITH accepted_snapshot AS (
     INSERT INTO wp_players
       (puuid, platform, game_name, tag_line, summoner_level, profile_icon,

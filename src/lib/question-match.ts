@@ -1,3 +1,4 @@
+import { storedMatchWindowSql } from "./match-window";
 import { HIDDEN_AUTHORS } from "./community-queries";
 import { dbAvailable, queryRows } from "./db";
 import { parseMatchSelection, projectMatchContext, type MatchContext, type MatchSelection } from "./match-context";
@@ -24,11 +25,8 @@ export async function resolveQuestionMatch(input: Record<string, unknown>, viewe
   ) SELECT s.puuid,s.platform,s.game_name,s.tag_line,${matchObservedMs("s.snapshot", "s.fetched_at")} AS observed_ms,m.game,
     EXISTS(SELECT 1 FROM wp_links l WHERE l.puuid=s.puuid AND l.verified AND l.user_id=$1
       AND NOT EXISTS(SELECT 1 FROM wp_links other WHERE other.puuid=s.puuid AND other.verified AND other.user_id<>l.user_id)) AS own_game
-  FROM source s CROSS JOIN LATERAL jsonb_array_elements(
-    (CASE WHEN jsonb_typeof(s.snapshot->'matches')='array' THEN s.snapshot->'matches' ELSE '[]'::jsonb END) ||
-    (CASE WHEN jsonb_typeof(s.snapshot->'olderMatches')='array' THEN s.snapshot->'olderMatches' ELSE '[]'::jsonb END)
-  ) WITH ORDINALITY AS m(game,position)
-  WHERE m.position<=100 AND m.game->>'matchId'=$6 LIMIT 2`,
+  FROM source s CROSS JOIN LATERAL jsonb_array_elements(${storedMatchWindowSql("s.snapshot")}) AS m(game)
+  WHERE m.game->>'matchId'=$6 LIMIT 2`,
   [viewerId, "puuid" in selection ? selection.puuid : null, "platform" in selection ? selection.platform : null,
     publicId?.gameName ?? null, publicId?.tagLine ?? null, selection.matchId, MATCH_SOURCE_MAX_AGE_MS]);
   if (rows.length !== 1) return null;

@@ -187,12 +187,13 @@ describe("moderated decision questions", () => {
     await q`INSERT INTO wp_users(id,email,display_name) VALUES(5,'source@example.test','Match Owner')`;
     await q`INSERT INTO wp_players(puuid,platform,game_name,tag_line,snapshot)
       VALUES('private-source-key','na1','Target Name','LAB',${JSON.stringify({matches:[{...match,matchId:hidden.matchId,queueId:0}],
-        olderMatches:[match,{...match,matchId:aram.matchId,queueId:450}]})}::jsonb)`;
+        historyComplete:true,olderMatches:[match,{...match,matchId:aram.matchId,queueId:450},null,null,null,{...match,matchId:"NA1_8826"}]})}::jsonb)`;
     await q`INSERT INTO wp_links(user_id,puuid,verified) VALUES(5,'private-source-key',true)`;
     expect(await readQuestionMatch(proof,3)).toMatchObject({ authorRole:"spectator",queueId:420,region:"na1",patch:"26.22",items:[3031],
       matchHref:"/player?platform=na1&riotId=Target+Name%23LAB&match=NA1_8871#match-NA1_8871" });
     expect(await readQuestionMatch(proof,5)).toMatchObject({ authorRole:"player" });
     expect(await readQuestionMatch(hidden,5)).toBeNull();
+    expect(await readQuestionMatch({...proof, matchId:"NA1_8826"},5)).toBeNull();
     expect(await readQuestionMatch(aram,3)).toMatchObject({ role:"TEAM", queueId:450 });
     expect(await readQuestionMatch({...proof,platform:"euw1"},3)).toBeNull();
     const reader = {...owner,id:3};

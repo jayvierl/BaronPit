@@ -83,6 +83,7 @@ try {
     const context = await fixtureContext(browser, fixture.origin, width, true, phone, phone);
     const page = await context.newPage();
     page.setDefaultTimeout(10000);
+    if (phone) await page.emulateMedia({ colorScheme: "dark" });
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
     const activate = locator => phone ? locator.tap() : locator.press("Enter");
@@ -128,6 +129,11 @@ try {
     await search.press("Enter");
     await page.waitForURL(url => url.pathname === "/player" && url.searchParams.get("riotId") === riotId);
     await visible(page.getByRole("heading", { name: riotId }));
+    await activate(page.getByText("Compare wins and losses", {exact: true}));
+    const table = page.getByRole("table", {name: /Support.*Ranked Solo.*latest 25 games/});
+    await visible(table);
+    await visible(table.getByRole("columnheader", {name: "3 losses"}));
+    await visible(table.getByRole("rowheader", {name: "Deaths per 10 min"}));
     const quick = page.getByRole("navigation", { name: "Quick queue filters" });
     await activate(quick.getByRole("link", { name: "Ranked", exact: true }));
     await page.waitForURL(url => url.searchParams.get("queue") === "ranked");
@@ -144,14 +150,20 @@ try {
     await visible(unrated.getByText(/no current rating evidence/));
     assert.equal(await unrated.locator("[aria-label^='Baron Match Rating']").count(), 0);
     const inventory = first.getByRole("list", { name: "Final inventory", exact: true });
-    await visible(inventory.getByRole("link", { name: /Ionian Boots of Lucidity/ }));
+    assert.equal(await inventory.isVisible(), false);
+    assert.equal(await first.getByRole("link", { name: "Fixture Archer#NA1" }).isVisible(), false);
     if (screenshotDir) {
       await first.evaluate(el => el.scrollIntoView({ block: "start" }));
       await capture(page, join(screenshotDir, "ranked-matches-" + width + ".png"));
     }
-    await activate(first.locator("summary").first());
+    await activate(first.getByRole("link", { name: /Explain this match rating/ }));
+    await page.waitForURL(url => url.hash === "#match-" + depthMatchId(0) + "-rating");
     await visible(first.getByText("Why this score?", { exact: true }));
+    await visible(inventory.getByRole("link", { name: /Ionian Boots of Lucidity/ }));
+    await visible(first.getByText("What went well"));
     await visible(first.getByText(/65% vs 35%/));
+    await visible(first.getByText("Worth reviewing"));
+    await visible(first.getByText(/1.9 vs 2.2/));
     for (const team of ["Allied team", "Opposing team"]) {
       // The heading sits in the teamHead row (with the Won/Lost pill); the
       // member list lives on the enclosing team panel, two parents up.

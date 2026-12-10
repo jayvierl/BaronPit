@@ -1,8 +1,8 @@
 import type { MatchParticipantSummary, MatchSummary } from "./pure";
 
-export const RATING_VERSION = 2;
-export const RATING_DESCRIPTION = "In completed ranked Solo/Duo and Flex games of at least 15 minutes, we compare each player with the opponent in the same role. We weigh kill participation, damage per gold, vision per minute, deaths per ten minutes, gold per minute and, when available for everyone, objective damage per minute. An even comparison scores 5.5. The highest unrounded score on each complete team earns MVP (win) or Team Ace (loss). Exact ties share the badge.";
-export const MATCH_DETAILS_VERSION = 3;
+export const RATING_VERSION = 3;
+export const RATING_DESCRIPTION = "In completed ranked Solo/Duo and Flex games of at least 15 minutes, we compare each player with the opponent in the same role. We weigh kill participation, damage per gold, vision per minute, deaths per ten minutes, gold per minute and, when available for everyone, objective damage per minute. An even comparison scores 5.5. A weighted advantage of 25% scores 7.8 and 50% scores 8.9. The highest unrounded score on each complete team earns MVP (win) or Team Ace (loss). Exact ties share the badge.";
+export const MATCH_DETAILS_VERSION = 4;
 export const EARLY_SURRENDER_REASON = "Early surrenders and remakes are excluded.";
 const missing = "The match record lacks complete, comparable role data.";
 
@@ -35,6 +35,22 @@ export function validRating(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value >= 1 && value <= 10;
 }
 
+// The old score preserved the full weighted role advantage without rounding.
+// Expand the positive half of that scale while keeping parity at 5.5 and
+// both endpoints fixed. The curve stays strictly increasing, so it preserves
+// team ordering. Use the same transform for fresh evidence and cached scores.
+function calibrateRoleScore(linear: number) {
+  if (linear <= 5.5) return linear;
+  const advantage = (linear - 5.5) / 4.5;
+  return 5.5 + 4.5 * (3 * advantage / (1 + 2 * advantage));
+}
+
+export function storedMatchRating(value: unknown, detailsVersion: unknown): number | undefined {
+  if (!validRating(value)) return undefined;
+  if (detailsVersion === 3) return calibrateRoleScore(value);
+  return detailsVersion === MATCH_DETAILS_VERSION ? value : undefined;
+}
+
 export function withTeamBadges(team: MatchParticipantSummary[], win: boolean): MatchParticipantSummary[] {
   if (team.length !== 5 || !team.every(p => validRating(p.performanceRating))) return team;
   const best = Math.max(...team.map(p => p.performanceRating!));
@@ -48,7 +64,7 @@ type Evidence = {
   team: Team; role: string; takedowns: number; deaths: number; vision: number;
   damage: number; gold: number; objectives: unknown;
 };
-type Rated = { score: number; reason: string };
+type Rated = { score: number; reason: string; highlights?: MatchSummary["ratingHighlights"] };
 type Result = { rows: Rated[] } | { reason: string };
 const roles = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"];
 
@@ -102,12 +118,22 @@ export function rateMatch(participants: Record<string, unknown>[], queue: number
       const delta = direction * (signal.own - signal.other) / Math.max(signal.floor, signal.own, signal.other);
       return { ...signal, impact: delta * signal.weight };
     });
-    const score = 5.5 + 4.5 * weighted.reduce((sum, s) => sum + s.impact, 0) / weighted.reduce((sum, s) => sum + s.weight, 0);
-    const most = [...weighted].sort((a, b) => Math.abs(b.impact) - Math.abs(a.impact))[0];
-    const format = (n: number) => most.unit === "%" ? Math.round(n * 100) + "%" : n.toFixed(1);
-    const reason = most.impact === 0 ? "All measured contributions matched the opposing role." :
-      `Largest difference against the opposing role: ${most.name}, ${format(most.own)} vs ${format(most.other)}.`;
-    return { score, reason };
+    const balance = weighted.reduce((sum, s) => sum + s.impact, 0) / weighted.reduce((sum, s) => sum + s.weight, 0);
+    const score = calibrateRoleScore(5.5 + 4.5 * balance);
+    const biggestFirst = weighted.sort((a, b) => Math.abs(b.impact) - Math.abs(a.impact));
+    const format = (value: number, unit: string) => unit === "%" ? Math.round(value * 100) + "%" : value.toFixed(1);
+    const measured = biggestFirst.filter(s => s.impact !== 0 && format(s.own, s.unit) !== format(s.other, s.unit));
+    const describe = (s: typeof weighted[number]) => `${s.name}, ${format(s.own, s.unit)} vs ${format(s.other, s.unit)}`;
+    const most = measured[0];
+    const reason = most ? `Largest difference against the opposing role: ${describe(most)}.`
+      : "Measured contributions matched the opposing role at the displayed precision.";
+    const strength = measured.find(s => s.impact > 0);
+    const focus = measured.find(s => s.impact < 0);
+    const highlights = most ? {
+      ...(strength && { strength: describe(strength) }),
+      ...(focus && { focus: describe(focus) }),
+    } : undefined;
+    return { score, reason, highlights };
   });
   return { rows };
 }

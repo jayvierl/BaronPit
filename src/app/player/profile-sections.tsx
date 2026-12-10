@@ -164,7 +164,7 @@ export async function PlayerSections(props: PlayerSectionsProps) {
   // this player alone.
   const performanceIndex = buildPerformanceIndex(insightWindow, pool, player.puuid);
   // Records and duo synergy run over the full stored sample (recent + older,
-  // up to 100 games) and are labelled with that sample wherever they render.
+  // up to 25 games) and are labelled with that sample wherever they render.
   const bests = personalBests(matches);
   // Wave 3 extras run over the same full stored sample as the records and
   // duo sections, and carry that sample in their labels.

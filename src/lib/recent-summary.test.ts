@@ -84,3 +84,24 @@ describe("buildRecentSummary", () => {
     expect(buildRecentSummary([match({ ratingReason: EARLY_SURRENDER_REASON })])).toBeNull();
   });
 });
+
+describe("outcomes in comparable games", () => {
+  const games = (wins: number, losses: number) => Array.from({ length: wins + losses }, (_, i) => match({
+    win: i < wins, killParticipation: i < wins ? .61 : .4, deaths: i < wins ? 3 : 6, gamePatch: "16.23",
+  }));
+
+  it("compares per-game averages for one role, queue and patch", () => {
+    const sample = games(4, 3);
+    const result = buildRecentSummary([...sample, sample[0], ...games(3, 3).map(m => ({ ...m, queueId: 440 }))])!.outcomeComparison;
+    expect(result).toMatchObject({ role: "Bot", queue: "Ranked Solo/Duo", wins: 4, losses: 3,
+      rows: [{ wins: "61%", losses: "40%" }, { wins: "1.0", losses: "2.0" }] });
+  });
+
+  it("requires three measured wins and losses within the same window", () => {
+    const sample = games(3, 2);
+    const loss = games(0, 1)[0];
+    const ineligible = [{ ...loss, gamePatch: "16.22" }, { ...loss, matchId: "NA1_291", role: "TOP" },
+      { ...loss, matchId: "NA1_292", killParticipation: undefined }, { ...loss, matchId: "NA1_293", ratingReason: EARLY_SURRENDER_REASON }];
+    expect(buildRecentSummary([...sample, ...ineligible, ...games(16, 0), ...games(0, 1)])!.outcomeComparison).toBeNull();
+  });
+});

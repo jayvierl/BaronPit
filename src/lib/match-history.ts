@@ -1,3 +1,4 @@
+import { PROFILE_MATCH_LIMIT } from "./match-window";
 import { isEarlySurrender } from "./match-performance";
 import type { MatchSummary } from "./pure";
 
@@ -48,7 +49,7 @@ export type MatchResultFilter = "" | "win" | "loss";
 /** Every count and option comes from the same bounded match sample, newest first. */
 export function recentMatchHistory(matches: MatchSummary[], rawQueue?: string, rawChampion?: string, rawRole?: string,
   rawPatch?: string, rawResult?: string) {
-  const sample = matches.slice(0, 100);
+  const sample = matches.slice(0, PROFILE_MATCH_LIMIT);
   const queues = [...new Set(sample.map(m => queueKey(m.queueId)))].sort((a,b) => matchQueueName(a).localeCompare(matchQueueName(b)));
   const champions = [...new Set(sample.map(m => m.champion))].sort((a,b) => a.localeCompare(b));
   const roles = MATCH_ROLE_ORDER.filter(role => sample.some(m => m.role === role));

@@ -1,10 +1,11 @@
+import { PROFILE_MATCH_LIMIT } from "@/lib/match-window";
 import { MATCH_DETAIL_LIMIT, matchSectionId } from "@/lib/match-history";
 import type { MatchSummary } from "@/lib/pure";
 
 const PAGE_SIZE = 10;
 
 export function olderMatchPage(matches: readonly MatchSummary[], rawPage?: string, rawMatch?: string) {
-  const archive = matches.slice(MATCH_DETAIL_LIMIT);
+  const archive = matches.slice(MATCH_DETAIL_LIMIT, PROFILE_MATCH_LIMIT);
   const index = typeof rawMatch === "string" && matchSectionId(rawMatch)
     ? archive.findIndex(match => match.matchId === rawMatch) : -1;
   const requested = typeof rawPage === "string" && /^[1-9]\d{0,2}$/.test(rawPage) ? Number(rawPage) : null;

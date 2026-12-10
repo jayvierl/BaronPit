@@ -18,7 +18,7 @@ import { matchTags } from "@/lib/match-tags";
 import { matchLoadout } from "@/lib/match-loadout";
 import { isPlatform, playerStatsHref } from "@/lib/platforms";
 import { isPublicMatchQueue } from "@/lib/public-match-queues";
-import { gameCount, type MatchParticipantSummary, type MatchSummary } from "@/lib/pure";
+import type { MatchParticipantSummary, MatchSummary } from "@/lib/pure";
 import type { MatchTeamForms, TeamFormFigure } from "@/lib/team-form";
 import { RankBadge } from "@/components/rank-badge";
 import { rankLabel, rankShortLabel } from "@/lib/rank";
@@ -88,59 +88,52 @@ function MatchTags({ match }: { match: MatchSummary }) {
   </ul>;
 }
 
-/** Compact both-teams list for the collapsed row. Purely a visual duplicate —
- * the same rosters are available accessibly in the expanded scoreboard — so
- * it is hidden from assistive tech. Names truncate here (and only here);
- * the scoreboard wraps them instead. */
-function MiniTeams({ match }: { match: MatchSummary }) {
-  if (!match.teams || match.queueId === 0) return null;
-  return <div className={styles.miniTeams} aria-hidden="true">
-    {[match.teams.allies, match.teams.opponents].map((players, side) => (
-      <ul key={side} className={styles.miniTeam}>
-        {players.map((player, index) => (
-          <li key={index} className={styles.miniRow} data-viewed={player.isPlayer || undefined}>
-            <MatchPortrait champion={player.champion} size={18}/>
-            {/* Same display rule as the scoreboard: a name is shown only as
-                part of a full Riot ID (name + tag); otherwise the champion. */}
-            <span className={styles.miniName}>{player.name && player.tag ? player.name : player.champion}</span>
-          </li>
-        ))}
-      </ul>
-    ))}
-  </div>;
+function RatingLink({ href, score, children }: { href: string; score: number; children: React.ReactNode }) {
+  const props = { className: styles.ratingLink, href, "aria-label": `Explain this match rating of ${score.toFixed(1)} out of 10` };
+  // Native fragment navigation reveals a closed <details> without a router transition.
+  return href.startsWith("#") ? <a {...props}>{children}</a> : <Link {...props} prefetch={false}>{children}</Link>;
 }
 
-function MatchGlance({ match, patch }: { match: MatchSummary; patch: string }) {
+function MatchGlance({ match, ratingHref }: { match: MatchSummary; ratingHref?: string }) {
   const duration = Number.isFinite(match.durationSec) && match.durationSec >= 1 ? Math.floor(match.durationSec) : 0;
   const kp = match.killParticipation;
   const role = roles.get(match.role);
-  const sectionId = matchSectionId(match.matchId);
-  const catalog = match.items.length ? loadCatalog(patch) : null;
   return <div className={styles.glance}>
-    <div className={styles.glanceMain}>
-      <div className={styles.gameSummary}>
-        <MatchPortrait champion={match.champion} size={40}/>
-        <div className={styles.gameInfo}>
-          <p className={styles.championName}><strong>{match.champion}</strong><span>{role ?? "Role unavailable"}</span></p>
-          <p className={styles.byline}><Result win={match.win}/> · {queue(match)}</p>
-        </div>
-        <Kda match={match}/>
-        {sectionId && match.performanceRating !== undefined ? <a className={styles.ratingLink} href={`#${sectionId}-rating`} aria-label={`Explain this match rating of ${match.performanceRating.toFixed(1)} out of 10`}><MatchRating player={match}/></a> : <MatchRating player={match}/>}
+    <div className={styles.gameSummary}>
+      <MatchPortrait champion={match.champion} size={40}/>
+      <div className={styles.gameInfo}>
+        <p className={styles.championName}><strong>{match.champion}</strong><span>{role ?? "Role unavailable"}</span></p>
+        <p className={styles.byline}><Result win={match.win}/> · {queue(match)}</p>
       </div>
-      <p className={styles.matchNumbers}>
-        <MatchTiming playedAt={match.playedAt} durationSec={duration}/>
-        {Number.isFinite(match.cs) && <span>{match.cs} CS</span>}
-        {kp != null && kp >= 0 && kp <= 1 && <span>{Math.round(kp * 100)}% KP</span>}
-        {role === "Support" && match.vision != null
-          ? <span>{match.vision} vision</span>
-          : duration > 0 && Number.isFinite(match.cs) && <span>{(match.cs * 60 / duration).toFixed(1)} CS/min</span>}
-      </p>
-      {catalog && <Suspense fallback={null}><MatchItems ids={match.items} catalog={catalog}/></Suspense>}
-      <MatchTags match={match}/>
-      {match.performanceRating === undefined && <p className={styles.reason}>{ratingExplanation(match)}</p>}
+      <Kda match={match}/>
+      {ratingHref && match.performanceRating !== undefined
+        ? <RatingLink href={ratingHref} score={match.performanceRating}><MatchRating player={match}/></RatingLink>
+        : <MatchRating player={match}/>}
     </div>
-    <MiniTeams match={match}/>
+    <p className={styles.matchNumbers}>
+      <MatchTiming playedAt={match.playedAt} durationSec={duration}/>
+      {kp != null && kp >= 0 && kp <= 1 && <span>{Math.round(kp * 100)}% KP</span>}
+      {role === "Support" && match.vision != null
+        ? <span>{match.vision} vision</span>
+        : duration > 0 && Number.isFinite(match.cs) && <span>{(match.cs * 60 / duration).toFixed(1)} CS/min</span>}
+    </p>
+    {match.performanceRating === undefined && <p className={styles.reason}>{ratingExplanation(match)}</p>}
   </div>;
+}
+
+function MatchTakeaways({ match, id }: { match: MatchSummary; id?: string }) {
+  if (match.performanceRating === undefined) return null;
+  const { strength, focus } = match.ratingHighlights ?? {};
+  return <section id={id} className={styles.scoreReason} aria-label="Match takeaways" tabIndex={-1}>
+    <h4>Why this score?</h4>
+    {strength || focus ? <>
+      <p>Compared with the opponent in the same role.</p>
+      <dl className={styles.takeaways}>
+      {strength && <div><dt>What went well</dt><dd>{strength}</dd></div>}
+      {focus && <div><dt>Worth reviewing</dt><dd>{focus}</dd></div>}
+      </dl>
+    </> : <p>{ratingExplanation(match)}</p>}
+  </section>;
 }
 
 function LoadoutGroup({ title, entries }: { title: string; entries: { name: string; icon?: string }[] }) {
@@ -272,12 +265,13 @@ function MatchRow({ match, patch, platform, lookupHref, expanded, discussion, ti
   const participation = match.killParticipation;
   const killParticipation = participation != null && Number.isFinite(participation) && participation >= 0 && participation <= 1
     ? `${Math.round(participation * 100)}% P/Kill` : null;
-  return <div id={matchId} tabIndex={-1} className={`${styles.matchTarget} ${styles.game}`}>
-    <MatchGlance match={match} patch={patch}/>
+  const ratingId = matchId ? `${matchId}-rating` : undefined;
+  return <div data-outcome={match.win ? "win" : "loss"} id={matchId} tabIndex={-1} className={`${styles.matchTarget} ${styles.game}`}>
+    <MatchGlance match={match} ratingHref={ratingId ? `#${ratingId}` : undefined}/>
     <details className={styles.gameDetails} open={expanded || undefined}>
       <summary>Match details<span className="sr-only"> for {match.champion} · <MatchTime playedAt={match.playedAt}/></span></summary>
+      <MatchTakeaways match={match} id={ratingId}/>
       <Teams match={match} platform={participantPlatform} fromMatch={fromMatch} form={teamForm} ranks={participantRanks}/>
-      {match.performanceRating !== undefined && <p id={matchId ? `${matchId}-rating` : undefined} className={styles.scoreReason}><strong>Why this score?</strong> {ratingExplanation(match)}</p>}
       <p className={styles.matchNumbers}>
         {match.championLevel != null && <span>Level {match.championLevel}</span>}
         <span>{match.deaths > 0 ? `${((match.kills + match.assists) / match.deaths).toFixed(2)} KDA` : "No deaths"}</span>
@@ -289,6 +283,13 @@ function MatchRow({ match, patch, platform, lookupHref, expanded, discussion, ti
         {match.vision != null && <span>{match.vision} vision</span>}
         <TeamBaronTag match={match}/>
       </p>
+      <MatchTags match={match}/>
+      {match.items.length > 0 && <div className={styles.inventory}>
+        <h4>Final inventory</h4>
+        <Suspense fallback={<p className="meta">Loading items…</p>}>
+          <MatchItems ids={match.items} catalog={loadCatalog(patch)}/>
+        </Suspense>
+      </div>}
       {legacyTeam.length > 0 && <div className={styles.legacyTeam}>
         <span className="meta">Played with</span>
         <ul>{legacyTeam.map((player, index) => <li key={index}>
@@ -361,11 +362,11 @@ export function OlderGames({ matches, patch, platform, riotId, persisted, lookup
   const page = olderMatchPage(matches, rawPage, rawMatch);
   const base = matchFilterPath(lookupHref, queueFilter, championFilter, roleFilter, patchFilter, resultFilter);
   const key = `${base}:${page.page}:${page.selected ?? ""}`;
-  const unavailable = typeof rawMatch === "string" && Boolean(matchSectionId(rawMatch)) && !matches.some(match => match.matchId === rawMatch);
+  const unavailable = typeof rawMatch === "string" && Boolean(matchSectionId(rawMatch)) && !page.selected && !matches.slice(0, MATCH_DETAIL_LIMIT).some(match => match.matchId === rawMatch);
   return <>
     {unavailable && <p className={styles.archiveRange} role="status">This match is unavailable in the current recent-match window or filters.</p>}
     {page.total > 0 && <details id="older-games" className={styles.archive} open={page.open || undefined} key={`archive:${key}`}>
-      <summary>Show {gameCount(page.total)} more</summary>
+      <summary>Earlier games ({page.total})</summary>
       <p className={styles.archiveRange}>Older games {page.offset + 1}–{page.offset + page.matches.length} of {page.total}</p>
       {groupMatchesByDay(page.matches).map(group => <div key={`${group.key}:${group.matches[0].matchId}`} className={styles.dayGroup}>
         <MatchDayHeader group={group}/>
@@ -374,8 +375,8 @@ export function OlderGames({ matches, patch, platform, riotId, persisted, lookup
             teamForm={teamForms?.get(match.matchId)}
             participantRanks={participantRanks?.get(match.matchId)}
             discussion={persisted && isPlatform(platform) ? { platform, riotId } : undefined}/>
-          : <div key={match.matchId} id={matchSectionId(match.matchId)} tabIndex={-1} className={`${styles.archiveRow} ${styles.matchTarget}`}>
-            <MatchGlance match={match} patch={patch}/>
+          : <div key={match.matchId} data-outcome={match.win ? "win" : "loss"} id={matchSectionId(match.matchId)} tabIndex={-1} className={`${styles.archiveRow} ${styles.matchTarget}`}>
+            <MatchGlance match={match} ratingHref={matchSectionId(match.matchId) ? `${olderMatchHref(base, page.page, match.matchId)}-rating` : undefined}/>
             <Link prefetch={false} href={olderMatchHref(base, page.page, match.matchId)} className={styles.archiveLink}>
               Details<span className="sr-only"> for {match.champion} · <MatchTime playedAt={match.playedAt}/></span>
             </Link>

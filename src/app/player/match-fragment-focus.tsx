@@ -10,8 +10,9 @@ export function MatchFragmentFocus() {
       const hash = window.location.hash;
       if (!hash.startsWith(prefix)) return;
 
-      const id = matchSectionId(hash.slice(prefix.length));
-      const row = id ? document.getElementById(id) : null;
+      const isRating = hash.endsWith("-rating");
+      const id = matchSectionId(hash.slice(prefix.length, isRating ? -"-rating".length : undefined));
+      const row = id ? document.getElementById(isRating ? `${id}-rating` : id) : null;
       if (!row || row.tabIndex !== -1 || document.activeElement === row) return;
 
       for (let parent = row.parentElement; parent; parent = parent.parentElement) {

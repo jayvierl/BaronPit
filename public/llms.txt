@@ -5,7 +5,7 @@
 ## Main sections
 
 - [Home / community feed](https://baronpit.com/): the community feed with posts, polls, and the Daily Call.
-- [Player lookup](https://baronpit.com/player): public player pages with ranked record by queue and up to 100 recent matches in supported public queues.
+- [Player lookup](https://baronpit.com/player): public player pages with ranked record by queue and up to 25 recent matches in supported public queues.
 - [Champions](https://baronpit.com/champions): a page for every champion, with community discussion.
 - [Items](https://baronpit.com/items): browse items, with community discussion.
 - [Rooms](https://baronpit.com/rooms): broad community rooms plus a room for every champion.

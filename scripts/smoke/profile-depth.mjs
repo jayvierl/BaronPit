@@ -20,13 +20,13 @@ export async function checkPlayerDepth(journey) {
   const first = await journey(profile, { html: true });
   markers(first, [
     depthName, "Level 205", "Update", "Last updated", "Gold II · 36 LP", "Silver III · 12 LP",
-    "Latest 100 public games", "Latest 100 public games · 55W–45L · 55% win rate",
+    "Latest 25 public games", "Latest 25 public games · 18W–7L · 72% win rate",
     "Role share", "Preferred classes", "Ranked W/L by champion · last 7 days",
-    "Latest 20 games", "Previous 80 games", "75.0%", "50.0%", "+25.0 pp",
+    "Latest 20 games", "Previous 5 games", "75.0%", "60.0%", "+15.0 pp",
     "Kill participation", "65.0%", "Activity patterns", "Time of day", "Hour-by-hour results (UTC)",
-    "Avg. match rating", "7.5", "3 rated games · v2",
+    "Avg. match rating", "8.2", "3 rated games · v3",
     "Champion mastery", "Nami", "109,842 points", "Level 18",
-    "Show 97 games more", "Older games 1–10 of 97",
+    "Earlier games", "Older games 1–10 of 22",
     "Summoner spells", "Flash", "Teleport", "Keystone: Press the Attack",
     "Allied team", "Opposing team", "65% P/Kill", "Ionian Boots of Lucidity",
   ]);
@@ -37,7 +37,7 @@ export async function checkPlayerDepth(journey) {
   const glance = row => row.split("<details")[0];
   assert.match(glance(rows[0]), /aria-label="Baron Match Rating 8\.3 out of 10"/);
   assert.match(glance(rows[0]), />MVP<\/span>/);
-  assert.match(glance(rows[1]), /aria-label="Baron Match Rating 7\.5 out of 10"/);
+  assert.match(glance(rows[1]), /aria-label="Baron Match Rating 8\.7 out of 10"/);
   assert.doesNotMatch(glance(rows[1]), />MVP<\/span>/);
   markers(glance(rows[1]), ["Duration 17m 31s", "Played 7h ago"]);
   assert.doesNotMatch(rows[2], /aria-label="Baron Match Rating |\bMVP<\/span>/);
@@ -57,17 +57,17 @@ export async function checkPlayerDepth(journey) {
 
   const nextArchive = renderedLink(first, url => url.searchParams.get("older") === "2" && url.hash === "#older-games");
   const second = await journey(nextArchive, { html: true });
-  markers(second, ["Older games 11–20 of 97"]);
+  markers(second, ["Older games 11–20 of 22"]);
   assert.deepEqual(matchRows(second), [...matchIds(0, 3), ...matchIds(13, 23)]);
   const last = await journey(profile + "&older=10", { html: true });
-  markers(last, ["Older games 91–97 of 97"]);
-  assert.deepEqual(matchRows(last), [...matchIds(0, 3), ...matchIds(93, 100)]);
-  const target = depthMatchId(99);
+  markers(last, ["Older games 21–22 of 22"]);
+  assert.deepEqual(matchRows(last), [...matchIds(0, 3), ...matchIds(23, 25)]);
+  const target = depthMatchId(24);
   const older = renderedLink(last, url => url.searchParams.get("match") === target && url.hash === "#match-" + target);
   const selected = await journey(older, { html: true, session: true });
   const detail = selected.slice(selected.indexOf(`id="match-${target}"`), selected.indexOf("</details>", selected.indexOf(`id="match-${target}"`)));
   assert.match(detail, /<details\b[^>]*\bopen=""/);
-  assert.match(detail, /#match-NA1_910099|%23match-NA1_910099/);
+  assert.match(detail, /#match-NA1_910024|%23match-NA1_910024/);
   assert.doesNotMatch(detail, /data-motion=|Share as card/);
   markers(detail, ["50% P/Kill", "Allied team", "Opposing team", "Teleport"]);
 
@@ -81,7 +81,7 @@ export async function checkPlayerDepth(journey) {
   const detailStart = moments.indexOf('id="match-' + depthMatchId(0) + '"');
   // Normalize React SSR text-node separators and the apostrophe entity so
   // the word markers below read the section as a reader would.
-  const momentsSection = moments.slice(detailStart, moments.indexOf("</section>", detailStart))
+  const momentsSection = moments.slice(detailStart, moments.indexOf('id="match-' + depthMatchId(1) + '"', detailStart))
     .replaceAll("<!-- -->", "").replaceAll("&#x27;", "'");
   markers(momentsSection, [
     "Key moments", "Your team's gold lead",

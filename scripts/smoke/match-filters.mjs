@@ -55,6 +55,6 @@ export async function checkMatchFilters(journey, playerUrl) {
   depth.searchParams.set("patch", "16.23");
   const patched = await journey(depth.pathname + depth.search, {html:true});
   assert.deepEqual(matchRows(patched).slice(0, 3), ["NA1_910000", "NA1_910001", "NA1_910002"]);
-  assert.ok(summary(patched).includes("100 of 100 public games"), summary(patched));
+  assert.ok(summary(patched).includes("25 of 25 public games"), summary(patched));
   assert.ok(!summary(patched).includes("no patch recorded"), summary(patched));
 }
