@@ -87,6 +87,31 @@ try {
     page.on("pageerror", error => errors.push(error.message));
     const activate = locator => phone ? locator.tap() : locator.press("Enter");
     const match = index => page.locator("#match-" + depthMatchId(index));
+    await load(page, fixture.origin, "/");
+    const playerSearch = page.getByRole("search", { name: "Player search", exact: true });
+    const nameField = playerSearch.getByRole("combobox", { name: "Riot ID" });
+    await visible(nameField);
+    const fieldBox = await nameField.boundingBox();
+    assert.ok(fieldBox && fieldBox.width >= 160 && fieldBox.y + fieldBox.height < page.viewportSize().height);
+    await nameField.fill(depthName.slice(0, 2));
+    await visible(playerSearch.getByRole("option").first());
+    await nameField.fill(riotId);
+    const savedPlayer = playerSearch.getByRole("option").filter({ hasText: riotId });
+    await visible(savedPlayer);
+    if (phone) await savedPlayer.tap();
+    else {
+      await nameField.press("ArrowDown");
+      assert.equal(await savedPlayer.getAttribute("aria-selected"), "true");
+      await nameField.press("Enter");
+    }
+    await page.waitForURL(url => url.pathname === "/player" && url.searchParams.get("riotId") === riotId);
+    assert.equal(new URL(page.url()).searchParams.has("review"), false);
+    await visible(page.getByRole("heading", { name: riotId }));
+    await load(page, fixture.origin, "/");
+    await playerSearch.getByRole("checkbox", { name: "Open latest ranked match" }).check();
+    await nameField.fill(riotId);
+    await nameField.press("Enter");
+    await page.waitForURL(url => url.searchParams.get("match") === depthMatchId(0));
     await load(page, fixture.origin, "/player");
     await page.waitForLoadState("networkidle");
     await page.getByRole("combobox", { name: "Server" }).selectOption("euw1");

@@ -151,6 +151,7 @@ export default async function PlayerPage({ searchParams }: {
               {candidates.map(candidate => {
                 const href = new URL(withSearchReturn(playerStatsHref(platform, candidate.riotId), searchReturn), "https://lookup.invalid");
                 if (playerReturn) href.searchParams.set("fromPlayer", playerReturn);
+                if (sp.review === "1") href.searchParams.set("review", "1");
                 return (
                   <li key={candidate.riotId}>
                     <Link href={href.pathname + href.search} prefetch={false}>{candidate.riotId}</Link>

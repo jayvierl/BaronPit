@@ -1,16 +1,13 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ENDORSE_KINDS } from "@/lib/pure";
-import { playerStatsHref, splitRiotId, isBareRiotId } from "@/lib/platforms";
-import { withSearchReturn } from "@/lib/search-scopes";
 import { UndoAction } from "./undo-action";
 import { ActionFeedback, usePostAction } from "./post-action";
 import { SafetyReport } from "./safety-report";
-import { useLookupRegion } from "./use-lookup-region";
-import { PlayerNameInput } from "./player-name-input";
 
+export { LookupForm } from "./lookup-form";
 export { CommentSection } from "./comment-section";
 export { MatchCard } from "./match-card";
 export { PostCard } from "./post-card";
@@ -115,87 +112,6 @@ export function UserSafetyMenu({ userId }: { userId: number }) {
       )}
       <ActionFeedback error={action.error} />
     </div>
-  );
-}
-
-export function LookupForm({
-  platforms,
-  defaultPlatform,
-  initialRiotId = "",
-  searchReturn,
-  playerReturn,
-}: {
-  platforms: { id: string; label: string }[];
-  defaultPlatform?: string;
-  initialRiotId?: string;
-  searchReturn?: string;
-  playerReturn?: string;
-}) {
-  const [riotId, setRiotId] = useState(initialRiotId);
-  const [platform, setPlatform] = useLookupRegion(defaultPlatform);
-  const [error, setError] = useState("");
-  const [lookingUp, startLookup] = useTransition();
-  const router = useRouter();
-
-  function openPlayer(id: string, server: string) {
-    setError("");
-    const path = withSearchReturn(playerStatsHref(server, id), searchReturn);
-    startLookup(() => router.push(playerReturn ? `${path}&fromPlayer=${encodeURIComponent(playerReturn)}` : path));
-  }
-
-  return (
-    <form
-      className="lookup-form"
-      action="/player"
-      method="get"
-      onSubmit={(e) => {
-        e.preventDefault();
-        const value = riotId.trim();
-        if (!value) {
-          setError("Enter the player’s Riot ID with its #tag.");
-          return;
-        }
-        // A bare name goes to the player page as typed: it resolves a
-        // stored player server-side instead of assuming a default tag here.
-        if (isBareRiotId(value)) {
-          openPlayer(value, platform);
-          return;
-        }
-        const { gameName, tagLine } = splitRiotId(value, platform);
-        if (!gameName || !tagLine) {
-          setError("Enter the player’s Riot ID with its #tag.");
-          return;
-        }
-        openPlayer(gameName + "#" + tagLine, platform);
-      }}
-    >
-      {searchReturn && <input type="hidden" name="from" value={searchReturn} />}
-      {playerReturn && <input type="hidden" name="fromPlayer" value={playerReturn} />}
-      <PlayerNameInput
-        name="riotId" label="Riot ID" scope="players" region={platform} value={riotId} visibleLabel
-        onChange={value => {
-          setRiotId(value);
-          setError("");
-        }}
-        onSelect={suggestion => {
-          if (suggestion.kind === "player") openPlayer(suggestion.riotId, suggestion.platform);
-        }}
-        placeholder={platform === "na1" ? "Player name or Name#TAG" : "Name#TAG"}
-        required maxLength={50}
-      />
-      <select name="platform" value={platform} onChange={(e) => setPlatform(e.target.value)} aria-label="Server">
-        {platforms.map((p) => (
-          <option key={p.id} value={p.id}>
-            {p.label}
-          </option>
-        ))}
-      </select>
-      <button type="submit" className="btn gold" disabled={lookingUp}>
-        {lookingUp ? "Looking up…" : "Look up"}
-      </button>
-      <small className="meta">A name alone finds players already on Baron Pit. A first-time lookup needs the #tag.</small>
-      <ActionFeedback error={error} />
-    </form>
   );
 }
 

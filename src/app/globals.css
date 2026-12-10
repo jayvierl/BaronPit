@@ -430,9 +430,6 @@ h2.section { font-size: 16px; font-weight: 650; margin: 22px 0 8px; }
 .duo-invite h2 { font: 700 1.25rem var(--font-display), sans-serif; margin: 0; }
 .duo-invite p { margin: 4px 0 0; color: var(--ink-mid); }
 .duo-invite .btn { flex: none; }
-.community-lookup { padding: 5px 2px 0; }
-.community-lookup summary { width: fit-content; padding: 8px 0; font-weight: 600; cursor: pointer; }
-.community-lookup .lookup-form { margin: 4px 0 10px; }
 @media (max-width: 480px) {
   .duo-invite { flex-direction: column; align-items: flex-start; gap: 12px; padding: 14px; }
 }
