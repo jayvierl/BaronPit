@@ -17,7 +17,7 @@ export function RecentSummary({ summary, patch }: { summary: RecentSummaryData; 
     </h2>
     <div className={styles.headline}>
       <div className={styles.record}>
-        <strong>{summary.wins}W–{summary.losses}L</strong>
+        <strong><span className={styles.winText}>{summary.wins}W</span>–<span className={styles.lossText}>{summary.losses}L</span></strong>
         <span className={styles.winRate}>{summary.winRate}% win rate</span>
         <span className={styles.track} aria-hidden="true">
           <i className={styles.wins} style={{ width: `${summary.games ? summary.wins * 100 / summary.games : 0}%` }} />
@@ -29,30 +29,33 @@ export function RecentSummary({ summary, patch }: { summary: RecentSummaryData; 
         <span>avg K/D/A · {summary.kda.toFixed(2)} KDA</span>
       </div>
     </div>
-    <div className={styles.splits}>
-      {summary.roles.length > 0 && <div>
-        <h3 className={styles.splitTitle}>By role</h3>
-        <ul className={styles.rows}>
-          {summary.roles.map(role => <li key={role.role}>
-            <span className={styles.splitName}>{role.label}</span>
-            <span className={styles.splitRecord}>{role.wins}W–{role.losses}L · {role.winRate}%</span>
-            <span className={styles.splitKda}>{role.kda.toFixed(2)} KDA</span>
-          </li>)}
-        </ul>
-      </div>}
-      {summary.champions.length > 0 && <div>
-        <h3 className={styles.splitTitle}>By champion</h3>
-        <ul className={styles.rows}>
-          {summary.champions.map(champion => <li key={champion.champion}>
-            <span className={styles.splitName}>
-              <ChampionPortrait compact id={champion.champion} patch={patch} size={22} />
-              {champion.name}
-            </span>
-            <span className={styles.splitRecord}>{champion.wins}W–{champion.losses}L · {champion.winRate}%</span>
-            <span className={styles.splitKda}>{champion.kda.toFixed(2)} KDA</span>
-          </li>)}
-        </ul>
-      </div>}
-    </div>
+    {(summary.roles.length > 0 || summary.champions.length > 0) && <details className={styles.breakdown}>
+      <summary>Role and champion breakdown</summary>
+      <div className={styles.splits}>
+        {summary.roles.length > 0 && <div>
+          <h3 className={styles.splitTitle}>By role</h3>
+          <ul className={styles.rows}>
+            {summary.roles.map(role => <li key={role.role}>
+              <span className={styles.splitName}>{role.label}</span>
+              <span className={styles.splitRecord}>{role.wins}W–{role.losses}L · {role.winRate}%</span>
+              <span className={styles.splitKda}>{role.kda.toFixed(2)} KDA</span>
+            </li>)}
+          </ul>
+        </div>}
+        {summary.champions.length > 0 && <div>
+          <h3 className={styles.splitTitle}>By champion</h3>
+          <ul className={styles.rows}>
+            {summary.champions.map(champion => <li key={champion.champion}>
+              <span className={styles.splitName}>
+                <ChampionPortrait compact id={champion.champion} patch={patch} size={22} />
+                {champion.name}
+              </span>
+              <span className={styles.splitRecord}>{champion.wins}W–{champion.losses}L · {champion.winRate}%</span>
+              <span className={styles.splitKda}>{champion.kda.toFixed(2)} KDA</span>
+            </li>)}
+          </ul>
+        </div>}
+      </div>
+    </details>}
   </section>;
 }

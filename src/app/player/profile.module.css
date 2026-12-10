@@ -46,7 +46,7 @@
     grid-template-areas: "rail history" "rail summary";
   }
 }
-@container player (min-width: 80rem) {
+@container player (min-width: 72rem) {
   .layout {
     grid-template-columns: minmax(14rem, 17rem) minmax(0, 1fr) minmax(15rem, 20rem);
     grid-template-areas: "rail history summary";

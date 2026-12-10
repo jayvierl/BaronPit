@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 import { buildPlayerAnalytics } from "@/lib/player-analytics";
 import type { MatchSummary } from "@/lib/pure";
-import { EnemyCountersSection } from "./player-insights";
+import { DuoSynergySection, EnemyCountersSection, RecentStrengths } from "./player-insights";
 import { PlayerActivity, PlayerChampionAnalytics, PlayerPerformance, PlayerPlayStyle, PlayerRoleBreakdown } from "./player-analytics";
 
 const now = Date.parse("2026-11-27T00:00:00Z");
@@ -95,4 +95,25 @@ it("shows at most five most-faced champions and keeps the sample coverage visibl
   expect(html).toContain("70 of 79 stored games");
   expect(render(2).match(/<li>/g)).toHaveLength(2);
   expect(render(0)).toBe("");
+});
+
+it("keeps every duo record reachable while showing the three most frequent first", () => {
+  const partners = ["River", "Lane", "Jungle", "Mid"].map((name, i) => ({
+    name, tag: "LAB", games: 6 - i, wins: 2, losses: 4 - i,
+  }));
+  const render = (count: number) => renderToStaticMarkup(createElement(DuoSynergySection, {
+    partners: partners.slice(0, count), identifiedGames: 12, sampleGames: 15,
+  }));
+  const [preview, overflow] = render(4).split("<details");
+  expect(preview.match(/<li>/g)).toHaveLength(3);
+  expect(overflow).toContain("1 more partner");
+  expect(overflow).toContain("Mid#LAB");
+  expect(render(3)).not.toContain("<details");
+});
+
+it("keeps the strengths summary readable with sparse data", () => {
+  const html = renderToStaticMarkup(createElement(RecentStrengths, { summary: { games: 1, strengths: [] } }));
+  expect(html).toContain("1 recent Rift game");
+  expect(html).toContain("No repeated strengths");
+  expect(html).not.toContain("<li>");
 });

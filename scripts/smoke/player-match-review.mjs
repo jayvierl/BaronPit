@@ -103,6 +103,22 @@ try {
     await search.press("Enter");
     await page.waitForURL(url => url.pathname === "/player" && url.searchParams.get("riotId") === riotId);
     await visible(page.getByRole("heading", { name: riotId }));
+    const strengths = page.getByRole("region", { name: "Recent strengths" });
+    await visible(strengths);
+    assert.equal(await strengths.getByRole("listitem").count(), 5);
+    await visible(strengths.getByText("Map vision", { exact: true }));
+    const recent = page.getByRole("region", { name: /Recent summary/ });
+    const breakdown = recent.locator("summary");
+    const roleSplit = recent.getByRole("heading", { name: "By role" });
+    assert.equal(await roleSplit.isVisible(), false);
+    await activate(breakdown);
+    await visible(roleSplit);
+    await activate(breakdown);
+    assert.equal(await roleSplit.isVisible(), false);
+    if (screenshotDir) {
+      await strengths.scrollIntoViewIfNeeded();
+      await strengths.screenshot({ path: join(screenshotDir, "recent-strengths-" + width + ".png") });
+    }
     const quick = page.getByRole("navigation", { name: "Quick queue filters" });
     await activate(quick.getByRole("link", { name: "Ranked", exact: true }));
     await page.waitForURL(url => url.searchParams.get("queue") === "ranked");
