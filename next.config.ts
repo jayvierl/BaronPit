@@ -3,6 +3,18 @@ import { withSentryConfig } from "@sentry/nextjs/config";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // pg is a Node-only driver used by the server-side database shim. Keep it
+  // external on the server and stub it out of the browser bundle: db.ts is
+  // reachable from client components for shared helpers, but the pg code
+  // path only ever executes on the server.
+  serverExternalPackages: ["pg"],
+  webpack: (config, { isServer }) => {
+    if (!isServer) {
+      config.resolve = config.resolve ?? {};
+      config.resolve.alias = { ...config.resolve.alias, pg: false };
+    }
+    return config;
+  },
   async redirects() {
     return [{
       source: "/:path*",
