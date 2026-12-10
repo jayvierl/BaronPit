@@ -1,5 +1,7 @@
 "use client";
 
+import { previouslyExpanded } from "./feed-reading-position";
+
 import { tagExcerpt } from "@/lib/tag-excerpt";
 import { signInHref } from "@/lib/signin-return";
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
@@ -13,6 +15,7 @@ import { clipLink } from "@/lib/clip-link";
 import { projectMatchContext } from "@/lib/match-context";
 import { PATCH_NOTES_INDEX, publicPatch } from "@/lib/patch-notes";
 import { readSearchReturn, withSearchReturn } from "@/lib/search-scopes";
+import { playerDisplayTime } from "@/lib/player-display-time";
 import { AvatarProfileLink, PermalinkTime, RichBody, timeAgo } from "./ui";
 import { BuildAttachment } from "./build-attachment";
 import { MatchCard } from "./match-card";
@@ -76,6 +79,11 @@ export function PostCard({
   const [inlineReplies, setInlineReplies] = useState(false);
   const showComments = visible && (threadPage || inlineReplies);
   const [replyVisit, setReplyVisit] = useState(threadPage ? 1 : 0);
+  useEffect(() => {
+    if (threadPage || !previouslyExpanded(viewerId ?? null, post.id)) return;
+    const frame = requestAnimationFrame(() => { setInlineReplies(true); setReplyVisit(v => Math.max(1, v)); });
+    return () => cancelAnimationFrame(frame);
+  }, [threadPage, viewerId, post.id]);
   const reactionPicker = useRef<HTMLDetailsElement>(null);
   const [replySnapshot, setReplySnapshot] = useState<{ postId: number; viewerId?: number | null; baseline: number; count: number } | null>(null);
   const recordReplyCount = useCallback((count: number) => {
@@ -147,7 +155,7 @@ export function PostCard({
 
   if (withdrawn) return <p role="status">You withdrew this post. <a href="/me#submissions">View my submissions</a></p>;
   return (
-    <article className={`thread-post ${styles.post}${threadPage ? ` ${styles.detailPost}` : ""}${post.dailyCall ? ` ${styles.dailyCallPost}` : ""}`} aria-label={`Post by ${post.authorName}`}>
+    <article data-feed-post={post.id} className={`thread-post ${styles.post}${threadPage ? ` ${styles.detailPost}` : ""}${post.dailyCall ? ` ${styles.dailyCallPost}` : ""}`} aria-label={`Post by ${post.authorName}`}>
       <div className="thread-rail">
         <AvatarProfileLink userId={post.authorId} className={styles.avatarLink}
           name={post.authorName} hue={post.authorHue} avatar={post.authorAvatar} size={44} mascot={post.dailyCallPayoffFor != null} />
@@ -168,7 +176,7 @@ export function PostCard({
               <span aria-hidden="true">›</span> <Link href={`/rooms/${post.roomSlug}`}>{post.roomName}</Link>
             </span>}
             {threadPage
-              ? <span className={styles.permalink}><time className="time" dateTime={post.createdAt} title={post.createdAt} suppressHydrationWarning>{timeAgo(post.createdAt)}</time></span>
+              ? <span className={styles.permalink}><time className="time" dateTime={post.createdAt} title={playerDisplayTime(post.createdAt)?.label} suppressHydrationWarning>{timeAgo(post.createdAt)}</time></span>
               : <Link className={styles.permalink} href={threadHref} prefetch={false}>
                   <PermalinkTime iso={post.createdAt} context={`Open thread by ${post.authorName}`} />
                 </Link>}
@@ -176,6 +184,7 @@ export function PostCard({
           <details className={styles.options} onKeyDown={closeDisclosure}>
             <summary aria-label="Post options" title="Post options"><ThreadIcon name="more" /></summary>
             <div className={styles.optionsPanel}>
+              <small>Posted <time dateTime={post.createdAt}>{playerDisplayTime(post.createdAt)?.label}</time></small>
               {post.authorFlair && (post.authorStatsHref
                 ? <Link href={post.authorStatsHref} prefetch={false} className={styles.flairLink}
                     aria-label={`View ${post.authorName}’s verified Riot stats, ${post.authorFlair}`}>{flair}</Link>
@@ -342,6 +351,7 @@ export function PostCard({
             threadPage={threadPage}
             initialComments={initialComments}
             postId={post.id}
+            topic={post.kind === "build" && typeof d.champion === "string" ? d.champion + " build" : matchContext ? matchContext.champion + " match" : post.roomName ?? undefined}
             signedIn={signedIn}
             viewerId={viewerId}
             viewerIdentity={viewerIdentity}

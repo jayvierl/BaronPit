@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChampionGuides, DailyBuild } from "@/components/editorial-builds";
+import { ChampionGuideLinks, ChampionGuides, DailyBuild } from "@/components/editorial-builds";
 import { BuildsLink } from "@/components/builds-link";
 import { Composer } from "@/components/composer";
 import { GuestPostDraft } from "@/components/guest-draft";
@@ -9,6 +9,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { publicAvatarIdentity } from "@/lib/author-identity";
 import { buildCatalog } from "@/lib/build-catalog";
 import { buildDraftScope, buildGuideHref, buildItemId, buildsHref, readBuildBrowseReturn } from "@/lib/build-sharing";
+import { savedGuideIds } from "@/lib/build-trials";
 import { championBuildGuides } from "@/lib/champion-build-guides";
 import { roomFeedHref } from "@/lib/room-feed";
 import { getRoom } from "@/lib/rooms";
@@ -17,17 +18,28 @@ import { readSearchReturn, withSearchReturn } from "@/lib/search-scopes";
 import { buildFeed } from "@/lib/social";
 import styles from "./builds.module.css";
 
-type Params = { champ?: string; item?: string; offmeta?: string; compose?: string; room?: string; from?: string | string[]; swap?: string | string[] };
+type Params = { guide?: string; choice?: string; champ?: string; item?: string; offmeta?: string; compose?: string; room?: string; from?: string | string[]; swap?: string | string[] };
 
 const BUILDS_TITLE = "League of Legends Builds — Daily Pick & Champion Guides";
 const BUILDS_DESCRIPTION = "Explore the daily League of Legends build, compare core items for each champion, and discuss when to change your build with other players.";
-export const metadata: Metadata = {
+const defaultMetadata: Metadata = {
   title: BUILDS_TITLE,
   description: BUILDS_DESCRIPTION,
   alternates: { canonical: "/builds" },
   openGraph: { title: BUILDS_TITLE, description: BUILDS_DESCRIPTION },
   twitter: { title: BUILDS_TITLE, description: BUILDS_DESCRIPTION },
 };
+
+export async function generateMetadata({searchParams}: {searchParams: Promise<Params>}): Promise<Metadata> {
+  const {champ, guide: slug} = await searchParams;
+  const guide = typeof champ === "string" && championBuildGuides(champ).find(entry => entry.slug === slug);
+  if (!guide) return defaultMetadata;
+  const title = guide.title.startsWith(champ + " · ") ? guide.title : champ + " · " + guide.title;
+  const image = `/builds/card?champ=${encodeURIComponent(champ!)}&guide=${encodeURIComponent(guide.slug)}`;
+  const canonical = `/builds?champ=${encodeURIComponent(champ!)}&guide=${encodeURIComponent(guide.slug)}`;
+  return { title, description: guide.when, alternates: {canonical}, openGraph: {title, description:guide.when, images:[{url:image, width:1200,height:630,alt:title}]},
+    twitter:{card:"summary_large_image",title,description:guide.when,images:[image]} };
+}
 
 export const dynamic = "force-dynamic";
 
@@ -45,7 +57,11 @@ export default async function BuildsPage({ searchParams }: { searchParams: Promi
   const filters = { champion: filteredChampion || undefined, item: itemId, offMeta };
   const browseReturn = readBuildBrowseReturn(params.from);
   const showGuides = !composing && !itemId && !offMeta;
-  const editorial = showGuides && (champion ? <ChampionGuides id={champion.id} name={champion.name}/> : !lookup && <DailyBuild day={new Date()}/>);
+  const [editionCatalog, saved] = showGuides && champion ? await Promise.all([
+    buildCatalog(patch),
+    user ? savedGuideIds(user.id, champion.id).catch(() => undefined) : undefined,
+  ]) : [];
+  const editorial = showGuides && (champion && editionCatalog ? <ChampionGuides catalog={editionCatalog} saved={saved} id={champion.id} name={champion.name} selectedSlug={params.guide} choice={Number(params.choice)}/> : !lookup && <DailyBuild day={new Date()}/>);
   if (user === undefined) return <div><h1 className="page-title">{champion ? champion.name + " builds" : "Builds"}</h1>
     {editorial}<p role="status">We couldn’t load your community builds. Try again shortly.</p><Link href="/champions">Browse champions</Link></div>;
   const [builds, catalog, candidate] = await Promise.all([
@@ -60,6 +76,7 @@ export default async function BuildsPage({ searchParams }: { searchParams: Promi
   });
   const swap = guide && guideItems?.length === guide.items.length ? { slug: guide.slug, title: guide.title, items: guideItems } : undefined;
   const room = candidate?.championId === champion?.id ? candidate : null;
+  const firstGuide = showGuides && champion ? championBuildGuides(champion.id)[0] : undefined;
   const viewOptions = { ...filters, from: browseReturn };
   const collectionHref = buildsHref(viewOptions);
   const destination = buildsHref({ ...viewOptions, compose: true, room: !!room, swap: swap?.slug });
@@ -80,13 +97,15 @@ export default async function BuildsPage({ searchParams }: { searchParams: Promi
           {readSearchReturn(browseReturn) ? "← Back to search" : "← Back to champions"}
         </Link>}
         <h1 className="page-title">{champion ? `${champion.name} builds` : item ? `Builds with ${item.name}` : "Builds"}</h1>
-        <p className="meta">Browse core items, matchup choices and builds shared by players.</p>
-        <div className={styles.links}>
-          {!composing && <Link className={styles.inlineLink} href="/playbook?tab=builds">My saved builds</Link>}
-          {!composing && <BuildsLink className="btn" href={destination}>{shareLabel}</BuildsLink>}
-          <BuildsLink className="btn secondary" href={compareHref}>Compare build paths</BuildsLink>
-        </div>
+        {showGuides && champion ? <ChampionGuideLinks id={champion.id} name={champion.name}/> :
+          <p className="meta">Browse core items, matchup choices and builds shared by players.</p>}
       </header>
+      {editorial}
+      <nav className={styles.links} aria-label="Build tools">
+        {!composing && <Link className={styles.inlineLink} href="/playbook?tab=builds">My saved builds</Link>}
+        {!composing && <BuildsLink className={styles.inlineLink} href={destination}>{shareLabel}</BuildsLink>}
+        <BuildsLink className={styles.inlineLink} href={compareHref}>Compare build paths</BuildsLink>
+      </nav>
       {composing && <section className={styles.compose} aria-labelledby="build-composer-title">
         <div className={styles.composeHeading}>
           <h2 id="build-composer-title">{shareLabel}</h2>
@@ -112,7 +131,6 @@ export default async function BuildsPage({ searchParams }: { searchParams: Promi
               </>}
           </>}
       </section>}
-      {!lookup && editorial}
       {itemId && !item && !composing && <p role="status" className="meta">The selected item is unavailable in the catalog.</p>}
       <form method="get" className={styles.filters} key={collectionHref}>
         {browseReturn && <input type="hidden" name="from" value={browseReturn}/>}
@@ -123,15 +141,14 @@ export default async function BuildsPage({ searchParams }: { searchParams: Promi
         <button type="submit" className="btn small">Filter</button>
         {(filteredChampion || offMeta || itemId) && <Link href={buildsHref({ from: browseReturn })} className="btn small secondary">Clear</Link>}
       </form>
-      {lookup && editorial}
       {showGuides && <h2>Community builds</h2>}
       {builds === null ? <p className="notice warn" role="status">Community builds are temporarily unavailable. Try again shortly.</p> : builds.length === 0
         ? <div className={styles.empty}>
-            <p>{filteredChampion || offMeta || itemId || roomRequested
+            <p>{firstGuide ? `Tried a different second item for ${firstGuide.title}?` : filteredChampion || offMeta || itemId || roomRequested
               ? "No builds match those filters yet."
               : "No builds shared yet. Share the first one, or compare build paths to plan yours."}</p>
             <div className={styles.links}>
-              {!swapRequested && <BuildsLink className="btn" href={destination}>{shareLabel}</BuildsLink>}
+              {firstGuide ? <BuildsLink className="btn" href={buildsHref({...viewOptions,compose:true,swap:firstGuide.slug})}>Discuss a swap</BuildsLink> : !swapRequested && <BuildsLink className="btn" href={destination}>{shareLabel}</BuildsLink>}
               <BuildsLink className={styles.inlineLink} href={compareHref}>Compare build paths</BuildsLink>
               {(filteredChampion || offMeta || itemId || roomRequested) && <Link href={buildsHref({ from: browseReturn })} className="btn secondary">Clear filters</Link>}
             </div>

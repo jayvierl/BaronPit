@@ -5,8 +5,10 @@ import { useRouter } from "next/navigation";
 import { ENDORSE_KINDS } from "@/lib/pure";
 import { playerStatsHref, splitRiotId, isBareRiotId } from "@/lib/platforms";
 import { withSearchReturn } from "@/lib/search-scopes";
+import { UndoAction } from "./undo-action";
 import { ActionFeedback, usePostAction } from "./post-action";
 import { SafetyReport } from "./safety-report";
+import { useLookupRegion } from "./use-lookup-region";
 import { PlayerNameInput } from "./player-name-input";
 
 export { CommentSection } from "./comment-section";
@@ -15,6 +17,7 @@ export { PostCard } from "./post-card";
 
 function MembershipButton({ kind, id, initial }: { kind: "follow" | "join"; id: number; initial: boolean }) {
   const [active, setActive] = useState(initial);
+  const [undo, setUndo] = useState(false);
   const action = usePostAction();
   const router = useRouter();
   const isFollow = kind === "follow";
@@ -24,7 +27,8 @@ function MembershipButton({ kind, id, initial }: { kind: "follow" | "join"; id: 
       : await action.send("/api/social/room-join", { roomId: id, join: !active });
     if (result && typeof result.active === "boolean") {
       setActive(result.active);
-      router.refresh();
+      if (isFollow && !result.active) setUndo(true);
+      else { setUndo(false); router.refresh(); }
     }
   }
   const label = isFollow ? (active ? "Following" : "Follow") : active ? "Joined ✓" : "Join room";
@@ -39,6 +43,8 @@ function MembershipButton({ kind, id, initial }: { kind: "follow" | "join"; id: 
       >
         {label}
       </button>
+      {undo && <UndoAction message="Unfollowed." pending={action.busy} onUndo={toggle}
+        onExpire={() => { setUndo(false); router.refresh(); }}/>}
       <ActionFeedback error={action.error} />
     </span>
   );
@@ -114,7 +120,7 @@ export function UserSafetyMenu({ userId }: { userId: number }) {
 
 export function LookupForm({
   platforms,
-  defaultPlatform = "na1",
+  defaultPlatform,
   initialRiotId = "",
   searchReturn,
   playerReturn,
@@ -126,7 +132,7 @@ export function LookupForm({
   playerReturn?: string;
 }) {
   const [riotId, setRiotId] = useState(initialRiotId);
-  const [platform, setPlatform] = useState(defaultPlatform);
+  const [platform, setPlatform] = useLookupRegion(defaultPlatform);
   const [error, setError] = useState("");
   const [lookingUp, startLookup] = useTransition();
   const router = useRouter();

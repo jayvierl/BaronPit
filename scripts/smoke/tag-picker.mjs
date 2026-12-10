@@ -82,6 +82,10 @@ try {
   const sendReply = page.locator("form").filter({ has: reply }).getByRole("button", { name: "Reply", exact: true });
   await highlightedChampion(page, reply);
   await taggedPerson(page, reply);
+  const preview = page.locator("details").filter({has:page.locator("summary").filter({hasText:"Preview tagged text"})}).last();
+  await preview.locator(":scope > summary").tap();
+  await visible(preview.locator('a[href="/champions/Ashe"]'));
+  await verifyPlayerLink(preview);
   const root = await submit(page, sendReply, "/api/social/comments", 200);
   await page.reload();
   const row = page.locator("#reply-" + root.commentId);
@@ -110,6 +114,9 @@ try {
   await post.press("Enter");
   assert.equal((await post.inputValue()).trimEnd(), "Try Needlessly Large Rod");
   await taggedPerson(page, post);
+  await preview.locator(":scope > summary").tap();
+  await visible(preview.locator('a[href="/items/1058"]'));
+  await verifyPlayerLink(preview);
   const published = await submit(page, page.locator("fieldset").filter({ has: post })
     .getByRole("button", { name: "Post", exact: true }), "/api/social/post", 200);
   await page.getByRole("link", { name: "View thread", exact: true }).tap();

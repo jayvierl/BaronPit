@@ -190,3 +190,13 @@
 .breakdown p:last-child { margin-bottom: 0; }
 .breakdownTitle { font-weight: 680; letter-spacing: .02em; }
 .breakdownNote { color: var(--ink-soft); font-size: .9rem; margin-block: .5rem .2rem; }
+
+.unread { display: flex; align-items: center; gap: .65rem; color: var(--accent-ink); font-size: .82rem; font-weight: 600; }
+.unread::after { content: ""; flex: 1; height: 1px; background: var(--border-strong); }
+.draftPreview { margin-block: .5rem; font-size: .9rem; }
+.draftPreview > summary { color: var(--ink-mid); cursor: pointer; }
+.draftPreview > div { margin-top: .5rem; white-space: pre-wrap; }
+@media (prefers-reduced-motion: no-preference) {
+  .tools button[aria-pressed="true"] svg { animation: settle 140ms ease-out; }
+  @keyframes settle { from { transform: scale(.93); } to { transform: scale(1); } }
+}

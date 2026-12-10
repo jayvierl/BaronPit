@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { postgres } from "../../test/postgres";
 import { q } from "./db";
 import { feedCursor, homeFeedHref, readFeedCursor } from "./feed-pagination";
-import { readHomeFeedPage } from "./post-reader";
+import { countNewFeedPosts, readHomeFeedPage } from "./post-reader";
 import { joinedRoomIds, setRoomMembership } from "./rooms";
 
 vi.mock("@neondatabase/serverless", async () => ({ neon: (await import("../../test/postgres")).neonForTests }));
@@ -36,6 +36,13 @@ beforeAll(async () => {
   expect(await setRoomMembership(1,10,true)).toBe(true);
 },30_000);
 afterAll(async () => { await postgres.close(); vi.unstubAllEnvs(); });
+
+it("counts only new visible posts in the selected feed, excluding held rooms, blocks, mutes and older reposts", async () => {
+  const since = "2026-11-27T08:30:00Z";
+  expect(await countNewFeedPosts(1, "everyone", since)).toBe(2);
+  expect(await countNewFeedPosts(1, "following", since)).toBe(1);
+  expect(await countNewFeedPosts(null, "following", since)).toBe(0);
+});
 
 it("shows an unlinked viewer joined-room posts and pages chronological Following by timestamp and ID", async () => {
   expect(await q`SELECT 1 FROM wp_links WHERE user_id=1`).toEqual([]);

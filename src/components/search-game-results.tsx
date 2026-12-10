@@ -1,3 +1,4 @@
+import { formatGold } from "@/lib/item-presentation";
 import Link from "next/link";
 import { ChampionPortrait } from "./champion-portrait";
 import { GameAssetIcon } from "./game-asset-icon";
@@ -23,7 +24,7 @@ export function SearchGameResults({ result, from }: { result: Awaited<ReturnType
       <h2 id="found-items" className="section">Items <span className={styles.caption}>Patch {publicPatch(result.itemPatch) ?? result.itemPatch}</span></h2>
       {result.items.map(item => <Link key={item.id} className={styles.result} href={withSearchReturn("/items/" + item.id, from)} prefetch={false}>
         <GameAssetIcon size={36} name={item.name} src={`https://ddragon.leagueoflegends.com/cdn/${result.itemPatch}/img/item/${item.id}.png`}/>
-        <span className={styles.identity}><strong>{item.name}</strong><small>{item.gold.toLocaleString("en-US")} gold</small></span>
+        <span className={styles.identity}><strong>{item.name}</strong><small>{formatGold(item.gold)} gold</small></span>
       </Link>)}
     </section>}
   </>;

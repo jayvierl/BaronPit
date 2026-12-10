@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import styles from "./home.module.css";
+import { FeedRetry } from "@/components/feed-retry";
+import { FeedArrivals } from "@/components/feed-arrivals";
+import { FeedReadingPosition } from "@/components/feed-reading-position";
 import { DailyBuild } from "@/components/editorial-builds";
 import { FollowingStarter } from "@/components/following-starter";
 import { hasIncomingDuoRequest } from "@/lib/duo-activity";
@@ -43,7 +46,7 @@ export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 export default async function HomePage({ searchParams }: { searchParams: Promise<{ tab?: string; before?: string; summary?: string; kind?: string }> }) {
   const [params,user] = await Promise.all([searchParams,getCurrentUser().catch(() => undefined)]);
-  if (user === undefined) return <><DailyBuild day={new Date()} browse/><p role="status">We couldn’t load your community feed. Try again shortly.</p></>;
+  if (user === undefined) return <><DailyBuild day={new Date()} browse/><FeedRetry label="We couldn’t load your community feed."/></>;
   const activeTab: HomeFeedTab = params.tab === "following" ? "following" : "everyone";
   const now = new Date();
   const before = readFeedCursor(params.before, activeTab, now.getTime());
@@ -61,7 +64,11 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const guestKey = await currentGuestKey().catch(() => null);
   const [patch, page, champions, unread, duoInvite, tonight] = await Promise.all([
     currentPatch(),
-    available ? readHomeFeedPage(user?.id ?? null, activeTab, before, now.getTime(), 30, guestKey).catch(() => null) : null,
+    available ? readHomeFeedPage(user?.id ?? null, activeTab, before, now.getTime(), 30, guestKey).catch(error => {
+      const code = typeof error?.code === "string" && /^[A-Z0-9]{5}$/.test(error.code) ? error.code : "unclassified";
+      console.warn("Community feed read failed", { code });
+      return null;
+    }) : null,
     user ? championList() : [],
     user && available ? hasUnreadReplies(user.id).catch(() => false) : false,
     user && available ? hasIncomingDuoRequest(user.id).catch(() => false) : false,
@@ -148,8 +155,10 @@ async function HomeTimeline({ user, activeTab, patch, rooms, page, older }: {
   }
 
   return <>
+    {page && <FeedReadingPosition viewerId={user?.id ?? null}/>}
+    {page && !older && <FeedArrivals key={page.asOf + activeTab} asOf={page.asOf} tab={activeTab} viewerId={user?.id ?? null}/>}
     {posts === null ? (
-      <div className="empty" role="status">The feed is temporarily unavailable. Refresh to try again.</div>
+      <FeedRetry label="The feed is temporarily unavailable."/>
     ) : posts.length === 0 ? (
       older ? <p className="empty">You’ve reached the end of this feed.</p> :
       activeTab === "following" && user ? <FollowingStarter userId={user.id} rooms={await rooms}/> :

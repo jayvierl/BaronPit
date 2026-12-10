@@ -1,4 +1,6 @@
 "use client";
+
+import { TaggedDraftPreview } from "./tagged-draft-preview";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
@@ -68,7 +70,7 @@ export function DecisionComposer({ champions, match: originalMatch, starter, des
         body: typeof saved.body === "string" ? saved.body.slice(0, 1000) : d.body,
       }));
       if (discuss && saved.discussionKind === "perspective") setKind("perspective");
-      setNotice("Your draft is ready. Review it before posting.");
+      setNotice("Draft restored. Review it before posting.");
     });
   }, [scope, signedIn, champions, originalMatch, discuss, team]);
 
@@ -148,6 +150,7 @@ export function DecisionComposer({ champions, match: originalMatch, starter, des
               : "Dragon spawned and our bot wave was pushing. Should I have stayed for the tower or rotated?"} />
           {tags.menu}
         </TagFieldWrap>
+        <TaggedDraftPreview body={draft.body}/>
         {!detached && <div className={styles.filters}>
           {!match && <label>Champion
             <select value={draft.champion}

@@ -252,7 +252,11 @@ try {
     await load(lane, origin, "/?tab=following");
     await visible(article(lane, author).getByRole("link", { name: reviewer, exact: true }));
     await load(lane, origin, "/playbook?tab=posts");
-    await visible(lane.getByRole("main").locator(`a[href="${buildPath}"]`).first());
+    const savedRow = lane.getByRole("listitem").filter({has:lane.locator(`a[href="${buildPath}"]`)}).first();
+    await submit(lane, savedRow.getByRole("button",{name:"Remove",exact:true}), "/api/library", 200);
+    await submit(lane, savedRow.getByRole("button",{name:"Undo",exact:true}), "/api/library", 200);
+    await lane.reload({waitUntil:"domcontentloaded"});
+    await visible(savedRow.getByRole("button",{name:"Remove",exact:true}));
     await load(lane, origin, buildPath);
     await (await visible(build.locator('summary[aria-label="Post options"]'))).click();
     await (await visible(build.locator('summary[aria-label="Quote post"]'))).click();

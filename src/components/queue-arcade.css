@@ -17,3 +17,8 @@
 .queue-share textarea { width: 100%; }
 .queue-nav a { padding-block: .5rem; }
 .queue-index a:focus-visible, .queue-nav a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.queue-index .queue-commitment { color: var(--ink-mid); font-size: .78rem; margin-top: .25rem; }
+
+.queue-result-card { display:grid; gap:.2rem; border-inline-start:2px solid var(--accent); padding-inline-start:.65rem; margin:.35rem 0; }
+.queue-result-card small { color:var(--ink-mid); }

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({ available: true }));
-vi.mock("@/lib/db", () => ({ dbAvailable: () => state.available }));
+vi.mock("@/lib/db", () => ({ communityReadable: async () => state.available }));
 
 import { GET } from "../app/api/health/route";
 
@@ -13,7 +13,7 @@ describe("health endpoint", () => {
     expect(await res.json()).toEqual({ ok: true });
   });
 
-  it("readiness is 200 with db:true when storage is configured", async () => {
+  it("readiness is 200 with db:true when community storage can be read", async () => {
     state.available = true;
     const res = await GET(new Request("https://app.test/api/health?ready=1"));
     expect(res.status).toBe(200);

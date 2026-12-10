@@ -3,6 +3,7 @@ import { withSentryConfig } from "@sentry/nextjs";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  outputFileTracingIncludes: { "/builds/card": ["./public/champions/*/*.webp"] },
   async redirects() {
     return [{
       source: "/:path*",

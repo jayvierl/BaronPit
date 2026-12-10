@@ -37,6 +37,7 @@ export function QueueShare({game, seed, result}: {game: QueueGame; seed: string;
     } catch { setManual(text); }
   }
   return <div className="queue-share">
+    {result && <div className="queue-result-card" aria-label="Share card"><strong>{queueGames[game].name}</strong><small>{seed.startsWith("practice-") ? "Practice" : seed + " UTC"}</small><span>{result}</span></div>}
     <button type="button" className="btn small" onClick={share}>{result ? "Copy spoiler-free result" : "Copy challenge link"}</button>
     {copied && <span role="status" className="meta">{result ? "Result copied." : "Challenge link copied."}</span>}
     {manual && <label>Copy manually<textarea readOnly value={manual} onFocus={e => e.target.select()}/></label>}

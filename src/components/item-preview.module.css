@@ -1,7 +1,7 @@
 .anchor { display: inline; }
 .peek { display: none; }
 @media (any-pointer: coarse) {
-  .peek { display: inline-grid; place-items: center; min-width: 28px; min-height: 28px; padding: 0; border: 0; color: var(--ink-mid); background: transparent; font: inherit; vertical-align: middle; }
+  .peek { display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0; border: 0; color: var(--ink-mid); background: transparent; font: inherit; vertical-align: middle; }
 }
 .panel { position: fixed; z-index: 120; width: min(18rem, calc(100vw - 16px)); max-height: min(22rem, calc(100dvh - 16px)); overflow: auto; overscroll-behavior: contain; box-sizing: border-box; padding: .8rem; background: var(--bg); color: var(--ink); border: 1px solid var(--border-strong); border-radius: .7rem; box-shadow: 0 4px 20px #0003; font-size: .9rem; line-height: 1.4; overflow-wrap: anywhere; }
 .heading { display: flex; align-items: center; gap: .65rem; }

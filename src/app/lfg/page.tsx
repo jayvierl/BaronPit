@@ -1,4 +1,6 @@
-import { isQueueGame, queueSeed } from "@/lib/queue-arcade";
+import type { Metadata } from "next";
+import { APP_NAME } from "@/lib/brand";
+import { isQueueGame, queueGames, queueHref, queueSeed } from "@/lib/queue-arcade";
 import { arrivalConsent } from "@/lib/duo-evening";
 import { PilotVisit } from "@/components/pilot-visit";
 import { signInHref } from "@/lib/signin-return";
@@ -41,6 +43,17 @@ async function loadBoard(userId: number | undefined, onlyFit: boolean, options: 
 }
 
 type LfgQuery = { game?: string; day?: string; practice?: string; view?: string; role?: string; champ?: string; sort?: string; page?: string };
+
+export async function generateMetadata({ searchParams }: { searchParams: Promise<LfgQuery> }): Promise<Metadata> {
+  const { game, day, practice } = await searchParams;
+  if (!isQueueGame(game)) return {};
+  const seed = queueSeed(day, practice);
+  const title = queueGames[game].name + " · " + (seed.startsWith("practice-") ? "Practice round" : seed + " UTC");
+  const description = queueGames[game].intro;
+  const image = { url: "/baron-hero.png", alt: APP_NAME + " queue game challenge" };
+  return { title, description, openGraph: { title, description, url: queueHref(game, seed), images: [image] },
+    twitter: { card: "summary", title, description, images: [image] } };
+}
 
 export default async function LfgPage({ searchParams }: { searchParams: Promise<LfgQuery> }) {
   const query = await searchParams;

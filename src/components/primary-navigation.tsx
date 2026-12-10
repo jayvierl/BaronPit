@@ -142,13 +142,13 @@ export function PrimaryNavigation({ brand, explore }: { brand: string; explore: 
   return <>
     <nav className={`primary-nav ${styles.mobileNav}`} aria-label="Primary">
       {[home, search].map(destination => <NavigationLink key={destination.href} destination={destination}
-        className={`primary-nav-link ${styles.link}`} textClass="sr-only" current={routeCurrent(pathname, destination.href)}/>)}
+        className={`primary-nav-link ${styles.link}`} textClass={routeCurrent(pathname, destination.href) ? styles.statsLabel : "sr-only"} current={routeCurrent(pathname, destination.href)}/>)}
       <ComposeLink pathname={pathname} mobile/>
       {[activity, duos].map(destination => <NavigationLink key={destination.href} destination={destination}
         alert={destination === duos && duoAlert}
-        className={`primary-nav-link ${styles.link}`} textClass="sr-only" current={routeCurrent(pathname, destination.href)}/>)}
+        className={`primary-nav-link ${styles.link}`} textClass={routeCurrent(pathname, destination.href) ? styles.statsLabel : "sr-only"} current={routeCurrent(pathname, destination.href)}/>)}
       <NavigationLink destination={playerStats} current={routeCurrent(pathname, playerStats.href)}
-        className={`primary-nav-link ${styles.link} ${styles.statsShortcut}`} textClass={styles.statsLabel}/>
+        className={`primary-nav-link ${styles.link} ${styles.statsShortcut}`} textClass={pathname.startsWith("/player") ? styles.statsLabel : "sr-only"}/>
     </nav>
     <aside className={styles.rail} aria-label="Site shortcuts">
       <Link href="/" prefetch={false} className={styles.brand} title={brand}>

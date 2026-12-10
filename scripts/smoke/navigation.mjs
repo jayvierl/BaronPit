@@ -44,7 +44,8 @@ export async function checkNavigation(journey) {
   await journey("/api/search/suggestions?scope=players&q=Fi", {includes:["Fixture Archer#NA1", "Fixture Support#WAVE"], excludes:["fixture-owner", "fixture-support"]});
   await journey("/api/search/suggestions?scope=people&q=Fixture+B", {session:true, includes:['"suggestions":[]'], excludes:["Fixture Blocked"]});
   const cached = await journey("/search?scope=players&q=Fixture%20Support", {html:true});
-  assert.ok(cached.includes("Fixture Support#WAVE") && !cached.includes(">Community profiles</h2>"));
+  assert.match(cached, /<mark>Fixture Support<\/mark><span[^>]*>#WAVE<\/span>/);
+  assert.ok(!cached.includes(">Community profiles</h2>"));
   const exact = "/search?scope=players&q=Fixture+Support%23WAVE&region=na1";
   const returnTo = exact + "&results=1";
   const player = "/player?" + new URLSearchParams({platform:"na1", riotId:"Fixture Support#WAVE", from:returnTo});
@@ -55,7 +56,8 @@ export async function checkNavigation(journey) {
   await journey(exact, {redirectTo:player});
   const lookedUp = await journey(player, {html:true});
   assert.ok(lookedUp.includes('href="' + returnTo.replaceAll("&", "&amp;") + '"') && lookedUp.includes("Back to search"));
-  await journey(returnTo, {includes:["Riot players", "Fixture Support#WAVE"]});
+  const returned = await journey(returnTo, {html:true, includes:["Riot players"]});
+  assert.match(returned, /<mark>Fixture Support<\/mark><span[^>]*>#WAVE<\/span>/);
   await journey("/search?scope=posts&q=Nami&region=euw1", {includes:['name="region" value="euw1"',
     '/search?scope=players&amp;q=Nami&amp;region=euw1', '/questions?mode=answered&amp;q=Nami', "Search Matchup Notebook"]});
   await journey("/search?q=Fixture&scope=people", {includes:["Community profiles"], excludes:[">Riot players</h2>"]});

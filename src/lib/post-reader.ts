@@ -110,6 +110,31 @@ function recentDiscussionActivity(asOf: string) { return `, candidates AS (
     ORDER BY c.post_id,c.created_at DESC,c.id DESC
   )`; }
 
+// Keep system briefing deduplication identical in the feed and its new-post indicator.
+function listedBriefing(publisher: string) {
+  return `NOT (p.kind='text' AND p.data @> '{"briefing":true}' AND
+          p.author_id IS NOT DISTINCT FROM (SELECT id FROM wp_users WHERE email=${publisher}))
+        OR (p.room_id=(SELECT id FROM wp_rooms WHERE slug='patch-meta') AND NOT EXISTS (
+          SELECT 1 FROM wp_posts older WHERE older.author_id=p.author_id AND older.room_id=p.room_id
+            AND older.kind='text' AND older.data @> '{"briefing":true}' AND older.status='visible' AND older.id<p.id
+            AND split_part(older.data->>'patch','.',1)=split_part(p.data->>'patch','.',1)
+            AND split_part(older.data->>'patch','.',2)=split_part(p.data->>'patch','.',2)))`;
+}
+
+export async function countNewFeedPosts(viewerId: number | null, tab: HomeFeedTab, since: string) {
+  if (tab === "following" && viewerId === null) return 0;
+  // Count newly published original rows only. A reply or repost can move an old row
+  // up the feed but must never be described as a new post. Limit the scan to 21.
+  const rows = await queryRows(`WITH ${HIDDEN_AUTHORS}${tab === "following" ? followedReposts() : ""} SELECT p.id FROM wp_posts p
+    WHERE p.created_at > $2::timestamptz AND p.status='visible' AND ${canDisplayPost}
+    AND (${listedBriefing("$3")}) AND NOT (p.kind='text' AND p.data ? 'dailyCallPayoff')
+    ${tab === "following" ? `AND (p.author_id=$1 OR EXISTS (SELECT 1 FROM wp_follows WHERE follower_id=$1 AND followee_id=p.author_id)
+      OR EXISTS (SELECT 1 FROM wp_room_members WHERE user_id=$1 AND room_id=p.room_id)
+      OR p.id IN (SELECT s.post_id FROM shared s))` : ""}
+    ORDER BY p.created_at DESC, p.id DESC LIMIT 21`, [viewerId, since, PATCH_PUBLISHER]);
+  return rows.length;
+}
+
 async function queryPosts(viewerId: number | null, filter: Filter, limit: number, guestKey: string | null = null): Promise<PagingPost[]> {
   const asOfSql = filter.page ? "$12::timestamptz" : "now()";
   const activityAt = `greatest(p.created_at, ${filter.following ? "s.first_shared_at" : filter.activeReplies ? "a.answered_at" : "NULL::timestamptz"})`;
@@ -142,13 +167,7 @@ async function queryPosts(viewerId: number | null, filter: Filter, limit: number
         OR (p.kind='card' AND p.card_validated AND ${publicQueueSql("(p.data->'matchContext')")}
           AND strpos(lower(p.data#>>'{matchContext,champion}'), lower($9)) > 0))
       AND ($2::int IS NOT NULL OR $4::int IS NOT NULL
-        OR NOT (p.kind='text' AND p.data @> '{"briefing":true}' AND
-          p.author_id IS NOT DISTINCT FROM (SELECT id FROM wp_users WHERE email=$11))
-        OR (p.room_id=(SELECT id FROM wp_rooms WHERE slug='patch-meta') AND NOT EXISTS (
-          SELECT 1 FROM wp_posts older WHERE older.author_id=p.author_id AND older.room_id=p.room_id
-            AND older.kind='text' AND older.data @> '{"briefing":true}' AND older.status='visible' AND older.id<p.id
-            AND split_part(older.data->>'patch','.',1)=split_part(p.data->>'patch','.',1)
-            AND split_part(older.data->>'patch','.',2)=split_part(p.data->>'patch','.',2))))
+        OR ${listedBriefing("$11")})
       -- A Daily Call's results post duplicates its closed poll in listings:
       -- the poll card already carries the final tally and the breakdown, so
       -- feeds list the poll only. The results post itself stays reachable
@@ -285,8 +304,8 @@ export function readPosts(viewerId: number | null, filter: Filter, limit: number
 }
 
 export async function readHomeFeedPage(viewerId: number | null, tab: HomeFeedTab, before: FeedCursor | null, now: number, limit = 30, guestKey: string | null = null) {
-  if (tab === "following" && viewerId === null) return { posts: [], next: null };
   const asOf = before?.asOf ?? new Date(now).toISOString();
+  if (tab === "following" && viewerId === null) return { posts: [], next: null, asOf };
   const rows = await queryPosts(viewerId, { following: tab === "following", activeReplies: tab === "everyone", page: { asOf, before } }, limit + 1, guestKey);
   const last = rows[limit - 1];
   const next = rows.length > limit && last?.cursorAt ? feedCursor(tab, asOf, last.cursorAt, last.id) : null;
@@ -295,7 +314,7 @@ export async function readHomeFeedPage(viewerId: number | null, tab: HomeFeedTab
     delete post.cursorAt;
     return post;
   });
-  return { posts, next };
+  return { posts, next, asOf };
 }
 
 export async function readComments(postId: number, viewerId: number | null): Promise<CommentView[]> {

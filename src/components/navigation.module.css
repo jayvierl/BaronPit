@@ -49,5 +49,6 @@
 }
 
 .statsShortcut { align-content: center; gap: 1px; }
-.statsShortcut svg { width: 20px; height: 20px; }
+.mobileNav a[aria-current] { align-content: center; gap: 1px; }
+.mobileNav a[aria-current] svg { width: 20px; height: 20px; }
 .statsLabel { font-size: .625rem; font-weight: 600; line-height: 1.2; text-align: center; }

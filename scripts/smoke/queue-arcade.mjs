@@ -80,7 +80,7 @@ async function checkOtherRounds(page, friend, game, activate) {
     assert.equal(await choices(friend).locator("button:disabled").count(), 0);
     for (let i = 0; i < 2 && await choices(page).locator("button:enabled").count(); i++)
       await activate(choices(page).locator("button:enabled").first());
-    await visible(page.getByText(/^(Cargo identified|Manifest revealed)/));
+    await visible(page.getByRole("status").filter({hasText:/^(Cargo identified|Manifest revealed)/}));
     return;
   }
   if (game === "crew-sort") {
@@ -187,15 +187,28 @@ async function checkWidth(browser, origin, width) {
       await checkRound(page, friend, game, activate);
       const result = await copyText(page, activate, page.getByRole("button", {name:"Copy spoiler-free result"}));
       assert.equal(result.trim().split("\n").at(-1), shared.href, "Result and challenge reopen the same day without a move log");
+      assert.match(await page.locator('meta[property="og:image:alt"]').getAttribute("content"), / queue game challenge$/);
+      assert.equal(await page.locator('meta[property="og:title"]').getAttribute("content"), await page.title());
       assert.doesNotMatch(result, /\b[A-D][1-4]\b|Practice chart|Gull|Tern|Kite/, "Result text must omit solution coordinates and winning ferries");
       await activate(page.getByRole("link", {name: /practice/i}).first());
       const practice = await readChallenge(page, activate, origin, game, "practice");
       assert.notEqual(practice.href, shared.href);
+      if (game === "channel-run") {
+        await activate(page.getByRole("button", {name:"Auto-sail every 2 seconds"}));
+        await visible(page.getByRole("button", {name:"Pause auto-sail"}));
+        await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+        const resume = await visible(page.getByRole("button", {name:"Resume auto-sail"}));
+        await page.waitForTimeout(2100); // A full sailing beat passes while paused.
+        await visible(page.getByText(/^Gate 1 of 6/));
+        await activate(resume);
+        await visible(page.getByRole("button", {name:"Pause auto-sail"}));
+      }
       await load(friend, origin, practice.pathname + practice.search);
       await visible(friend.getByRole("button", {name: "Copy challenge link", exact: true}));
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
       console.log("PASS", width, game, "fresh shared round, resume, finish and practice");
       await load(page, origin, hubPath);
+      await visible(page.locator('main a[href="/lfg?game=' + game + '"]').getByText("Daily round complete", {exact:true}));
     }
     assert.equal(unsolicitedStudyWrites.length, 0, "Guest play requires no study writes");
     const practicePath = new URL(friend.url());

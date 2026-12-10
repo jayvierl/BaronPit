@@ -20,6 +20,7 @@ function ChannelRun({ seed, onStart, onFinish }: Events) {
   const gates = useMemo(() => channelCourse(seed), [seed]);
   const [moves, save, saveFailed] = useQueueMoves("channel-run/" + seed, reads => validPassage(reads, gates));
   const [rolling, setRolling] = useState(false);
+  const [interrupted, setInterrupted] = useState(false);
   const lane = moves.at(-1) ?? startingLane;
   const finished = moves.length === gates.length;
   const index = moves.length;
@@ -40,12 +41,12 @@ function ChannelRun({ seed, onStart, onFinish }: Events) {
   // Every deliberate move resets the beat. A hidden or unfocused tab never
   // advances the course. Only player input can restart the rhythm.
   const coast = useEffectEvent(() => {
-    if (document.hidden || !document.hasFocus()) setRolling(false);
+    if (document.hidden || !document.hasFocus()) { setRolling(false); setInterrupted(true); }
     else advance(0);
   });
   useEffect(() => {
     if (!rolling || finished) return;
-    const pause = () => setRolling(false);
+    const pause = () => { setRolling(false); setInterrupted(true); };
     const hide = () => { if (document.hidden) pause(); };
     const timer = window.setTimeout(() => coast(), 2000);
     function stop() {
@@ -96,9 +97,10 @@ function ChannelRun({ seed, onStart, onFinish }: Events) {
           <button type="button" disabled={lane === 2} onClick={() => advance(1)}>Right →</button>
         </div>
         <p className="motion-sub">Tap a direction or use the arrow keys. Hold sails straight.</p>
-        <button type="button" className="motion-secondary" aria-pressed={rolling} onClick={() => setRolling(!rolling)}>
-          {rolling ? "Pause auto-sail" : "Auto-sail every 2 seconds"}
+        <button type="button" className="motion-secondary" aria-pressed={rolling} onClick={() => { setRolling(!rolling); setInterrupted(false); }}>
+          {rolling ? "Pause auto-sail" : interrupted ? "Resume auto-sail" : "Auto-sail every 2 seconds"}
         </button>
+        {interrupted && <small role="status">Auto-sail paused while you were away. Your boat is at gate {index + 1}.</small>}
       </>}
     </div>
     {saveFailed && <p role="status">This browser couldn’t save your passage. You can still finish here.</p>}

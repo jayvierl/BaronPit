@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { publicAvatar, championAvatarArt, avatarImageUrl, isOfficialRiotIcon, type AvatarRef } from "@/lib/avatar";
+import { playerDisplayTime } from "@/lib/player-display-time";
 import { parseBodySegments } from "@/lib/game-tags";
 import { GameTagChip } from "./game-tag";
 import { WardMascot } from "./ward-mascot";
@@ -59,7 +60,8 @@ export function timeAgo(iso: string, relativeDays = false): string {
 export { rankLabel } from "@/lib/rank";
 
 export function PermalinkTime({ iso, context }: { iso: string; context: string }) {
-  return <><time className="time" dateTime={iso} title={iso} suppressHydrationWarning>{timeAgo(iso)}</time>
+  const stamp = playerDisplayTime(iso);
+  return <><time className="time" dateTime={iso} title={stamp?.label} aria-label={stamp?.label} suppressHydrationWarning>{timeAgo(iso)}</time>
     <span className="sr-only"> · {context}</span></>;
 }
 

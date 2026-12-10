@@ -4,7 +4,8 @@ import { MatchMoments } from "./match-moments";
 import Link from "next/link";
 import { cache, Suspense } from "react";
 import { GameAssetIcon } from "@/components/game-asset-icon";
-import { timeAgo } from "@/components/ui";
+import { MatchTiming } from "@/components/match-timing";
+import { playerDisplayTime } from "@/lib/player-display-time";
 import { TeamBaronTag } from "@/components/team-baron-tag";
 import { championAvatarArt } from "@/lib/avatar";
 import { ratingExplanation } from "@/lib/match-performance";
@@ -48,12 +49,11 @@ function gameDate(playedAt: number) {
   return Number.isFinite(end.valueOf()) && playedAt > 0 ? end : undefined;
 }
 
-function MatchTime({ playedAt, relative = false }: { playedAt: number; relative?: boolean }) {
+function MatchTime({ playedAt }: { playedAt: number }) {
   const end = gameDate(playedAt);
   if (!end) return <span>Date unavailable</span>;
   const iso = end.toISOString(), label = dateFormat.format(end);
-  const elapsed = relative ? timeAgo(iso, true) : null;
-  return <time dateTime={iso} title={label}>{elapsed ? elapsed === "now" ? "Played just now" : `Played ${elapsed} ago` : label}</time>;
+  return <time dateTime={iso} title={playerDisplayTime(iso)?.label}>{label}</time>;
 }
 
 function queue(match: MatchSummary) {
@@ -114,6 +114,7 @@ function MatchGlance({ match, patch }: { match: MatchSummary; patch: string }) {
   const duration = Number.isFinite(match.durationSec) && match.durationSec >= 1 ? Math.floor(match.durationSec) : 0;
   const kp = match.killParticipation;
   const role = roles.get(match.role);
+  const sectionId = matchSectionId(match.matchId);
   const catalog = match.items.length ? loadCatalog(patch) : null;
   return <div className={styles.glance}>
     <div className={styles.glanceMain}>
@@ -124,11 +125,10 @@ function MatchGlance({ match, patch }: { match: MatchSummary; patch: string }) {
           <p className={styles.byline}><Result win={match.win}/> · {queue(match)}</p>
         </div>
         <Kda match={match}/>
-        <MatchRating player={match}/>
+        {sectionId && match.performanceRating !== undefined ? <a className={styles.ratingLink} href={`#${sectionId}-rating`} aria-label={`Explain this match rating of ${match.performanceRating.toFixed(1)} out of 10`}><MatchRating player={match}/></a> : <MatchRating player={match}/>}
       </div>
       <p className={styles.matchNumbers}>
-        <span>{duration ? `Duration ${Math.floor(duration / 60)}m ${duration % 60}s` : "Duration unavailable"}</span>
-        <MatchTime playedAt={match.playedAt} relative/>
+        <MatchTiming playedAt={match.playedAt} durationSec={duration}/>
         {Number.isFinite(match.cs) && <span>{match.cs} CS</span>}
         {kp != null && kp >= 0 && kp <= 1 && <span>{Math.round(kp * 100)}% KP</span>}
         {role === "Support" && match.vision != null
@@ -277,7 +277,7 @@ function MatchRow({ match, patch, platform, lookupHref, expanded, discussion, ti
     <details className={styles.gameDetails} open={expanded || undefined}>
       <summary>Match details<span className="sr-only"> for {match.champion} · <MatchTime playedAt={match.playedAt}/></span></summary>
       <Teams match={match} platform={participantPlatform} fromMatch={fromMatch} form={teamForm} ranks={participantRanks}/>
-      {match.performanceRating !== undefined && <p className={styles.scoreReason}><strong>Why this score?</strong> {ratingExplanation(match)}</p>}
+      {match.performanceRating !== undefined && <p id={matchId ? `${matchId}-rating` : undefined} className={styles.scoreReason}><strong>Why this score?</strong> {ratingExplanation(match)}</p>}
       <p className={styles.matchNumbers}>
         {match.championLevel != null && <span>Level {match.championLevel}</span>}
         <span>{match.deaths > 0 ? `${((match.kills + match.assists) / match.deaths).toFixed(2)} KDA` : "No deaths"}</span>
@@ -327,7 +327,7 @@ async function MatchItems({ ids, catalog }: { ids: number[]; catalog: Catalog })
     {ids.filter(id => Number.isSafeInteger(id) && id > 0).map((id, slot) => {
       const item = source.items.find(entry => entry.id === id);
       if (!item) return <li key={slot} className={styles.unrated}>Unlisted item {id}</li>;
-      return <li key={slot}><ItemPreview id={id} name={item.name} label={item.name} details={{effect:item.effect,gold:item.gold,patch:source.patch}}>
+      return <li key={slot}><ItemPreview id={id} name={item.name} label={item.name} details={{effect:item.effect,statsLength:item.statsLength,gold:item.gold,patch:source.patch}}>
         <GameAssetIcon name={item.name} size={24} src={`https://ddragon.leagueoflegends.com/cdn/${source.patch}/img/item/${id}.png`}/>
         <span className="sr-only">{item.name}</span>
       </ItemPreview></li>;

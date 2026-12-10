@@ -1,3 +1,4 @@
+import { MatchTiming } from "./match-timing";
 import Link from "next/link";
 import type { MatchContext } from "@/lib/match-context";
 import { returnToMatch } from "@/lib/decisions-input";
@@ -16,6 +17,7 @@ export function MatchDiscussionPreview({ match, fromMatch, postId, composing = f
   const href = url && (url.pathname + url.search + url.hash);
   if (reply) return <div role="group" aria-label="Referenced match" className={styles.replyCard}>
     <span><strong>{match.champion}</strong> · {match.win ? "Victory" : "Defeat"} · {match.kills}/{match.deaths}/{match.assists}</span>
+    <MatchTiming playedAt={match.playedAt} durationSec={match.durationSec}/>
     {href && <Link href={href} prefetch={false}>View thread’s match</Link>}
   </div>;
   const title = composing ? "Public match preview" : "Public match";
@@ -33,6 +35,7 @@ export function MatchDiscussionPreview({ match, fromMatch, postId, composing = f
           <span className="sr-only">{match.kills} kills, {match.deaths} deaths, {match.assists} assists</span></span>
         <span>{match.cs} CS</span>
         <span>{matchQueueName(String(match.queueId))}</span>
+        <MatchTiming playedAt={match.playedAt} durationSec={match.durationSec}/>
         <span>{match.patch ? `Match patch ${match.patch}` : "Match patch unavailable"}</span>
       </div>
       <p className={styles.context}>

@@ -1,6 +1,9 @@
 /* Community and duo surfaces share one violet accent in light and dark mode. */
 
 :root {
+  --detail-tight: .375rem;
+  --detail-group: .75rem;
+  --detail-section: 1.25rem;
   color-scheme: light;
   --canvas: #fafafa;
   --bg: #ffffff;
@@ -444,3 +447,11 @@ h2.section { font-size: 16px; font-weight: 650; margin: 22px 0 8px; }
 .lobby-rally summary { width: fit-content; padding: 8px 2px; color: var(--accent-ink); cursor: pointer; }
 .lobby-rally p { margin: 4px 0; }
 .lobby-rally-time { font-variant-numeric: tabular-nums; color: var(--ink); }
+
+.keep-together { white-space: nowrap; font-variant-numeric: tabular-nums; }
+[id^="swap-"], [id^="guide-"], :focus-visible { scroll-margin-block: 4.5rem; }
+.saved-feedback { font-size: .9rem; font-weight: 600; }
+@media (prefers-reduced-motion: no-preference) {
+  .saved-feedback { animation: confirm-save 140ms ease-out; }
+  @keyframes confirm-save { from { opacity: .4; } to { opacity: 1; } }
+}

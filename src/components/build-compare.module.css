@@ -84,3 +84,8 @@
   font-size: 1.45rem;
   color: var(--ink);
 }
+
+.differences { padding: 0; list-style: none; font-size: .9rem; }
+.differences:empty { display: none; }
+.differences li { margin-block: .25rem; }
+.totals strong, .cost { font-variant-numeric: tabular-nums; }

@@ -40,6 +40,25 @@ export function dbAvailable(): boolean {
   return Boolean(databaseUrl());
 }
 
+// Readiness must work on a read-only connection, including during a failed migration.
+let readiness: { expires: number; result: Promise<boolean> } | undefined;
+export function communityReadable(): Promise<boolean> {
+  const url = databaseUrl();
+  if (!url) return Promise.resolve(false);
+  if (readiness && readiness.expires > Date.now()) return readiness.result;
+  const result = (async () => {
+    try {
+      const sql = neon(url, {fetchOptions: {signal: AbortSignal.timeout(3500)}});
+      await sql`SELECT id FROM wp_posts WHERE status='visible' ORDER BY id DESC LIMIT 1`;
+      return true;
+    } catch {
+      return false;
+    }
+  })();
+  readiness = {expires: Date.now() + 10_000, result};
+  return result;
+}
+
 export async function getSql(): Promise<Sql> {
   const url = databaseUrl();
   if (!url) throw new Error("Community storage is unavailable");

@@ -82,6 +82,6 @@ export function pathFromPost(
     secondaryTree: "",
   };
 }
-export function pathCost(ids: number[], catalog: Map<number, ShopItem>) {
+export function pathCost(ids: readonly number[], catalog: ReadonlyMap<number, Pick<ShopItem, "gold">>) {
   return ids.reduce((sum, id) => sum + (catalog.get(id)?.gold ?? 0), 0);
 }

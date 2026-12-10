@@ -45,3 +45,15 @@ it("finds catalog names and IDs and keeps non-shop items available in the full c
   expect(from).toBe(`/items?q=${item.id}&scope=all`);
   expect(await detail(link.id, from)).toContain(`href="/items?q=${item.id}&amp;scope=all"`);
 });
+
+it("replaces directory IDs with a category, and identifies recipe prices on the detail", async () => {
+  const directory = await index({ q: "3009" });
+  expect(directory).toContain("Movement");
+  expect(directory).not.toMatch(/ID (?:<!-- -->)?3009/);
+  const boots = await detail("3009");
+  expect(boots).toMatch(/Total price/);
+  expect(boots).toMatch(/href="\/items\/1001"/);
+  expect(boots).toMatch(/Combine cost · (?:<!-- -->)?700/);
+  expect(boots).toMatch(/Item ID (?:<!-- -->)?3009/);
+  expect(await detail("2520")).not.toContain("25000 seconds");
+});

@@ -52,8 +52,9 @@ export default function PrivacyPage() {
         <li>No sale of personal data. No advertising trackers. No password storage — there are no passwords.</li>
         <li>Display names are pseudonymous by design; we never require your real name.</li>
       </ul>
-      <h2 className="section">Drafts during sign-in</h2>
+      <h2 className="section">Drafts and reading progress on this device</h2>
       <p>If you start a post or reply before signing in, this browser can hold the draft while you use your email link. The app restores it once, for up to 30 minutes. Your email contains a sign-in link. Draft text stays in this browser until you submit it. Signing out clears saved sign-in drafts from the device.</p>
+      <p>This browser remembers the last reply you read in up to 80 threads so it can mark new replies when you return. These markers contain IDs and reply timestamps and stay on this device. Clearing site data removes them.</p>
       <p>While you are signed in, this tab can remember an unfinished post for 30 minutes so you can visit another thread and return. Drafts belong to the account and room where you wrote them. Posting or discarding clears the draft. Signing out invalidates these drafts across tabs.</p>
       <h2 className="section">Your choices</h2>
       <p>In My submissions, you can withdraw a post or reply at any time. Other players lose access to that conversation branch immediately. We clear ordinary withdrawn text and attachments from the post record. We retain the original when needed for a safety case and keep a private receipt showing its status.</p>

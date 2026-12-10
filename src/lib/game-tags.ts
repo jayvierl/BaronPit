@@ -36,6 +36,7 @@ export interface TagChampion {
 }
 
 export interface TagItem {
+  statsLength?: number;
   id: number;
   name: string;
   gold: number;

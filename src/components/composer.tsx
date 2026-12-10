@@ -1,5 +1,7 @@
 "use client";
 
+import { TaggedDraftPreview } from "./tagged-draft-preview";
+
 import { beginDraftSignIn, consumeAuthDraft, currentAppPath } from "@/lib/auth-draft";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -353,6 +355,7 @@ export function Composer({
           {msg.text} {msg.href && <Link href={msg.href}>{msg.label}</Link>}
         </div>
       )}
+      <TaggedDraftPreview body={body}/>
       {storageError && <small role="status">Draft saving is unavailable in this browser. Copy your text before leaving.</small>}
       {confirmDiscard && <div className={composerStyles.discard} role="group" aria-label="Discard draft">
         <span>Discard this draft? </span>

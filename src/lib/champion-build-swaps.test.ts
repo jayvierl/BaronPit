@@ -41,7 +41,7 @@ it("keeps form-specific and support-specific swaps distinct in the native disclo
   expect(championBuildSwaps(regular[0])).toMatchObject([{ replace: 2520, item: 3814 }, { replace: 2520, item: 6694 }]);
   expect(championBuildSwaps(regular[1])).toMatchObject([{ replace: 3161, item: 3065 }, { replace: 3161, item: 6609 }]);
   const [pick] = championBuildGuides("Nami");
-  const html = renderToStaticMarkup(createElement(BuildSituationalSwaps, { guide: pick }));
+  const html = renderToStaticMarkup(createElement(BuildSituationalSwaps, { guide: pick, champion: "Nami" }));
   expect(html).toContain("<summary>Situational swaps</summary>");
   expect(html).toContain('href="/items/2065"');
   expect(html).toContain('href="/items/3222"');

@@ -1,3 +1,4 @@
+import { formatGold } from "@/lib/item-presentation";
 import { ItemPreview } from "@/components/item-preview";
 import type { CardItem } from "@/lib/build-catalog";
 import { gameAssetInitials, GameAssetIcon } from "./game-asset-icon";
@@ -30,7 +31,7 @@ export function ItemIcons({
             key={index}
             id={id} name={item.name} details={{effect:item.effect,gold:item.gold,patch}}
             className={styles.item}
-            label={`${item.name}, ${item.gold} gold. View item details${initials ? ` · ${initials}` : ""}`}
+            label={`${item.name}, ${formatGold(item.gold)} gold. View item details${initials ? ` · ${initials}` : ""}`}
           >
             <GameAssetIcon
               size={30} name={item.name}
