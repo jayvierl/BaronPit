@@ -82,11 +82,21 @@ try {
 
   await page.clock.install();
   await load(page, origin, "/");
+  // A fresh full page can hydrate after domcontentloaded. Exercise a React
+  // handler before advancing its polling clock.
+  await page.bringToFront();
+  const hydratedRow = page.locator('[data-feed-post="521"]');
+  const replies = hydratedRow.locator('[aria-controls="thread-replies-521"]');
+  if (await replies.getAttribute("aria-expanded") !== "true") await replies.click();
+  await visible(hydratedRow.getByText("Fixture followup", {exact:true}));
   const body = "I prefer the jungle clear through blue before drake.";
   const posted = await localPost(peer, origin, "/api/social/post", { kind: "text", body }, 200);
   const newCard = page.locator(`article[data-feed-post="${posted.postId}"]`);
   await page.bringToFront();
+  const response = page.waitForResponse(r => new URL(r.url()).pathname === "/api/social/feed-arrivals");
   await page.clock.fastForward(125000);
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  assert.deepEqual(await (await response).json(), { count: 1 });
   const arrivals = await visible(page.getByRole("button", { name: "1 new post", exact: true }));
   assert.equal(await newCard.count(), 0);
   await arrivals.click();
