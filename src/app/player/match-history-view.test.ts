@@ -57,15 +57,14 @@ it("shows stored damage in the scoreboard and expanded numbers, with gaps marked
       opponents: [{ champion: "Vi", name: "Rival", tag: "NA1", damage: 12000, damageShare: .24 }] },
   };
   const html = await render(createElement(LatestGames, { ...base, matches: [match] }));
-  expect(html).toContain("180 CS"); // collapsed row carries raw CS
+  expect(html).toContain("180 CS");
   expect(html).toContain("20.0k damage (33% of team)");
   expect(html).toContain("9.0k damage taken");
   expect(html).toContain("20.0k dmg");
   expect(html).toContain("12.0k dmg");
   expect(html).toContain("24%"); // team share rides in its own span under the total
   expect(html).toContain("—"); // the unrated, damage-less ally is marked, not zeroed
-  // Scoreboards come before the score explanation in the expanded card.
-  expect(html.indexOf("Allied team")).toBeLessThan(html.indexOf("Why this score?"));
+  expect(html.indexOf("Why this score?")).toBeLessThan(html.indexOf("Allied team"));
 });
 
 it("preserves legacy rows without guessing unknown metrics or displaying private roster data", async () => {
@@ -98,26 +97,26 @@ it("carries patch and result filters through match filter paths", () => {
     "/player?platform=na1&riotId=Fixture%23NA1&from=%2Fsearch%3Fq%3DFixture&queue=420&champion=Ashe");
 });
 
-it("paginates a hundred matches on the server and expands exactly the selected older row", async () => {
+it("paginates only the newest 25 even for legacy input and expands exactly the selected older row", async () => {
   const matches = Array.from({ length: 100 }, (_, index) => game(index + 1));
-  expect(olderMatchPage(matches, undefined, "NA1_86")).toMatchObject({ total: 97, page: 9, pages: 10, selected: "NA1_86", open: true });
-  expect(olderMatchPage(matches, "99")).toMatchObject({ page: 10, offset: 90 });
+  expect(olderMatchPage(matches, undefined, "NA1_16")).toMatchObject({ total: 22, page: 2, pages: 3, selected: "NA1_16", open: true });
+  expect(olderMatchPage(matches, "99")).toMatchObject({ page: 3, offset: 20 });
   expect(olderMatchPage(matches, "-1", "outside")).toMatchObject({ page: 1, open: false });
-  const returnHref = olderMatchHref(matchFilterPath(base.lookupHref, "420", "Ashe"), 9, "NA1_86");
-  expect(returnHref).toContain("&queue=420&champion=Ashe&older=9&match=NA1_86#match-NA1_86");
-  const html = await render(createElement(OlderGames, { ...base, matches, rawMatch: "NA1_86" }));
+  const returnHref = olderMatchHref(matchFilterPath(base.lookupHref, "420", "Ashe"), 2, "NA1_16");
+  expect(returnHref).toContain("&queue=420&champion=Ashe&older=2&match=NA1_16#match-NA1_16");
+  const html = await render(createElement(OlderGames, { ...base, matches, rawMatch: "NA1_16" }));
   expect(html.match(/\bid="match-NA1_\d+"/g)).toHaveLength(10);
   expect(html.match(/<summary>Match details/g)).toHaveLength(1);
   expect(html.match(/data-motion=/g)).toBeNull();
-  expect(html).toContain("Older games 81–90 of 97");
-  expect(html).toContain("&amp;older=10#older-games");
+  expect(html).toContain("Older games 11–20 of 22");
+  expect(html).toContain("&amp;older=3#older-games");
   const discuss = html.match(/href="([^"<>]+)"[^>]*>Discuss this match<\/a>/)?.[1];
   const url = new URL(discuss!.replaceAll("&amp;", "&"), "https://example.invalid");
   expect(url.searchParams.get("fromMatch")).toBe(returnHref);
   expect(url.searchParams.has("puuid")).toBe(false);
-  const departed = await render(createElement(OlderGames, { ...base, persisted: false, matches, rawMatch: "NA1_101" }));
+  const departed = await render(createElement(OlderGames, { ...base, persisted: false, matches, rawMatch: "NA1_26" }));
   expect(departed).toContain("This match is unavailable in the current recent-match window or filters.");
-  expect(departed).not.toContain('id="match-NA1_101"');
+  expect(departed).not.toContain('id="match-NA1_26"');
   expect(departed).not.toContain("Discuss this match");
 });
 
@@ -132,7 +131,7 @@ it("keeps the prior player, active filters and older page when opening an object
   expect(url.hash).toBe("#match-NA1_16");
 });
 
-it("keeps the rating and badge visible beside duration, age and items, and repeats the same score on the scoreboard", async () => {
+it("keeps the rating and badge visible beside duration and age, and repeats the same score on the scoreboard", async () => {
   const viewed = { champion: "Nami", isPlayer: true as const, performanceRating: 8.276, ratingBadge: "Team Ace" as const };
   const match: MatchSummary = {
     ...game(1), ...viewed, win: false, role: "UTILITY", durationSec: 1051, playedAt: Date.now() - 7 * 3600_000,
@@ -141,14 +140,32 @@ it("keeps the rating and badge visible beside duration, age and items, and repea
   };
   const html = await render(createElement(LatestGames, { ...base, matches: [match] }));
   const glance = html.slice(0, html.indexOf("<details"));
-  for (const marker of ["Duration 17m 31s", "Played 7h ago", "Support", "37 vision", "Boots", "Team Ace", "8.3"]) {
+  for (const marker of ["Duration 17m 31s", "Played 7h ago", "Support", "37 vision", "Team Ace", "8.3"]) {
     expect(glance).toContain(marker);
   }
+  expect(glance).not.toContain("Boots");
+  expect(html.slice(html.indexOf("<details"))).toContain("Boots");
   expect(html.match(/Baron Match Rating 8.3 out of 10/g)).toHaveLength(2);
   for (const marker of ["Why this score?", match.ratingReason, 'data-viewed="true"', "Baron Match Rating 8.2 out of 10", ">MVP<"]) expect(html).toContain(marker);
   const sparse = await render(createElement(LatestGames, { ...base, matches: [game(2)] }));
   expect(sparse).toContain("Not rated");
   expect(sparse).toContain("no current rating evidence");
+});
+
+it("uses supported role comparisons for takeaways and omits absent signals", async () => {
+  const strength = "Vision: 2.0 vs 0.7 per minute.";
+  const focus = "Kill participation: 40% vs 60%.";
+  const match = { ...game(1), performanceRating: 7.6, ratingHighlights: { strength, focus } };
+  const html = await render(createElement(LatestGames, { ...base, matches: [match] }));
+  expect(html).toContain(`<dt>What went well</dt><dd>${strength}</dd>`);
+  expect(html).toContain(`<dt>Worth reviewing</dt><dd>${focus}</dd>`);
+  const oneSignal = await render(createElement(LatestGames, {
+    ...base, matches: [{ ...match, ratingHighlights: { strength } }],
+  }));
+  expect(oneSignal).toContain("What went well");
+  expect(oneSignal).not.toContain("Worth reviewing");
+  const unrated = await render(createElement(LatestGames, { ...base, matches: [{ ...match, performanceRating: undefined }] }));
+  expect(unrated).not.toContain("What went well");
 });
 
 it("gives the scoreboard shared Player / Damage / Rating columns and keeps long Riot IDs whole", async () => {
@@ -175,12 +192,15 @@ it("gives the scoreboard shared Player / Damage / Rating columns and keeps long 
   expect(html).toContain("—");
 });
 
-it("renders match tags with their real numbers in the tooltip and screen-reader text", async () => {
+it("keeps match tags and their supporting numbers inside match details", async () => {
   const match: MatchSummary = { ...game(1), killParticipation: .82, teamKills: 17, vision: 58, deaths: 0 };
   const html = await render(createElement(LatestGames, { ...base, matches: [match] }));
   const glance = html.slice(0, html.indexOf("<details"));
-  for (const label of ["In Every Fight", "Servant of Darkness", "Untouchable"]) expect(glance).toContain(label);
-  expect(glance).toContain('title="Involved in 82% of your team&#x27;s 17 kills."');
+  for (const label of ["In Every Fight", "Servant of Darkness", "Untouchable"]) {
+    expect(glance).not.toContain(label);
+    expect(html).toContain(label);
+  }
+  expect(html).toContain('title="Involved in 82% of your team&#x27;s 17 kills."');
 });
 
 it("groups the latest games under day headers with the group's counted record", async () => {
@@ -196,7 +216,7 @@ it("groups the latest games under day headers with the group's counted record", 
   expect(html).toContain("1W–0L · 100% win rate");
 });
 
-it("shows the participant mini-list on collapsed rows only when team rosters are stored", async () => {
+it("keeps public team rosters inside match details", async () => {
   const withTeams: MatchSummary = {
     ...game(1),
     teams: { allies: [{ champion: "Ashe", isPlayer: true, name: "Fixture", tag: "NA1" }, { champion: "Nami", name: "Ally", tag: "WAVE" }],
@@ -204,9 +224,10 @@ it("shows the participant mini-list on collapsed rows only when team rosters are
   };
   const html = await render(createElement(LatestGames, { ...base, matches: [withTeams] }));
   const glance = html.slice(0, html.indexOf("<details"));
-  expect(glance).toContain("Ally");
-  expect(glance).toContain("Vi");
-  expect(glance).toContain("Jinx");
+  for (const name of ["Ally", "Jinx", ">Vi<"]) {
+    expect(glance).not.toContain(name);
+    expect(html.slice(html.indexOf("<details"))).toContain(name);
+  }
   const legacy = await render(createElement(LatestGames, { ...base, matches: [{ ...game(2), teammates: [{ champion: "Vi", name: "Private", tag: "OWN" }] }] }));
   expect(legacy.slice(0, legacy.indexOf("<details"))).not.toContain("Private");
 });

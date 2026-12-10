@@ -1,6 +1,8 @@
 import catalog from "./champion-catalog.json";
-import { isEarlySurrender } from "./match-performance";
-import { MATCH_ROLE_ORDER, matchRoleLabel } from "./match-history";
+import { PROFILE_MATCH_LIMIT } from "./match-window";
+import { eligibleForMatchRating, isEarlySurrender } from "./match-performance";
+import { MATCH_ROLE_ORDER, matchQueueName, matchRoleLabel } from "./match-history";
+import { publicPatch } from "./patch-notes";
 import type { MatchSummary } from "./pure";
 
 /**
@@ -22,6 +24,7 @@ export type RecentSummarySplit = {
 };
 
 export type RecentSummary = {
+  outcomeComparison: ReturnType<typeof compareOutcomes>;
   games: number;
   wins: number;
   losses: number;
@@ -49,6 +52,48 @@ function split(matches: readonly MatchSummary[]): RecentSummarySplit {
     winRate: matches.length ? Math.round(100 * wins / matches.length) : 0,
     kda: (kills + assists) / Math.max(1, deaths),
   };
+}
+
+// Compare like with like. Averages are per game and each column uses the
+// same recorded games for every metric. Input comes from newest-first history.
+function compareOutcomes(matches: readonly MatchSummary[]) {
+  const seen = new Set<string>();
+  const cohorts = new Map<string, MatchSummary[]>();
+  const window = matches.slice(0, PROFILE_MATCH_LIMIT);
+  for (const match of window) {
+    if (!match?.matchId || seen.has(match.matchId)) continue;
+    seen.add(match.matchId);
+    if (!eligibleForMatchRating(match.queueId, match.durationSec) || isEarlySurrender(match) ||
+      !match.gamePatch || !(MATCH_ROLE_ORDER as readonly string[]).includes(match.role) ||
+      typeof match.win !== "boolean" || !Number.isInteger(match.deaths) || match.deaths < 0 ||
+      match.killParticipation == null || !Number.isFinite(match.killParticipation) ||
+      match.killParticipation < 0 || match.killParticipation > 1) continue;
+    const key = [match.role, match.queueId, match.gamePatch].join("/");
+    const group = cohorts.get(key) ?? [];
+    group.push(match);
+    cohorts.set(key, group);
+  }
+
+  // For equally large cohorts prefer the one containing the newest game.
+  for (const group of [...cohorts.values()].sort((a, b) => b.length - a.length)) {
+    const wins = group.filter(game => game.win);
+    const losses = group.filter(game => !game.win);
+    if (wins.length < 3 || losses.length < 3) continue;
+    const average = (games: MatchSummary[], metric: (game: MatchSummary) => number) =>
+      games.reduce((sum, game) => sum + metric(game), 0) / games.length;
+    const kp = (game: MatchSummary) => game.killParticipation! * 100;
+    const deaths = (game: MatchSummary) => game.deaths * 600 / game.durationSec;
+    const sample = group[0];
+    return {
+      window: window.length, queue: matchQueueName(String(sample.queueId)), role: matchRoleLabel(sample.role),
+      patch: publicPatch(sample.gamePatch) ?? sample.gamePatch, wins: wins.length, losses: losses.length,
+      rows: [
+        { label: "Kill participation", wins: average(wins, kp).toFixed(0) + "%", losses: average(losses, kp).toFixed(0) + "%" },
+        { label: "Deaths per 10 min", wins: average(wins, deaths).toFixed(1), losses: average(losses, deaths).toFixed(1) },
+      ],
+    };
+  }
+  return null;
 }
 
 export function buildRecentSummary(matches: readonly MatchSummary[]): RecentSummary | null {
@@ -85,6 +130,7 @@ export function buildRecentSummary(matches: readonly MatchSummary[]): RecentSumm
 
   return {
     ...base,
+    outcomeComparison: compareOutcomes(matches),
     avgKills: kills / sample.length,
     avgDeaths: deaths / sample.length,
     avgAssists: assists / sample.length,

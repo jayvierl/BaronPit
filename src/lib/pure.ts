@@ -64,10 +64,12 @@ export interface MatchSummary {
   performanceRating?: number;
   ratingBadge?: MatchBadge;
   ratingReason?: string;
+  /** Strongest favorable and adverse measured differences against the opposing role. */
+  ratingHighlights?: { strength?: string; focus?: string };
   vision?: number;
   teams?: { allies: MatchParticipantSummary[]; opponents: MatchParticipantSummary[] };
-  /** v3 contains role-matched ratings for both teams. */
-  detailsVersion?: 1 | 2 | 3;
+  /** v3 stores rating v2; v4 stores the recalibrated rating v3. */
+  detailsVersion?: 1 | 2 | 3 | 4;
 }
 
 type BaronData = { teamBaronKills?: unknown; baron?: unknown };

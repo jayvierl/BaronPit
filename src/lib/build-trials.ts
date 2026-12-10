@@ -1,3 +1,4 @@
+import { storedMatchWindowSql } from "./match-window";
 import { q, queryRows } from "./db";
 import { championBuildGuides, GUIDE_VERSION, type BuildGuide } from "./champion-build-guides";
 import { matchContextHref, matchRegion } from "./match-context";
@@ -50,12 +51,8 @@ const recentGames = `WITH player AS (
     WHERE other.puuid=l.puuid AND other.user_id<>l.user_id AND other.verified)
   ORDER BY l.is_primary DESC,l.created_at,l.puuid LIMIT 1
 ), games AS (
-  SELECT p.platform,p.game_name,p.tag_line,m FROM player p CROSS JOIN LATERAL (
-    SELECT m FROM jsonb_array_elements(
-      (CASE WHEN jsonb_typeof(p.snapshot->'matches')='array' THEN p.snapshot->'matches' ELSE '[]'::jsonb END) ||
-      (CASE WHEN jsonb_typeof(p.snapshot->'olderMatches')='array' THEN p.snapshot->'olderMatches' ELSE '[]'::jsonb END)
-    ) WITH ORDINALITY a(m,ord) ORDER BY ord LIMIT 100
-  ) sample WHERE ${publicQueueSql('m')} AND m->'queueId' IN ('400','420','430','440','480','490') AND jsonb_typeof(m->'win')='boolean'
+  SELECT p.platform,p.game_name,p.tag_line,m FROM player p CROSS JOIN LATERAL jsonb_array_elements(${storedMatchWindowSql("p.snapshot")}) AS sample(m)
+  WHERE ${publicQueueSql('m')} AND m->'queueId' IN ('400','420','430','440','480','490') AND jsonb_typeof(m->'win')='boolean'
     AND m->>'matchId' ~ '^[A-Z][A-Z0-9]{1,7}_[0-9]{1,20}$'
     AND lower(split_part(m->>'matchId','_',1))=p.platform
 )`;

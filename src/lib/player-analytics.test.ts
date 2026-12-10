@@ -23,17 +23,17 @@ it("uses official fractional champion classes and counts only known roles and di
   expect(sample.champions.find(c => c.id === "Ahri")).toMatchObject({games:1, wins:1, csPerMinute:{value:160/30,count:1}});
 });
 
-it("compares exactly the newest twenty recorded matches with up to eighty older ones, using measured KP only", () => {
+it("compares exactly the newest twenty recorded matches with up to five older ones, using measured KP only", () => {
   const matches = Array.from({length: 102}, (_,i) => game(i + 1, {
     win: i < 20, durationSec: i < 20 ? 1800 : 1600,
     deaths:i < 20 ? 2 : 4, killParticipation: i < 2 ? .6 : i === 20 ? .4 : undefined,
   }));
   const result = buildPlayerAnalytics(matches, now);
-  expect(result.sampleGames).toBe(100);
+  expect(result.sampleGames).toBe(25);
   expect(result.performance.latest).toEqual({games:20, winRate:{value:100,count:20}, kda:{value:6,count:20},
     killParticipation:{value:60,count:2},gameLength:{value:1800,count:20}});
-  expect(result.performance.earlier).toEqual({games:80, winRate:{value:0,count:80}, kda:{value:3,count:80},
-    killParticipation:{value:40,count:1},gameLength:{value:1600,count:80}});
+  expect(result.performance.earlier).toEqual({games:5, winRate:{value:0,count:5}, kda:{value:3,count:5},
+    killParticipation:{value:40,count:1},gameLength:{value:1600,count:5}});
   expect(buildPlayerAnalytics([game(1,{deaths:0})], now).performance).toMatchObject({
     latest:{kda:{value:null,count:1},killParticipation:{value:null,count:0}}, earlier:{games:0,kda:{value:null,count:0}},
   });
@@ -97,13 +97,13 @@ it("excludes flagged early surrenders from analytics only when asked", () => {
   expect(excluded.champions[0]).toMatchObject({ games: 2, wins: 1, losses: 1 });
 });
 
-it("compares the last twenty games with the previous twenty when forty are stored", () => {
+it("compares the newest thirteen with the preceding twelve even when a legacy row contains more games", () => {
   const matches = Array.from({ length: 45 }, (_, i) => game(i + 1, {
-    win: i < 20, kills: i < 20 ? 8 : 4, performanceRating: i < 20 ? 8 : 4,
+    win: i < 13, kills: i < 13 ? 8 : 4, performanceRating: i < 13 ? 8 : 4,
   }));
   const comparison = formComparison(matches);
-  expect(comparison.latest).toMatchObject({ games: 20, winRate: { value: 100, count: 20 }, rating: { value: 8, count: 20 } });
-  expect(comparison.earlier).toMatchObject({ games: 20, winRate: { value: 0, count: 20 }, rating: { value: 4, count: 20 } });
+  expect(comparison.latest).toMatchObject({ games: 13, winRate: { value: 100, count: 13 }, rating: { value: 8, count: 13 } });
+  expect(comparison.earlier).toMatchObject({ games: 12, winRate: { value: 0, count: 12 }, rating: { value: 4, count: 12 } });
 });
 
 it("splits smaller samples into honest halves and skips flagged remakes in comparisons", () => {

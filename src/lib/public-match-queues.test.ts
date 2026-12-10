@@ -26,3 +26,16 @@ it("preserves full retrieval coverage while excluding unsupported games from the
   expect(playerFromRow({snapshot:{matches,olderMatches:[{...olderMatches[0],queueId:"invalid"}],historyComplete:true}})
     .matchHistory?.complete).toBe(false);
 });
+
+it("opens a legacy 100-game snapshot at its original newest 25 slots without backfilling hidden games", () => {
+  const games = Array.from({ length: 100 }, (_, index) => ({
+    queueId: index === 23 ? 0 : 420, matchId: `NA1_${index}`, champion: "Nami", win: true,
+    kills: 1, deaths: 2, assists: 9, cs: 20, durationSec: 1250, playedAt: 45000 - index,
+  }));
+  const snapshot = { matches: games.slice(0, 20), olderMatches: games.slice(20), historyComplete: true };
+  const { matchHistory } = playerFromRow({ snapshot });
+  expect(matchHistory?.complete).toBe(true);
+  const partial = { ...snapshot, historyComplete: false, olderMatches: games.slice(60) };
+  expect(playerFromRow({ snapshot: partial }).matchHistory?.matches).toHaveLength(20);
+  expect(matchHistory?.matches.map(m => m.matchId)).toEqual(games.slice(0, 25).filter(m => m.queueId).map(m => m.matchId));
+});

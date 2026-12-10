@@ -1,5 +1,6 @@
 import { queryRows } from "./db";
 import { HIDDEN_AUTHORS } from "./community-queries";
+import { storedMatchRating } from "./match-performance";
 import { publicQueueSql } from "./public-match-queues";
 import type { PoolGame } from "./performance-index";
 
@@ -27,7 +28,7 @@ async function readPool(viewerId: number | null): Promise<PoolGame[]> {
         SELECT 1 FROM wp_links l WHERE l.puuid=p.puuid AND l.verified AND l.user_id IN (SELECT id FROM hidden))
       ORDER BY fetched_at DESC, puuid LIMIT ${SAMPLE_PLAYERS}
     ), games AS (
-      SELECT DISTINCT ON (s.puuid, m->>'matchId') s.puuid AS player_key, m->>'role' AS role,
+      SELECT DISTINCT ON (s.puuid, m->>'matchId') s.puuid AS player_key, m->>'role' AS role, m->>'detailsVersion' AS details_version,
         CASE WHEN (m->>'durationSec') ~ '^[0-9]{1,10}$' AND (m->>'durationSec')::bigint > 0 AND (m->>'cs') ~ '^[0-9]{1,10}$'
           THEN (m->>'cs')::float8 * 60 / (m->>'durationSec')::float8 END AS cs_per_min,
         CASE WHEN jsonb_typeof(m->'killParticipation') = 'number'
@@ -52,7 +53,7 @@ async function readPool(viewerId: number | null): Promise<PoolGame[]> {
     killParticipation: numberOrNull(row.kill_participation),
     kda: numberOrNull(row.kda),
     visionPerMin: numberOrNull(row.vision_per_min),
-    rating: numberOrNull(row.rating),
+    rating: storedMatchRating(numberOrNull(row.rating), numberOrNull(row.details_version)) ?? null,
   }));
 }
 

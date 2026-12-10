@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MATCH_DETAILS_VERSION, storedMatchRating } from "./match-performance";
 import { matchFromRiot, readStoredMatches } from "./riot-match";
 import { rankedMatchFixture as game } from "../../test/ranked-match";
 
@@ -9,7 +10,7 @@ function project(raw: Fixture, slot = 1) {
   return matchFromRiot(raw, matchId, `fixture-${slot}`)!;
 }
 
-describe("Baron Match Rating v2", () => {
+describe("Baron Match Rating v3", () => {
   it("rewards a strong zero-kill support on either team and preserves the same score in the row and scoreboard", () => {
     for (const slot of [1, 6]) {
       const raw = game();
@@ -36,14 +37,49 @@ describe("Baron Match Rating v2", () => {
     const raw = game();
     raw.info.participants[0].visionScore = 40;
     // At 30 minutes the vision difference is (40-10)/40 = .75.
-    // An otherwise even comparison gains 4.5 * 20 * .75 / 100.
-    expect(project(raw).performanceRating).toBeCloseTo(6.175);
+    // Vision alone contributes a .15 weighted advantage before calibration.
+    expect(project(raw).performanceRating).toBeCloseTo(7.0576923);
     expect(project(raw).ratingReason).toContain("vision/min");
     raw.info.participants[9].damageDealtToObjectives = NaN;
-    expect(project(raw).performanceRating).toBeCloseTo(5.5 + 4.5 * 20 * .75 / 95);
+    expect(project(raw).performanceRating).toBeCloseTo(7.12);
     // Game length affects the low-evidence floor for vision per minute.
     raw.info.gameDuration = 18000;
-    expect(project(raw).performanceRating).toBeLessThan(6);
+    expect(project(raw).performanceRating).toBeLessThan(7);
+  });
+
+  it("preserves parity and deficits while separating strong from exceptional advantages", () => {
+    const recalibrate = (score: number) => storedMatchRating(score, 3)!;
+    expect([1, 4, 5.5, 6.625, 7.75, 10].map(recalibrate)).toEqual([1, 4, 5.5, 7.75, 8.875, 10]);
+    const grid = Array.from({ length: 91 }, (_, step) => recalibrate(1 + step / 10));
+    expect(grid.every((score, i) => !i || score > grid[i - 1])).toBe(true);
+    expect(storedMatchRating(11, 3)).toBeUndefined();
+    expect(storedMatchRating(9, 2)).toBeUndefined();
+  });
+
+  it("describes the strongest favorable and adverse evidence by actual value", () => {
+    const raw = game();
+    expect(project(raw).ratingHighlights).toBeUndefined();
+    raw.info.participants[0].visionScore = 60;
+    expect(project(raw).ratingHighlights).toEqual({ strength: "vision/min, 2.0 vs 0.3" });
+    raw.info.participants[0].deaths = 8;
+    expect(project(raw).ratingHighlights).toEqual({
+      strength: "vision/min, 2.0 vs 0.3", focus: "deaths/10 min, 2.7 vs 1.3",
+    });
+    expect(readStoredMatches([project(raw)], 20)[0].ratingHighlights).toEqual(project(raw).ratingHighlights);
+  });
+
+  it("upgrades a saved unrounded role score once and retains its roster, badge and evidence", () => {
+    const match = project(game());
+    match.detailsVersion = 3;
+    match.teams!.allies[0].performanceRating = 7.75;
+    match.ratingReason = "Historical role comparison.";
+    match.ratingHighlights = { strength: "Unavailable in old evidence" };
+    const normalized = readStoredMatches([match], 20)[0];
+    expect(normalized).toMatchObject({ detailsVersion: MATCH_DETAILS_VERSION, performanceRating: 8.875,
+      ratingReason: match.ratingReason, ratingBadge: "MVP" });
+    expect(normalized.ratingHighlights).toBeUndefined();
+    expect(normalized.teams!.allies[0].performanceRating).toBe(8.875);
+    expect(readStoredMatches([normalized], 20)[0]).toEqual(normalized);
   });
 
   it("awards badges before rounding and withholds them for an incomplete side", () => {

@@ -165,19 +165,19 @@ it("carries rating coverage and omits the damage record when no game stores dama
   expect(bests.find(b => b.key === "damage")).toBeUndefined();
 });
 
-it("counts records and duo partners across a 100-game stored sample with no damage data", () => {
+it("counts records and duo partners across a 25-game stored sample with no damage data", () => {
   // Profile-depth fixture shape: mixed queues, one identified teammate in
   // every game, and no damageVersion anywhere in the sample.
   const mate = { champion: "Sivir", name: "Fixture Archer", tag: "NA1" };
   const oneOff = { champion: "Lulu", name: "One Off", tag: "NA1" };
   const queues = [420, 420, 440, 400, 450];
-  const matches = Array.from({ length: 100 }, (_, i) => game(i + 1, {
+  const matches = Array.from({ length: 25 }, (_, i) => game(i + 1, {
     win: i % 2 === 0, queueId: queues[i % queues.length], gamePatch: "16.23",
     teammates: i === 0 ? [mate, oneOff] : [mate],
   }));
   expect(personalBests(matches).find(b => b.key === "damage")).toBeUndefined();
   const partners = teammateRecords(matches).filter(record => record.games >= 2);
-  expect(partners).toEqual([{ name: "Fixture Archer", tag: "NA1", games: 100, wins: 50, losses: 50 }]);
+  expect(partners).toEqual([{ name: "Fixture Archer", tag: "NA1", games: 25, wins: 13, losses: 12 }]);
 });
 
 it("counts duo records once per game with wins and losses, gated at three games", () => {

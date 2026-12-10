@@ -1,8 +1,8 @@
+import { PROFILE_MATCH_LIMIT } from "./match-window";
 import catalog from "./champion-catalog.json";
 import { isEarlySurrender, validRating } from "./match-performance";
 import type { MatchSummary } from "./pure";
 
-const MAX_MATCHES = 100;
 const RECENT_MATCHES = 20;
 const WEEK_MS = 7 * 86_400_000;
 const roleNames = new Map([
@@ -96,12 +96,10 @@ function formSide(matches: readonly MatchSummary[]): FormSide {
   };
 }
 
-/** Recent form vs the previous block of the same size, remakes excluded.
- * With 40+ counted games this is last 20 vs previous 20; below that it splits
- * what is available into two halves so both sides stay comparable. */
+/** Compare consecutive halves of the bounded sample, excluding remakes. */
 export function formComparison(matches: readonly MatchSummary[]) {
-  const counted = matches.filter(match => !isEarlySurrender(match));
-  const half = counted.length >= 40 ? 20 : Math.ceil(counted.length / 2);
+  const counted = storedSample(matches).filter(match => !isEarlySurrender(match));
+  const half = Math.ceil(counted.length / 2);
   const latest = formSide(counted.slice(0, half));
   const earlier = formSide(counted.slice(half, half * 2));
   return { latest, earlier };
@@ -251,7 +249,7 @@ export function buildPlayerAnalytics(matches: readonly MatchSummary[], now = Dat
   options?: { excludeEarlySurrenders?: boolean }) {
   // Keep chronology from Riot's newest-first list. A malformed row or duplicate should never inflate a metric.
   const ids = new Set<string>();
-  const sample = matches.slice(0, MAX_MATCHES).filter(match => {
+  const sample = matches.slice(0, PROFILE_MATCH_LIMIT).filter(match => {
     if (!match || typeof match.matchId !== "string" || !match.matchId || typeof match.win !== "boolean" || ids.has(match.matchId)) return false;
     ids.add(match.matchId);
     // Opt-in: remakes and early surrenders flagged by the rating evidence do
@@ -330,10 +328,10 @@ export function buildPlayerAnalytics(matches: readonly MatchSummary[], now = Dat
 export type PlayerAnalytics = ReturnType<typeof buildPlayerAnalytics>;
 
 /** The same bounded, de-duplicated sample buildPlayerAnalytics counts over:
- * newest first, at most MAX_MATCHES, one row per match id. */
+ * newest first, at most PROFILE_MATCH_LIMIT, one row per match id. */
 function storedSample(matches: readonly MatchSummary[]): MatchSummary[] {
   const ids = new Set<string>();
-  return matches.slice(0, MAX_MATCHES).filter(match => {
+  return matches.slice(0, PROFILE_MATCH_LIMIT).filter(match => {
     if (!match || typeof match.matchId !== "string" || !match.matchId || typeof match.win !== "boolean" || ids.has(match.matchId)) return false;
     ids.add(match.matchId);
     return true;

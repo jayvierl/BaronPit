@@ -10,7 +10,7 @@ beforeAll(async()=>{
   await q`INSERT INTO wp_users(id,email,display_name) VALUES (1,'one@trial.invalid','One'),(2,'two@trial.invalid','Two')`;
   const game={matchId:"NA1_1",champion:"Kayn",gamePatch:"16.24",win:true,items:[3142,2520],queueId:420,playedAt:1796000000000};
   const snapshot={matches:[game,{...game,matchId:"NA1_2",items:[3142]},{...game,matchId:"NA1_3",queueId:0},
-    {...game,matchId:"NA1_4",gamePatch:"16.23"},{...game,matchId:"NA1_5",items:null}],olderMatches:[game]};
+    {...game,matchId:"NA1_4",gamePatch:"16.23"},{...game,matchId:"NA1_5",items:null}],historyComplete:true,olderMatches:[game,game,game,game,game,{...game,matchId:"NA1_26"}]};
   await q`INSERT INTO wp_players(puuid,platform,game_name,tag_line,snapshot) VALUES ('p','na1','Player','NA1',${JSON.stringify(snapshot)}::jsonb)`;
   await q`INSERT INTO wp_links(user_id,puuid,is_primary,verified) VALUES (1,'p',true,true),(2,'p',true,false)`;
 });
@@ -41,6 +41,7 @@ it("accepts private notes independently of a link and checks attached games and 
   const token=crypto.randomUUID();
   expect(await addReflection(2,id,token,"again","",null)).toBe(false);
   expect(await addReflection(1,id,token,"again","","NA1_3")).toBe(false);
+  expect(await addReflection(1,id,token,"again","","NA1_26")).toBe(false);
   expect(await addReflection(1,id,token,"again","my note","NA1_1")).toBe(true);
   expect(await addReflection(1,id,token,"again","my note","NA1_1")).toBe(true);
   await q`UPDATE wp_links SET verified=false WHERE user_id=1`;

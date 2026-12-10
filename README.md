@@ -6,7 +6,7 @@
 
 ## What you can do
 
-- **Player lookup** — public player pages with Riot's ranked record by queue and up to 100 recent matches in supported public queues.
+- **Player lookup** — public player pages with Riot's ranked record by queue and up to 25 recent matches in supported public queues.
 - **Match discussion** — share a game and discuss it with the community: posts, comments, polls, and the Daily Call.
 - **Find a duo** — community profiles and duo matching built on your most recent 20 games, with verified-by-API looking-for-group posts.
 - **Rooms** — broad community rooms plus a room for every champion.
@@ -35,7 +35,7 @@ Resend needs a verified sender and canonical origin. Set `AUTH_PUBLIC_ALIASES` t
 
 ### Persistence and deployment
 
-The database stores one replaceable player snapshot with up to 100 recent matches. The first 20 supply social summaries. The older portion belongs to the player lookup. Refresh freshness is ten minutes. A user-published match card keeps the selected summary. The only historical series records a maximum of one rank observation per player, queue and UTC date. A past-season line requires recorded rank observations. Persistent social records and protected moderation records use separate tables. A revision check skips setup on an up-to-date database. An upgrade uses an ordered, advisory-locked transaction. Keep older account and social data when rolling forward.
+The database stores one replaceable player snapshot with up to 25 recent matches. The first 20 supply social summaries. The next five belong to the player lookup. Legacy snapshots are bounded on read and replaced on refresh. The [batched retention cleanup](scripts/db/trim-player-history.sql) trims dormant snapshots after deployment and approval. Refresh freshness is ten minutes. A user-published match card keeps the selected summary. The only historical series records a maximum of one rank observation per player, queue and UTC date. A past-season line requires recorded rank observations. Persistent social records and protected moderation records use separate tables. A revision check skips setup on an up-to-date database. An upgrade uses an ordered, advisory-locked transaction. Keep older account and social data when rolling forward.
 
 Deploy this directory to the existing `ward-party` project. Check the live alias immediately before promotion for intervening releases. Run the smoke suite on the exact source bundle, check the preview and review the safety release gates with the owner before changing the live alias.
 

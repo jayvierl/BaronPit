@@ -1,5 +1,5 @@
 import { teamBaronFields, type MatchParticipantSummary, type MatchSummary } from "./pure";
-import { eligibleForMatchRating, MATCH_DETAILS_VERSION, rateMatch, validRating, withTeamBadges } from "./match-performance";
+import { eligibleForMatchRating, MATCH_DETAILS_VERSION, rateMatch, storedMatchRating, withTeamBadges } from "./match-performance";
 
 const positions = new Set(["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"]);
 
@@ -37,12 +37,13 @@ function damageShare(value: unknown): number | undefined {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1 ? value : undefined;
 }
 
-function roster(raw: unknown, showPlayer: boolean, hideIdentity: boolean, rated: boolean, win: boolean): MatchParticipantSummary[] | undefined {
+function roster(raw: unknown, showPlayer: boolean, hideIdentity: boolean, ratingVersion: MatchSummary["detailsVersion"], win: boolean): MatchParticipantSummary[] | undefined {
   if (!Array.isArray(raw) || raw.length !== 5) return undefined;
   const entries = raw.map(value => {
     const participant = object(value);
     const row = publicParticipant(participant, false, showPlayer && participant.isPlayer === true, hideIdentity);
-    if (row && rated && validRating(participant.performanceRating)) row.performanceRating = participant.performanceRating;
+    const score = storedMatchRating(participant.performanceRating, ratingVersion);
+    if (row && score !== undefined) row.performanceRating = score;
     if (row) {
       const damage = count(participant.damage), taken = count(participant.damageTaken), share = damageShare(participant.damageShare);
       if (damage !== undefined) row.damage = damage;
@@ -159,6 +160,7 @@ export function matchFromRiot(raw: unknown, matchId: string, puuid: string, reta
     teamKills, killParticipation: killParticipation(teamKills, kills, assists), teams, detailsVersion: MATCH_DETAILS_VERSION,
     vision: count(me.visionScore), performanceRating: ratedPlayer?.performanceRating, ratingBadge: ratedPlayer?.ratingBadge,
     ratingReason: "reason" in ratings ? ratings.reason : ratedPlayer ? ratings.rows[participants.indexOf(me)].reason : undefined,
+    ratingHighlights: "rows" in ratings && ratedPlayer ? ratings.rows[participants.indexOf(me)].highlights : undefined,
   };
 }
 
@@ -172,10 +174,11 @@ export function readStoredMatches(raw: unknown, limit: number, existing: readonl
     if (typeof m.matchId !== "string" || !m.matchId || seen.has(m.matchId) || !championId(m.champion) || typeof m.win !== "boolean" ||
         [m.kills, m.deaths, m.assists, m.cs, m.durationSec, m.playedAt].some(n => count(n) === undefined)) continue;
     seen.add(m.matchId);
-    const rated = m.detailsVersion === MATCH_DETAILS_VERSION && eligibleForMatchRating(m.queueId, m.durationSec);
-    const allies = roster(m.teams?.allies, true, m.queueId === 0, rated, m.win);
-    const opponents = roster(m.teams?.opponents, false, m.queueId === 0, rated, !m.win);
-    // v2 scores are produced together from ten comparable roles. A mixed or
+    const roleMatched = m.detailsVersion === 3 || m.detailsVersion === MATCH_DETAILS_VERSION;
+    const ratingVersion = roleMatched && eligibleForMatchRating(m.queueId, m.durationSec) ? m.detailsVersion : undefined;
+    const allies = roster(m.teams?.allies, true, m.queueId === 0, ratingVersion, m.win);
+    const opponents = roster(m.teams?.opponents, false, m.queueId === 0, ratingVersion, !m.win);
+    // Role-matched scores are produced together from ten comparable roles. A mixed or
     // damaged cache row can still supply a roster, but cannot explain a score.
     const entries = [...(allies ?? []), ...(opponents ?? [])];
     const partialRatings = entries.some(p => p.performanceRating !== undefined) &&
@@ -188,6 +191,10 @@ export function readStoredMatches(raw: unknown, limit: number, existing: readonl
     }
     const teams = allies && opponents && allies.filter(player => player.isPlayer).length === 1 ? { allies, opponents } : undefined;
     const ratedPlayer = teams?.allies.find(p => p.isPlayer);
+    const rawHighlights = m.detailsVersion === MATCH_DETAILS_VERSION && ratedPlayer?.performanceRating !== undefined
+      ? object(m.ratingHighlights) : {};
+    const strength = typeof rawHighlights.strength === "string" ? rawHighlights.strength.slice(0, 180) : undefined;
+    const focus = typeof rawHighlights.focus === "string" ? rawHighlights.focus.slice(0, 180) : undefined;
     const teamKills = count(m.teamKills);
     const items = Array.isArray(m.items) ? m.items.slice(0, 7).map(positive).filter(id => id !== undefined) : [];
     const teammates = Array.isArray(m.teammates) ? m.teammates.slice(0, 15).flatMap(value => {
@@ -210,8 +217,9 @@ export function readStoredMatches(raw: unknown, limit: number, existing: readonl
       spellIds: spellIds(m.spellIds?.[0], m.spellIds?.[1]), runes: runes(m.runes),
       teamKills, killParticipation: killParticipation(teamKills, m.kills, m.assists), teams,
       performanceRating: ratedPlayer?.performanceRating, ratingBadge: ratedPlayer?.ratingBadge, vision: count(m.vision),
-      ratingReason: !partialRatings && m.detailsVersion === MATCH_DETAILS_VERSION && typeof m.ratingReason === "string" ? m.ratingReason.slice(0, 180) : undefined,
-      detailsVersion: m.detailsVersion === 1 || m.detailsVersion === 2 || m.detailsVersion === MATCH_DETAILS_VERSION ? m.detailsVersion : undefined,
+      ratingReason: !partialRatings && roleMatched && typeof m.ratingReason === "string" ? m.ratingReason.slice(0, 180) : undefined,
+      ratingHighlights: strength || focus ? { strength, focus } : undefined,
+      detailsVersion: roleMatched ? MATCH_DETAILS_VERSION : m.detailsVersion === 1 || m.detailsVersion === 2 ? m.detailsVersion : undefined,
     });
   }
   return matches;

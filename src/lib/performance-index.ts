@@ -248,7 +248,7 @@ export interface PersonalBest {
 }
 
 /** Records over whatever window the caller passes — the player page passes
- * the full stored sample (recent + older, up to 100 games), so every label
+ * the full stored sample (recent + older, up to 25 games), so every label
  * must name that sample rather than imply a complete career record. */
 export function personalBests(matches: readonly MatchSummary[]): PersonalBest[] {
   const bests: PersonalBest[] = [];

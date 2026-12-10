@@ -34,7 +34,7 @@ export async function BuildPlaybook({userId,before,saved,notesBefore}: {userId:n
     <Suspense fallback={null}><SavedBuildPatchAlerts builds={cores.map(c=>({champion:c.champion,guideSlug:c.guide.slug,items:c.guide.items,patch:c.patch}))}/></Suspense>
     {account === null ? <p><Link href="/me">Verify a Riot account</Link> to see your match results here.</p>
       : account === undefined ? <p role="status">Match results are temporarily unavailable. Your private notes are still accessible.</p>
-      : <p className="meta">{account.riotId} · Up to 100 stored games · Snapshot updated {new Date(account.updated).toLocaleDateString("en-US",{timeZone:"UTC"})} UTC</p>}
+      : <p className="meta">{account.riotId} · Up to 25 stored games · Snapshot updated {new Date(account.updated).toLocaleDateString("en-US",{timeZone:"UTC"})} UTC</p>}
     {cores.map(core=>{
       const games=account?.matches.filter(m=>m.champion===core.champion) ?? [];
       const record = coreRecord(core,games);

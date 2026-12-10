@@ -23,7 +23,7 @@ import { createDatabaseClient, type Sql } from "./db-driver";
  * Data layer for Postgres with lazy schema initialization. The driver
  * factory in db-driver.ts serves the Neon-shaped Sql interface from either
  * Neon or a plain PostgreSQL server, chosen per database URL.
- * Each player has one replaceable cache of up to 100 recent matches. Durable
+ * Each player has one replaceable cache of up to 25 recent matches. Durable
  * rank history holds only daily queue observations from successful refreshes.
  */
 // Keep the deployed pre-generation bundle from replaying old DDL during a rolling release.
