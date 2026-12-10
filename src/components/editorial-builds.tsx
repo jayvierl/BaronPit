@@ -1,6 +1,7 @@
 import { ItemPreview } from "@/components/item-preview";
 import { TryBuild } from "./try-build";
 import Link from "next/link";
+import { BuildsLink } from "./builds-link";
 import { championBuildGuides, dailyBuildGuide, GUIDE_VERSION, type BuildGuide } from "@/lib/champion-build-guides";
 import { ThreadIcon } from "./thread-icon";
 import { ShareLink } from "./share-link";
@@ -34,11 +35,11 @@ export function DailyBuild({day, browse = false}: {day: Date; browse?: boolean})
     <div className={styles.kicker}><h2>Build of the day</h2><time dateTime={iso}>{date} UTC</time></div>
     <div className={styles.identity}>
       <ChampionPortrait id={champion} patch={roster.patch} size={52} compact/>
-      <Link className={styles.title} href={guideHref(champion, guide)} prefetch={false}>{title}</Link>
+      <BuildsLink className={styles.title} href={guideHref(champion, guide)}>{title} <ThreadIcon name="forward"/></BuildsLink>
     </div>
     <p className={styles.sequence}>{guide.items.map((id,index) => <span key={id}>{index>0 && <span aria-hidden="true">→ </span>}<ItemPreview id={id} name={itemNames.get(id) ?? "Item "+id}/></span>)}</p>
-    <p className={styles.reason}><strong>Why today</strong> · {guide.when}</p>
-    <div className={styles.foot}><Link href={guideHref(champion, guide)}>Open guide <ThreadIcon name="forward"/></Link>
+    <details className={styles.reason}><summary>When to use this build</summary><p>{guide.when}</p></details>
+    <div className={styles.foot}>
       <small>Editorial pick · <span className="keep-together">Guide patch {guidePatch}</span></small>
       {!browse && <TryBuild champion={champion} slug={guide.slug}/>}</div>
   </section>;

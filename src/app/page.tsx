@@ -24,7 +24,6 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { HomeComposer } from "@/components/home-composer";
 import { HomeDiscoveryRail } from "@/components/home-discovery-rail";
-import { LookupForm } from "@/components/social-ui";
 import { getCurrentUser } from "@/lib/auth";
 import { publicAvatarIdentity } from "@/lib/author-identity";
 import { dbAvailable } from "@/lib/db";
@@ -34,9 +33,8 @@ import { homeFeedHref, readFeedCursor, type HomeFeedTab } from "@/lib/feed-pagin
 import { readHomeFeedPage } from "@/lib/post-reader";
 import { currentGuestKey } from "@/lib/guest-vote";
 import { currentPatch, championList } from "@/lib/riot";
-import { PLATFORMS } from "@/lib/platforms";
 import { MatchCard } from "@/components/match-card";
-import { ReviewHero } from "@/components/review-hero";
+import { HomePlayerSearch } from "@/components/home-player-search";
 import { ChampionPortrait } from "@/components/champion-portrait";
 import { PostCard } from "@/components/post-card";
 import { socialRankLabel } from "@/lib/player-summary";
@@ -47,7 +45,7 @@ export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 export default async function HomePage({ searchParams }: { searchParams: Promise<{ tab?: string; before?: string; summary?: string; kind?: string }> }) {
   const [params,user] = await Promise.all([searchParams,getCurrentUser().catch(() => undefined)]);
-  if (user === undefined) return <><DailyBuild day={new Date()} browse/><SessionRecovery title="Home"/></>;
+  if (user === undefined) return <><HomePlayerSearch/><DailyBuild day={new Date()} browse/><SessionRecovery title="Home"/></>;
   const activeTab: HomeFeedTab = params.tab === "following" ? "following" : "everyone";
   const now = new Date();
   const before = readFeedCursor(params.before, activeTab, now.getTime());
@@ -79,8 +77,8 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
     <div className={`home-layout ${styles.home}`}>
       {user?.pilotActive && <PilotVisit kind="social"/>}
       <div className={styles.column}>
+        <HomePlayerSearch/>
         {activeTab === "everyone" && !before && <DailyBuild day={now} browse/>}
-        <ReviewHero platforms={PLATFORMS.map(({id,label}) => ({id,label}))}/>
         <header className={styles.heading}>
           <nav className={styles.feeds} aria-label="Feed selection">
             {([
@@ -128,10 +126,6 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           </>}
           {available && requestedSummary && <TonightInThePit summary={tonight} now={now.getTime()}/>}
           {available && <Suspense fallback={null}><HomeSpotlight today={today} viewerId={user?.id ?? null} patch={patch}/></Suspense>}
-          <details className="community-lookup">
-            <summary>Look up a player</summary>
-            <LookupForm platforms={PLATFORMS.map(({id,label}) => ({id,label}))}/>
-          </details>
           <LobbyRally />
         </details>
         {!user && <CommunityWelcome/>}
