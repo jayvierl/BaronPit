@@ -1,3 +1,4 @@
+import { checkPublishedPreviews } from "./catalog-previews.mjs";
 import assert from "node:assert/strict";
 import { account, fixtureContext, load, submit, visible } from "./browser-helpers.mjs";
 import { startFixtureServer } from "./fixture-server.mjs";
@@ -128,6 +129,7 @@ try {
   assert.doesNotMatch(await body.innerText(), /\[\[/);
   await playerLink.tap();
   await visible(page.getByRole("heading", { name: /Jade Lantern.*#TEST/ }));
+  await checkPublishedPreviews(page, fixture.origin);
   console.log("PASS " + engine + ": selected word, touch options, keyboard selection, post, root reply, nested reply and persistent Riot ID links");
 } finally {
   await browser?.close();

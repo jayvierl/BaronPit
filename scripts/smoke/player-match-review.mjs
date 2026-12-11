@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { capture, fixtureContext, load, openFixtureBrowser, visible } from "./browser-helpers.mjs";
+import { checkGameCardMotion } from "./game-card-motion.mjs";
 import { startFixtureServer } from "./fixture-server.mjs";
 import { depthMatchId, depthName, depthTag } from "./profile-depth-fixture.mjs";
 
@@ -224,9 +225,10 @@ try {
     await visible(page.locator(target.hash));
     assert.equal(await page.evaluate(() => window.formNavigationMarker), true, "Recent form keeps the current document");
     await checkItemPreview(page, fixture.origin, phone);
+    await checkGameCardMotion(page, fixture.origin);
     assert.deepEqual(errors, []);
     await context.close();
-    console.log(`PASS ${width}px player search, ranked and unrated rows, ten-player scores, exact-match return paged item browsing and item previews`);
+    console.log(`PASS ${width}px player search, ranked and unrated rows, ten-player scores, exact-match return, paged item browsing, item previews and animation controls`);
   }
 } finally {
   await browser?.close();

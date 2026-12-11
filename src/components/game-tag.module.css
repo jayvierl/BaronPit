@@ -1,12 +1,6 @@
 /* Champion tags are light blue, item tags bright orange (owner's choice).
    These two hues appear only on tags; the rest of the UI keeps the
    monochrome + Baron violet system. */
-.wrap {
-  position: relative;
-  display: inline-block;
-  vertical-align: -0.3em;
-}
-
 .chip {
   display: inline-flex;
   align-items: center;
@@ -19,15 +13,10 @@
   font-size: 0.94em;
   font-weight: 600;
   line-height: 1.4;
-  white-space: nowrap;
+  max-width: calc(100% - 2px);
+  vertical-align: middle;
+  overflow-wrap: anywhere;
   cursor: pointer;
-}
-
-.chip img {
-  width: 18px;
-  height: 18px;
-  border-radius: 4px;
-  display: block;
 }
 
 .champion {
@@ -56,36 +45,10 @@
   }
 }
 
-.card {
-  position: absolute;
-  left: 0;
-  top: calc(100% + 6px);
-  z-index: 60;
-  display: block;
-  width: 264px;
-  max-width: 78vw;
-  padding: 10px 12px;
-  border: 1px solid var(--border-strong);
-  border-radius: 12px;
-  background: var(--bg);
-  color: var(--ink);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
-  text-align: left;
-  white-space: normal;
-  cursor: default;
-}
-
 .cardHead {
   display: flex;
   gap: 10px;
   align-items: center;
-}
-
-.cardHead img {
-  width: 44px;
-  height: 44px;
-  border-radius: 8px;
-  display: block;
 }
 
 .cardName {
@@ -102,25 +65,12 @@
 }
 
 .cardEffect {
-  display: -webkit-box;
+  display: block;
   margin-top: 8px;
-  overflow: hidden;
   font-size: 13px;
   line-height: 1.45;
   color: var(--ink-mid);
   white-space: pre-wrap;
-  -webkit-line-clamp: 6;
-  -webkit-box-orient: vertical;
-}
-
-.cardKind {
-  display: block;
-  margin-top: 8px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--ink-soft);
 }
 
 .player {
