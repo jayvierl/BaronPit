@@ -21,9 +21,18 @@ export async function checkGuestVoting({ origin, session }) {
       signal: AbortSignal.timeout(20000),
     });
     assert.equal(res.status, 200);
-    // Read rendered ballot text, including the accessible count next to the percentage.
-    return (await res.text()).replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "").replace(/<[^>]+>/g, "");
+    // React separates adjacent text nodes with comments in the server response.
+    return (await res.text()).replaceAll("<!-- -->", "");
   };
+
+  function assertSingleVote(html, chosen) {
+    const tally = html.match(/<ul aria-label="Vote totals">([\s\S]*?)<\/ul>/)?.[1];
+    assert.ok(tally, "the vote breakdown is available");
+    for (const option of ["A", "B", "C", "D"]) {
+      const result = option === chosen ? "1 vote (100%)" : "0 votes (0%)";
+      assert.ok(tally.includes(`<li>Fixture call ${option} — ${result}</li>`), `expected option ${option} to have ${result}`);
+    }
+  }
 
   // A guest votes on the open ballot: 200, a signed httpOnly guest cookie
   // is issued, and the tally moves to one vote on the chosen option.
@@ -36,28 +45,28 @@ export async function checkGuestVoting({ origin, session }) {
   const guest = match[0];
   passed++;
   let html = await page(guest);
-  assert.ok(html.includes("100% (1 of 1 vote)"), "guest sees their counted vote in the tally");
+  assertSingleVote(html, "A");
   passed++;
 
   // A replayed vote does not double count, and changing the vote moves
   // the guest's single count to the new option.
   assert.equal((await vote({ postId: 524, optionIdx: 0 }, guest)).status, 200);
   html = await page(guest);
-  assert.ok(html.includes("100% (1 of 1 vote)") && !html.includes("of 2 vote"), "replay does not double count");
+  assertSingleVote(html, "A");
   passed++;
   assert.equal((await vote({ postId: 524, optionIdx: 2 }, guest)).status, 200);
   html = await page(guest);
-  assert.ok(html.includes("0% (0 of 1 vote)") && html.includes("100% (1 of 1 vote)"), "changed vote moves the one count");
+  assertSingleVote(html, "C");
   passed++;
 
   // The same browser signs in and votes differently: the guest vote is
   // superseded, so the ballot still totals exactly one vote — the account's.
   assert.equal((await vote({ postId: 524, optionIdx: 1 }, guest + "; wp_session=" + session)).status, 200);
   html = await page("wp_session=" + session);
-  assert.ok(html.includes("100% (1 of 1 vote)"), "account view totals one vote after reconciliation");
+  assertSingleVote(html, "B");
   passed++;
   html = await page(guest);
-  assert.ok(html.includes("1 vote") && !html.includes("of 2 vote"), "guest view totals one vote after reconciliation");
+  assertSingleVote(html, "B");
   passed++;
 
   // Closed ballots and invalid options reject guests with the same
