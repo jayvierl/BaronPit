@@ -27,7 +27,7 @@ export function Avatar({ name, hue, size = 40, imageUrl, avatar, mascot = false,
       aria-hidden
     >
       {avatarInitials(name)}
-      {emblem ? <Image src="/baron-emblem.png" alt="" width={size} height={size}/> : mascot ? <WardMascot compact size={size}/> : <>
+      {emblem ? <Image unoptimized src="/baron-emblem-96.webp" alt="" width={size} height={size}/> : mascot ? <WardMascot compact size={size}/> : <>
         {officialIcon && <Image src={officialIcon} alt="" width={size} height={size}
           loading={imageUrl ? "eager" : "lazy"} fetchPriority={imageUrl ? "high" : undefined} />}
         {art && <span className="avatar-art" style={art} />}
