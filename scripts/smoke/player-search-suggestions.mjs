@@ -95,7 +95,7 @@ export async function verifyPlayerSuggestions(browser, origin) {
     const region = phone.getByRole("combobox", { name: "League region" });
     await visible(region);
     assert.ok((await scopedInput.boundingBox()).width >= 280, "The mobile player name has its own row");
-    await load(phone, origin, "/search");
+    await categories.getByRole("link", { name: "All", exact: true }).tap();
     await phone.getByRole("combobox", allNames).fill("Ja");
     const eu = await visible(matches(phone, "WEST"));
     if (process.env.SMOKE_SCREENSHOTS) await capture(phone, join(process.env.SMOKE_SCREENSHOTS, "player-name-suggestions.png"));
