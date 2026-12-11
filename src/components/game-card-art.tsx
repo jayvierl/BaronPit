@@ -75,7 +75,7 @@ export function GameCardArt({ motion }: { motion: GameCardMotion }) {
     <div ref={frame} className={styles.frame} data-motion={motion}>
       <Image className={styles.still} src={`${asset}.webp`} alt="" width={640} height={360} loading="lazy" unoptimized />
       {attachVideo && (
-        <video ref={video} className={shouldPlay && started ? styles.playing : styles.video}
+        <video ref={video} className={started ? styles.playing : styles.video} poster={`${asset}.webp`}
           aria-hidden="true" muted playsInline loop preload="none"
           onPlaying={() => setStarted(true)} onError={event => {
             // A source can fail while the browser is trying the next format.

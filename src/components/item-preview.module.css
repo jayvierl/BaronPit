@@ -1,4 +1,4 @@
-.anchor { display: inline; }
+.art { flex: 0 0 44px; height: 44px; }
 .peek { display: none; }
 @media (any-pointer: coarse) {
   .peek { display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0; border: 0; color: var(--ink-mid); background: transparent; font: inherit; vertical-align: middle; }
