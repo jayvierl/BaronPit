@@ -61,14 +61,15 @@ function probeIncomingDuoRequest(): Promise<boolean> {
   return incomingProbe;
 }
 
-function useIncomingDuoRequest(pathname: string) {
+function useIncomingDuoRequest(pathname: string, enabled: boolean) {
   const [pending, setPending] = useState(false);
   useEffect(() => {
+    if (!enabled) return;
     let live = true;
     probeIncomingDuoRequest().then(value => { if (live) setPending(value); });
     return () => { live = false; };
-  }, [pathname]);
-  return pending;
+  }, [pathname, enabled]);
+  return enabled && pending;
 }
 
 function focusComposer() {
@@ -110,15 +111,19 @@ function ComposeLink({ pathname, mobile }: { pathname: string; mobile?: boolean 
   return <Link href={target} prefetch={false} className={className} title={POST_TO_THE_PIT} aria-label={POST_TO_THE_PIT}>{item}<PendingMark/></Link>;
 }
 
-export function PrimaryNavigation({ brand, explore }: { brand: string; explore: ReactNode }) {
+export function PrimaryNavigation({ brand, explore, duoMatchingEnabled }: {
+  brand: string; explore: ReactNode; duoMatchingEnabled: boolean;
+}) {
   const pathname = usePathname();
-  const duoAlert = useIncomingDuoRequest(pathname);
+  const duoAlert = useIncomingDuoRequest(pathname, duoMatchingEnabled);
   useEffect(() => {
     let observer: MutationObserver | undefined;
     let timeout: number | undefined;
+    const interruptions = ["pointerdown", "touchstart", "wheel", "keydown", "focusin"];
     function stopWatching() {
       observer?.disconnect();
       window.clearTimeout(timeout);
+      for (const type of interruptions) window.removeEventListener(type, stopWatching, true);
     }
     function focusFromLocation() {
       stopWatching();
@@ -127,6 +132,8 @@ export function PrimaryNavigation({ brand, explore }: { brand: string; explore: 
         if (window.location.hash !== "#compose" || focusComposer()) stopWatching();
       });
       observer.observe(document.body, { childList: true, subtree: true });
+      // If the reader starts another action while the editor loads, keep their focus and scroll.
+      for (const type of interruptions) window.addEventListener(type, stopWatching, { capture: true, passive: true });
       timeout = window.setTimeout(stopWatching, 5000);
     }
     focusFromLocation();

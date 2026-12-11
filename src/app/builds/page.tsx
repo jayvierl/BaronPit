@@ -12,6 +12,7 @@ import { buildCatalog } from "@/lib/build-catalog";
 import { buildDraftScope, buildGuideHref, buildItemId, buildsHref, readBuildBrowseReturn } from "@/lib/build-sharing";
 import { savedGuideIds } from "@/lib/build-trials";
 import { championBuildGuides } from "@/lib/champion-build-guides";
+import { readItemBrowseReturn, readItemDirectoryReturn } from "@/lib/item-navigation";
 import { roomFeedHref } from "@/lib/room-feed";
 import { getRoom } from "@/lib/rooms";
 import { championList, currentPatch } from "@/lib/riot";
@@ -81,7 +82,7 @@ export default async function BuildsPage({ searchParams }: { searchParams: Promi
   const viewOptions = { ...filters, from: browseReturn };
   const collectionHref = buildsHref(viewOptions);
   const destination = buildsHref({ ...viewOptions, compose: true, room: !!room, swap: swap?.slug });
-  const itemHref = item ? withSearchReturn(`/items/${item.id}`, readSearchReturn(browseReturn)) : undefined;
+  const itemHref = item ? withSearchReturn(`/items/${item.id}`, readItemBrowseReturn(browseReturn)) : undefined;
   const returnHref = room ? withSearchReturn(roomFeedHref(room.slug, "builds"), browseReturn) : itemHref ?? collectionHref;
   const editorBack = champion && swap ? buildGuideHref(champion.id, swap.slug) : returnHref;
   const scope = swap ? `build-swap:${champion?.id}:${swap.slug}` : buildDraftScope(champion?.id, item?.shop ? item.id : undefined, room?.id, offMeta);
@@ -95,7 +96,7 @@ export default async function BuildsPage({ searchParams }: { searchParams: Promi
       <header className={styles.header}>
         {!composing && item && itemHref && <Link className={styles.inlineLink} href={itemHref} prefetch={false}>← Back to {item.name}</Link>}
         {!composing && !itemHref && browseReturn && <Link className={styles.inlineLink} href={browseReturn} prefetch={false}>
-          {readSearchReturn(browseReturn) ? "← Back to search" : "← Back to champions"}
+          {readSearchReturn(browseReturn) ? "← Back to search" : readItemDirectoryReturn(browseReturn) ? "← Back to items" : "← Back to champions"}
         </Link>}
         <h1 className="page-title">{champion ? `${champion.name} builds` : item ? `Builds with ${item.name}` : "Builds"}</h1>
         {showGuides && champion ? <ChampionGuideLinks id={champion.id} name={champion.name}/> :

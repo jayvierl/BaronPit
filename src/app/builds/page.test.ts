@@ -78,6 +78,25 @@ describe("contextual build sharing", () => {
     });
     expect(fixture.builds).toHaveBeenCalledWith(null, { champion: undefined, item: 1001, offMeta: false });
   });
+  it("returns from item build browsing and composition to the exact filtered item directory", async () => {
+    const from = "/items?q=Boots&scope=all";
+    const collection = buildsHref({ item: 1001, from });
+    const compose = buildsHref({ item: 1001, from, compose: true });
+    const itemHref = withSearchReturn("/items/1001", from);
+    const htmlItems = renderToStaticMarkup(await ItemPage({ params: Promise.resolve({ id: "1001" }), searchParams: Promise.resolve({ from }) }));
+    for (const href of [from, collection, compose]) {
+      expect(htmlItems).toContain('href="' + href.replaceAll("&", "&amp;") + '"');
+    }
+    const list = renderToStaticMarkup(await BuildsPage({ searchParams: Promise.resolve({ item: "1001", from }) }));
+    expect(list).toContain('href="' + itemHref + '"');
+    expect(list).toContain('name="from" value="/items?q=Boots&amp;scope=all"');
+    const editor = renderToStaticMarkup(await BuildsPage({ searchParams: Promise.resolve({ item: "1001", compose: "1", from }) }));
+    expect(editor).toContain('href="' + itemHref + '">Back to item</a>');
+    const signIn = editor.match(/href="(\/signin\?next=[^"]+)"/)?.[1];
+    expect(new URL(signIn!, "https://fixture.invalid").searchParams.get("next")).toBe(compose);
+    expect(buildThreadReturn(itemHref, "Ashe", [1001])).toEqual({ href: itemHref, label: "Back to item" });
+    expect(buildThreadReturn(collection, "Ashe", [1001])).toEqual({ href: collection, label: "Back to builds" });
+  });
   it("allows only a matching room, item or build collection as a stable return", () => {
     expect(buildThreadReturn("/rooms/champ-ashe?feed=builds", "Ashe", [1001])).toMatchObject({ roomSlug: "champ-ashe", href: "/rooms/champ-ashe?feed=builds" });
     expect(buildThreadReturn("/items/1001?p=unsupported", "Ashe", [1001])).toMatchObject({ href: "/items/1001" });

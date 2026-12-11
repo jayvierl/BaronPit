@@ -243,9 +243,9 @@ export async function PlayerSections(props: PlayerSectionsProps) {
           </details>}
         </div>
         {history.sampleSize > 0 && <p className={styles.result} aria-live="polite">
-          {history.winRate === null ? `No matching games among the ${incompleteHistory ? "available" : "latest"} ${publicSample}` : <>
+          {history.matches.length === 0 ? `No matching games among the ${incompleteHistory ? "available" : "latest"} ${publicSample}` : <>
             {filtered ? `${history.matches.length} of ${publicSample}` : incompleteHistory ? `${publicSample} available` : `Latest ${publicSample}`}
-            {" · "}{history.wins}W–{history.losses}L · {history.winRate}% win rate
+            {" · "}{history.winRate === null ? "Win rate unavailable" : `${history.wins}W–${history.losses}L · ${history.winRate}% win rate`}
           </>}
           {history.excluded > 0 && <> · {history.excluded} remake or early surrender {history.excluded === 1 ? "game" : "games"} not counted</>}
           {history.patch && history.missingPatch > 0 && <> · {history.missingPatch} {history.missingPatch === 1 ? "game" : "games"} in this sample {history.missingPatch === 1 ? "has" : "have"} no patch recorded and {history.missingPatch === 1 ? "is" : "are"} not shown</>}

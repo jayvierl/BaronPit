@@ -1,3 +1,5 @@
+import { readSearchReturn } from "./search-scopes";
+
 type ItemParams = { q?: unknown; scope?: unknown; page?: unknown };
 
 export function itemDirectoryFilters({ q, scope, page }: ItemParams) {
@@ -21,4 +23,8 @@ export function readItemDirectoryReturn(value: unknown) {
   if (typeof value !== "string" || !value.startsWith("/items?") || value.length > 1200) return undefined;
   const params = new URLSearchParams(value.slice("/items?".length));
   return itemDirectoryHref(itemDirectoryFilters({ q: params.get("q"), scope: params.get("scope"), page: params.get("page") }));
+}
+
+export function readItemBrowseReturn(value: unknown) {
+  return readSearchReturn(value) ?? readItemDirectoryReturn(value);
 }

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { checkDelayedComposer } from "./composer-focus.mjs";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { capture, fixtureContext, load, openFixtureBrowser, visible } from "./browser-helpers.mjs";
@@ -85,6 +86,8 @@ try {
     const page = await context.newPage();
     page.setDefaultTimeout(10000);
     if (phone) await page.emulateMedia({ colorScheme: "dark" });
+    let badgeRequests = 0;
+    page.on("request", request => { if (new URL(request.url()).pathname === "/api/lfg/incoming") badgeRequests++; });
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
     const activate = locator => phone ? locator.tap() : locator.press("Enter");
@@ -225,6 +228,8 @@ try {
     await visible(page.locator(target.hash));
     assert.equal(await page.evaluate(() => window.formNavigationMarker), true, "Recent form keeps the current document");
     await checkItemPreview(page, fixture.origin, phone);
+    await checkDelayedComposer(page, fixture.origin);
+    assert.equal(badgeRequests, 0, "Paused duo matching must not trigger navigation badge requests");
     await checkGameCardMotion(page, fixture.origin);
     assert.deepEqual(errors, []);
     await context.close();
