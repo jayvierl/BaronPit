@@ -145,13 +145,14 @@ export function DecisionComposer({ champions, match: originalMatch, starter, des
         <TagFieldWrap>
           <textarea id={bodyId} ref={bodyRef} {...tags.fieldProps} value={tags.display}
             onChange={e => tags.change(e.currentTarget)} rows={4} minLength={detached ? 1 : 10} maxLength={tags.maxLength} required
-            placeholder={perspective ? "What stood out to you in this match?"
-              : observer || discuss ? "Was rotating to dragon the best choice here?"
-              : "Dragon spawned and our bot wave was pushing. Should I have stayed for the tower or rotated?"} />
+            aria-describedby={detached ? undefined : bodyId + "-example"} />
           {tags.menu}
         </TagFieldWrap>
+        {!detached && <small className="meta" id={bodyId + "-example"}>{perspective
+          ? "For example, what changed after the first dragon fight?"
+          : "For example, should we have taken the tower or rotated to dragon?"}</small>}
         <TaggedDraftPreview body={draft.body}/>
-        {!detached && <div className={styles.filters}>
+        {!detached && <fieldset className={styles.contextFields}><legend>{discuss ? "Match context" : "Question context"}</legend><div className={styles.filters}>
           {!match && <label>Champion
             <select value={draft.champion}
               onChange={e => update("champion", e.target.value)} required>
@@ -177,7 +178,7 @@ export function DecisionComposer({ champions, match: originalMatch, starter, des
               {decisionTopics.map(t => <option key={t}>{t}</option>)}
             </select>
           </label>}
-        </div>}
+        </div></fieldset>}
         {match && !needsSignIn && <label className={discussionStyles.acknowledgement}>
           <input type="checkbox" checked={acknowledged} onChange={e => setAcknowledged(e.target.checked)} required/>
           <span>Attach this public match to my post.</span>

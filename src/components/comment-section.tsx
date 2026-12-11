@@ -342,7 +342,7 @@ export function CommentSection({
         current.comments.length ? (
           current.comments.map((c) => showComment(c, 0))
         ) : (
-          <p className="meta">No replies yet.</p>
+          signedIn || repliesClosed ? <p className="meta">No replies yet.</p> : null
         )
       ) : (
         <p role="alert">
@@ -432,7 +432,7 @@ export function CommentSection({
                 {...(signedIn ? tagSuggest.inputProps : {})}
                 disabled={action.busy}
                 aria-label="Your reply"
-                placeholder={oneFix ? "What would you change, and why?" : signedIn ? "Reply or @ a player…" : "Add your reply…"}
+                placeholder={oneFix ? "What would you change, and why?" : signedIn ? "Reply or @ a player…" : current?.comments?.length === 0 ? "Write the first reply…" : "Add your reply…"}
                 value={signedIn ? tagSuggest.display : undefined}
                 onChange={signedIn ? e => tagSuggest.change(e.currentTarget) : undefined}
                 maxLength={tagSuggest.maxLength}

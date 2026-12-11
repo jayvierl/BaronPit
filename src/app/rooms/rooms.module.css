@@ -15,3 +15,6 @@
 .heading { margin: .8rem 0 0; font-size: 1rem; letter-spacing: -.02em; }
 .related { display: flex; flex-wrap: wrap; gap: 0 1rem; margin-block: .55rem; }
 .related a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink-mid); font-size: .84rem; }
+
+.featureLink { display: flex; align-items: center; gap: .75rem; width: fit-content; }
+.details:has(.featureLink img) > small { padding-inline-start: calc(58px + .75rem); }

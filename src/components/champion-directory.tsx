@@ -45,6 +45,13 @@ export function ChampionDirectory({ champions, patch, roomSlugs, initial, search
     (!filters.tag || champion.tags.includes(filters.tag))
   )) : champions;
 
+  const groups = new Map<string, ChampionInfo[]>();
+  for (const champion of shown) {
+    const letter = filtered ? "" : champion.name.charAt(0).toUpperCase();
+    const group = groups.get(letter);
+    if (group) group.push(champion);
+    else groups.set(letter, [champion]);
+  }
   return (
     <>
       <form action="/champions" method="get" className={styles.toolbar} aria-label="Champion filters">
@@ -62,14 +69,16 @@ export function ChampionDirectory({ champions, patch, roomSlugs, initial, search
       {filtered && <p className={styles.result} role="status">{shown.length
         ? `${shown.length} matching champion${shown.length === 1 ? "" : "s"}`
         : "No champions match these filters."}</p>}
-      {shown.length > 0 && <ul className={styles.grid} role="list">
-        {shown.map(champion => {
+      {Array.from(groups, ([letter, entries]) => <section key={letter}>
+        {letter && <h2 className={styles.letter}>{letter}</h2>}
+        <ul className={styles.grid} role="list">
+        {entries.map(champion => {
           const roomSlug = `champ-${champion.id.toLowerCase()}`;
           const room = `/rooms/${encodeURIComponent(roomSlug)}` + (directory ? `?${new URLSearchParams({ from: directory })}` : "");
           return (
             <li key={champion.id} className={styles.card}>
               <div className={styles.identity}>
-                <ChampionPortrait id={champion.id} patch={patch} size={44} />
+                <ChampionPortrait id={champion.id} patch={patch} size={48} />
                 <div>
                   <Link href={`/champions/${encodeURIComponent(champion.id)}`} prefetch={false}><strong>{champion.name}</strong></Link>
                   <small>{champion.tags.join(" · ")}</small>
@@ -82,7 +91,7 @@ export function ChampionDirectory({ champions, patch, roomSlugs, initial, search
             </li>
           );
         })}
-      </ul>}
+      </ul></section>)}
     </>
   );
 }

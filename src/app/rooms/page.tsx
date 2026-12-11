@@ -42,9 +42,8 @@ export default async function RoomsPage({searchParams}: {searchParams: Promise<{
       <div>
         {featuredRooms(rooms).map(room => (
           <article key={room.id} className={styles.featuredRoom}>
-              <RoomThumbnail slug={room.slug} asOf={asOf}/>
               <div className={styles.details}>
-                <h3><Link href={`/rooms/${room.slug}`}>{room.name}</Link></h3>
+                <h3><Link className={styles.featureLink} href={`/rooms/${room.slug}`}><RoomThumbnail slug={room.slug} asOf={asOf}/>{room.name}</Link></h3>
                 <RoomActivity slug={room.slug} name={room.name} members={room.members} latestPost={room.latestPost}/>
                 {room.host && <small className="meta">Hosted by <Link href={`/u/${room.host.id}`}>{room.host.name}</Link></small>}
               </div>
@@ -56,8 +55,10 @@ export default async function RoomsPage({searchParams}: {searchParams: Promise<{
         <Link prefetch={false} href={user ? "/?tab=following" : signInHref("/rooms#room-directory")}>
           {user ? "Open Following" : "Sign in to join rooms"}
         </Link>
-        <Link href="/questions">Match questions</Link>
         <Link href="/lfg">Find a duo</Link>
+      </nav>
+      <nav className={styles.related} aria-label="Contribute to the community">
+        <Link href="/questions">Match questions</Link>
         <Link href="/pilot?from=community">Volunteer to answer</Link>
       </nav>
     </div>

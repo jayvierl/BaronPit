@@ -39,7 +39,7 @@ export function LocalReviewTime({ start, end }: { start: string; end: string }) 
   });
   return (
     <time dateTime={start}>
-      {date.format(first)} · {time.format(first)}–{finish.format(last)}
+      <strong>{date.format(first)}</strong><br/>{time.format(first)}–{date.format(first) !== date.format(last) && date.format(last) + " "}{finish.format(last)}
     </time>
   );
 }

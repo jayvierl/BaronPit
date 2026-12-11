@@ -6,6 +6,7 @@ import type { QuotedPost } from "./quote-types";
 export interface PostView {
   id: number; authorId: number; authorName: string; authorHue: number;
   authorAvatar?: AvatarRef;
+  systemPublisher?: true;
   authorFlair: string | null;
   authorWinStreak?: number;
   authorTier?: LeagueTier | null;

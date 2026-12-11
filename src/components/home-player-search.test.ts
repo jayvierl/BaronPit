@@ -7,7 +7,8 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {} }) }));
 
 it("exposes player search immediately and keeps latest-match review opt-in for native GET submissions", () => {
   const html = renderToStaticMarkup(createElement(HomePlayerSearch));
-  expect(html).not.toContain("<details");
+  expect(html.indexOf('name="riotId"')).toBeLessThan(html.indexOf("<details"));
+  expect(html).toMatch(/<details[^>]*><summary>Lookup options<\/summary>[\s\S]*name="review"[\s\S]*<\/details>/);
   expect(html).toContain('role="search" aria-label="Player search" action="/player" method="get"');
   expect(html).toMatch(/<input[^>]*role="combobox"[^>]*name="riotId"/);
   expect(html).toContain('name="platform"');

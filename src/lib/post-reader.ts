@@ -269,6 +269,7 @@ async function queryPosts(viewerId: number | null, filter: Filter, limit: number
       id, authorId, authorName: String(r.author_name), authorHue: Number(r.author_hue),
       ...(filter.page ? { cursorAt: String(r.cursor_at) } : {}),
       authorAvatar: publicAvatar(r.avatar_ref),
+      ...(r.is_publisher === true ? {systemPublisher: true as const} : {}),
       isQuestion:r.is_question === true,
       repliesClosed: r.replies_closed === true,
       canRepost: r.can_repost === true, myRepost: r.my_repost === true, canQuote: r.can_quote === true,

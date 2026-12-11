@@ -67,7 +67,9 @@ export function ChampionGuides({id, name, catalog, saved, selectedSlug, choice}:
   const shopItems = new Map(catalog.items.map(item => [item.id, item]));
   return <section className={styles.guides} aria-label={name + " build paths"}>
     <h2>Build paths for {name}</h2>
-    <p className="meta">Editorial core items · Summoner’s Rift · <span className="keep-together">Guide patch {guidePatch}</span></p>
+    <p className="meta">Editorial core items · Summoner’s Rift · {catalog.patch === GUIDE_VERSION ? <span className="keep-together">Guide patch {guidePatch}</span> : <>
+      <span className="keep-together">Reviewed on {guidePatch}</span> · <span className="keep-together">Priced on {publicPatch(catalog.patch)}</span>
+    </>}</p>
     {guides.map(guide => <article className={styles.path} key={id + guide.slug} id={"guide-" + guide.slug}>
       <h3>{guide.title}</h3>
       <p>{guide.when}</p>
@@ -80,7 +82,6 @@ export function ChampionGuides({id, name, catalog, saved, selectedSlug, choice}:
       })}</ol>
       {guide.items.every(id => shopItems.has(id)) && <small className="meta">
         Core cost · <span className="keep-together">{pathCost(guide.items,shopItems).toLocaleString("en-US")} gold</span>
-        {catalog.patch !== GUIDE_VERSION && <> · Shop patch {publicPatch(catalog.patch)}</>}
       </small>}
       <p><strong>Trade-off</strong> · {guide.tradeoff}</p>
       <BuildSituationalSwaps champion={id} guide={guide} choice={selectedSlug === guide.slug ? choice : undefined}/>

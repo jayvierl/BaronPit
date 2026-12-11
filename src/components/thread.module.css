@@ -203,3 +203,9 @@
   .tools button[aria-pressed="true"] svg { animation: settle 140ms ease-out; }
   @keyframes settle { from { transform: scale(.93); } to { transform: scale(1); } }
 }
+
+.percent { min-width: 4ch; text-align: end; }
+@media (max-width: 32rem) {
+  .bylineText:has(.topic) { display: grid; grid-template-columns: minmax(0,1fr) auto; }
+  .bylineText:has(.topic) :global(.post-author) { grid-column: 1/-1; }
+}

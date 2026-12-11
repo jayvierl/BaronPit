@@ -1,3 +1,5 @@
+import layout from "../items.module.css";
+import { itemIconUrl } from "@/lib/game-tags";
 import { formatGold } from "@/lib/item-presentation";
 import { publicPatch } from "@/lib/patch-notes";
 import type { Metadata } from "next";
@@ -47,6 +49,10 @@ export default async function ItemPage({ params, searchParams }: {
   const ingredients = (item.components ?? []).map(id => catalog.items.find(part => part.id === id));
   const recipe = item.combineGold != null && ingredients.length > 0 && ingredients.every(part => part != null) &&
     ingredients.reduce((sum, part) => sum + part.gold, item.combineGold) === item.gold;
+  const components = Array.from(new Set(ingredients)).flatMap(part => part ? [{
+    ...part, count: ingredients.filter(ingredient => ingredient?.id === part.id).length,
+  }] : []);
+  const effect = item.effect.slice(item.statsLength ?? 0).trim();
   return (
     <div>
       <nav aria-label="Item navigation" className={styles.links}>
@@ -62,15 +68,16 @@ export default async function ItemPage({ params, searchParams }: {
             <p className="meta">Total price · <strong>{formatGold(item.gold)} gold</strong> · Patch {publicPatch(catalog.patch) ?? "unavailable"}</p>
           </div>
         </header>
-        <p style={{ whiteSpace: "pre-line" }}>
-          {item.statsLength ? <><strong>{item.effect.slice(0, item.statsLength)}</strong>{item.effect.slice(item.statsLength)}</>
-            : item.effect || "Riot lists no effect text for this item on this patch."}
-        </p>
-        {recipe && <details><summary>Item recipe</summary>
-          <ul aria-label="Components">{ingredients.map((part, index) => part && <li key={index}>
-            <Link href={`/items/${part.id}`}>{part.name}</Link> · {formatGold(part.gold)} gold
+        {Boolean(item.statsLength) && <p className={layout.effect}><strong>{item.effect.slice(0, item.statsLength)}</strong></p>}
+        {effect && <section className={layout.effect}><h2>Effects</h2><p>{effect}</p></section>}
+        {!item.effect && <p className="meta">Riot lists no effect text for this item on this patch.</p>}
+        {recipe && <details open><summary>Item recipe</summary>
+          <ul className={layout.recipe} aria-label="Components">{components.map(part => <li key={part.id}>
+            <Link href={`/items/${part.id}`}><GameAssetIcon size={28} name={part.name} src={itemIconUrl(catalog.patch, part.id)}/>{part.name}</Link>
+            {part.count > 1 && <span>× {part.count}</span>}<span className={layout.price}>{formatGold(part.gold * part.count)} gold</span>
           </li>)}</ul>
           <p>Combine cost · {item.combineGold?.toLocaleString("en-US")} gold</p>
+          <p className={layout.total}><GameAssetIcon size={28} name={item.name} src={itemIconUrl(catalog.patch, item.id)}/>{item.name}<span className={layout.price}>{formatGold(item.gold)} gold</span></p>
         </details>}
         <small className="meta">Data Dragon · Item ID {item.id}</small>
         {!shopListed(item) && <p className="meta">Outside the standard Summoner’s Rift shop.</p>}

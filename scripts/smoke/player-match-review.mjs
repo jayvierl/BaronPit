@@ -113,6 +113,7 @@ try {
     assert.equal(new URL(page.url()).searchParams.has("review"), false);
     await visible(page.getByRole("heading", { name: riotId }));
     await load(page, fixture.origin, "/");
+    await activate(playerSearch.locator("summary").filter({hasText: "Lookup options"}));
     await playerSearch.getByRole("checkbox", { name: "Open latest ranked match" }).check();
     await nameField.fill(riotId);
     await nameField.press("Enter");
@@ -205,6 +206,17 @@ try {
     await visible(match(3).getByText(/Only ranked Solo\/Duo and Flex games are rated/));
     assert.ok(await match(3).getByText(/Normal Draft/).isVisible());
     await checkCatalog(page, fixture.origin, activate);
+    await load(page, fixture.origin, "/questions?mode=answered&champion=Ashe&role=Support&before=120");
+    assert.equal(await page.getByRole("button", {name: "Apply filters"}).isVisible(), false);
+    await activate(page.getByRole("link", {name: "Remove champion filter Ashe"}));
+    await page.waitForURL(url => url.searchParams.get("role") === "Support" && !url.searchParams.has("before") && !url.searchParams.has("champion"));
+    await activate(page.locator("summary").filter({ hasText: "Filters" }));
+    assert.equal(await page.getByLabel("Champion", { exact: true }).inputValue(), "");
+    assert.equal(await page.getByLabel("Role", { exact: true }).inputValue(), "Support");
+    await activate(page.getByRole("button", {name: "Apply filters"}));
+    await page.waitForURL(url => url.searchParams.get("role") === "Support" && !url.searchParams.get("champion") && url.searchParams.get("mode") === "answered");
+    await activate(page.getByRole("link", {name: "Remove role filter Support"}));
+    await page.waitForURL(url => url.search === "?mode=answered");
     await load(page, fixture.origin, "/");
     const daily = page.getByRole("region", { name: "Build of the day" });
     await visible(daily.getByRole("list", { name: "Featured item order" }));

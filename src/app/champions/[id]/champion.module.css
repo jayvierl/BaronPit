@@ -1,0 +1,14 @@
+.identity { display: flex; align-items: flex-start; gap: 1rem; padding-block: 1.25rem; border-bottom: 1px solid var(--border); }
+.identity > div { min-width: 0; }
+.identity h1 { margin: 0; }
+.identity p { margin: .2rem 0; }
+.identity p a { color: var(--accent-ink); }
+.kit { margin-block: 1.5rem; }
+.kit dl { margin: 0; }
+.kit dl > div { padding-block: .85rem; border-bottom: 1px solid var(--border); }
+.kit dt { display: flex; gap: .75rem; align-items: center; font-weight: 650; }
+.keycap { display: inline-grid; place-items: center; flex: 0 0 3.5rem; min-height: 1.75rem; border: 1px solid var(--border); border-radius: .4rem; background: var(--field); color: var(--accent-ink); font-size: .8rem; }
+.kit dd { margin: .45rem 0 0; padding-inline-start: 4.25rem; color: var(--ink-mid); line-height: 1.55; }
+.lore { margin-block: 1rem; }
+.lore summary { cursor: pointer; font-weight: 600; }
+.player { margin-inline-end: 1rem; }

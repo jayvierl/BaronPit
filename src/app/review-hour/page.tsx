@@ -26,12 +26,10 @@ export default async function ReviewHourPage() {
       <section className={styles.panel}>
         <h2>{session.live ? "Scheduled hour underway" : "Next community hour"}</h2>
         <p>
-          <strong>
             <LocalReviewTime start={session.start} end={session.end} />
-          </strong>
         </p>
-        <p className="meta"><LocalReviewSchedule start={session.start} /> Open to support and bot carry players.</p>
-        <p className="meta">{reviewHostStatus(hosts)}</p>
+        <p className="meta"><LocalReviewSchedule start={session.start} /> · Saturdays at 21:00 UTC.</p>
+        {hosts?.length ? <p className="meta">{reviewHostStatus(hosts)}</p> : null}
         <div className={styles.links}>
           <a className="btn small" href={`/review-hour/calendar?day=${session.start.slice(0, 10)}`}>
             Add this hour to calendar
@@ -42,7 +40,7 @@ export default async function ReviewHourPage() {
       <section className={styles.panel}>
         <h2>Questions for the session</h2>
         <p>Choose a role to find decisions still awaiting a helpful answer.</p>
-        <div className={styles.links}>
+        <div className={styles.roleLinks}>
           {reviewRoles.map((role) => (
             <Link className="btn small" key={role} href={`/questions?mode=unanswered&role=${role}`}>
               {reviewRoleLabel(role)} questions
@@ -56,9 +54,11 @@ export default async function ReviewHourPage() {
           <p role="status">The host list is temporarily unavailable.</p>
         ) : (
           <>
+            {hosts.length === 0 && <p>No confirmed hosts.</p>}
             <ul className={styles.slots}>
               {reviewRoles.map((role) => {
                 const host = hosts.find((h) => h.role === role);
+                if (!host && !(viewer && isPilotHost(viewer) && !own)) return null;
                 return (
                   <li key={role}>
                     <span>

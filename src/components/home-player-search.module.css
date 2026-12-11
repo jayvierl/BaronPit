@@ -14,7 +14,8 @@
 .panel input[type="search"], .panel select, .panel button { min-height: 44px; }
 .panel input[type="search"] { border: 1px solid var(--win-edge); background: var(--bg); font-size: 1rem; }
 .panel select { width: 100%; min-width: 0; }
-.panel form > label { grid-column: 1 / -1; display: inline-flex; align-items: center; gap: .4rem; width: fit-content; min-height: 36px; cursor: pointer; color: var(--ink-mid); font-size: .8rem; }
+.panel form > details { grid-column: 1 / -1; }
+.panel summary { padding-block: .3rem; width: fit-content; }
 .panel input[type="checkbox"] { flex: none; width: 1rem; height: 1rem; padding: 0; accent-color: var(--accent); }
 .panel form > [role="alert"] { grid-column: 1 / -1; }
 @media (max-width: 600px) {

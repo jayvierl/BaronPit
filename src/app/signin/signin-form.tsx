@@ -43,7 +43,7 @@ export function SignInForm({ returnTo, enrol, initialSignup, expired, accountId,
     } catch (err) { setError(err instanceof Error ? err.message : "Check your connection and try again."); }
     finally { setBusy(false); }
   }
-  return <div className={styles.sheet}>
+  return <div className={`${styles.sheet} signin-sheet`}>
     <h1>{enrol ? "Community eligibility" : signup ? "Create your account" : "Sign in"}</h1>
     {!enrol && !sent && <p className={styles.purpose}>{purpose}</p>}
     {!enrol && hasDraftContinuation(returnTo) && <DraftHelp destination={returnTo}/>}
@@ -59,14 +59,15 @@ export function SignInForm({ returnTo, enrol, initialSignup, expired, accountId,
         {(!(signup || enrol) || isAgeBand(ageBand)) && <button type="submit" className="btn gold" disabled={!hydrated || busy || (enrol && !accepted)}>
           {busy ? "Working…" : enrol ? "Save and continue" : signup ? "Send my welcome link" : "Email me a sign-in link"}</button>}
       </form>}
+    {!enrol && !sent && <p><button className="text-btn" type="button" aria-expanded={showCode}
+      disabled={!hydrated || busy} onClick={() => setShowCode(!showCode)}>
+      <span aria-hidden="true">{showCode ? "▾ " : "▸ "}</span>Have a code? Sign in with it instead</button></p>}
     {!enrol && (sent || showCode) && <div style={{ marginTop: 20 }}>
       <p className="meta">{sent
         ? "Stay in this browser instead: enter the 6-digit code from that email."
         : "Enter the 6-digit code from a sign-in email you requested."}</p>
       <CodeSignInForm key={email} initialEmail={email} />
     </div>}
-    {!enrol && !sent && !showCode && <p><button className="text-btn" type="button" disabled={!hydrated || busy} onClick={() => setShowCode(true)}>
-      Have a code? Sign in with it instead</button></p>}
     <noscript><p>Enable JavaScript to {enrol ? "confirm community eligibility" : "request an email link"}.</p></noscript>
     {!enrol && <p><button className="text-btn" type="button" disabled={!hydrated || busy} onClick={()=>{setSignup(!signup);setError("");setSent(false);}}>
       {signup ? "Already have an account? Sign in" : "New here? Create an account"}</button></p>}

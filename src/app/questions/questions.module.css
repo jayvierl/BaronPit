@@ -44,10 +44,12 @@
   min-width: 0;
 }
 .tabs {
-  margin: 1rem 0;
+  gap: .2rem;
+  margin: .75rem 0;
 }
 .tabs a {
-  padding: 0.4rem 0.75rem;
+  padding: .55rem .6rem;
+  font-size: .9rem;
   border-radius: 1rem;
 }
 .tabs a[aria-current="page"] {
@@ -119,3 +121,19 @@
   resize: vertical;
 }
 .followUp { scroll-margin-top: calc(80px + env(safe-area-inset-top)); }
+
+.refine { border-block: 1px solid var(--border); margin-block: .5rem 1rem; }
+.refine summary { padding-block: .75rem; color: var(--ink-mid); cursor: pointer; font-weight: 600; }
+.applied { display: flex; gap: .5rem; flex-wrap: wrap; margin-block: .5rem; }
+.applied a { padding: .4rem .65rem; background: var(--field); border-radius: 1rem; overflow-wrap: anywhere; }
+
+.refine summary:focus-visible, .applied a:focus-visible { outline-offset: 2px; }
+@media (min-width: 34rem) {
+  .form .filters { grid-template-columns: repeat(2, minmax(0,1fr)); }
+}
+@media (max-width: 33.99rem) {
+  .form .filters { grid-template-columns: minmax(0,1fr); }
+}
+
+.contextFields { border: 0; padding: 0; margin: .75rem 0 0; min-width: 0; }
+.contextFields legend { margin-bottom: .55rem; font-size: .9rem; font-weight: 650; }

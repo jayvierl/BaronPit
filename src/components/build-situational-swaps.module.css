@@ -22,3 +22,5 @@
 .swaps p {
   margin-block: .25rem 0;
 }
+
+.exchange, .exchange > span, .exchange a { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }

@@ -61,7 +61,7 @@ export function ChampionRoomOverview({ champion, championId, patch, sample }: {
         {roleGames > 0 ? <>
           <h3>Observed roles</h3>
           <ul className={styles.roleRows} role="list">
-            {sample.roles.map(({ role, games }) => <li key={role}><span>{matchRoleLabels[role]}</span><strong>{number.format(games)}</strong></li>)}
+            {sample.roles.map(({ role, games }) => <li key={role}><span>{matchRoleLabels[role]}</span><meter min={0} max={roleGames} value={games} aria-hidden="true"/><strong>{number.format(games)}</strong></li>)}
           </ul>
           <p className="meta">{number.format(roleGames)} of {number.format(sample.games)} appearances had role data.</p>
         </> : <p className="meta">No lane roles were recorded in this sample.</p>}

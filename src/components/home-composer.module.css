@@ -59,3 +59,5 @@
 .panel[open] > .summary .closed { display: none; }
 .close { color: var(--ink-soft); font-weight: 600; }
 .panel[open] > :global(.composer) { padding: 4px var(--post-row-inline, clamp(.75rem, 2.35vw, 1.2rem)) 14px; }
+
+.prompt { background: var(--field); padding: .55rem .8rem; border-radius: .7rem; }

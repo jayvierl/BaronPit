@@ -35,7 +35,7 @@ export function DuoFitForm({ saved, signedIn, returnTo }: { saved: DuoFit | null
   const form = useRef<HTMLFormElement>(null);
   const [initial, setInitial] = useState({ fit: saved, key: 0 });
   const [role, setRole] = useState<string>(saved?.role ?? "");
-  const [blockCount, setBlockCount] = useState(saved?.blocks.length ?? 0);
+  const [blocks, setBlocks] = useState<readonly string[]>(saved?.blocks ?? []);
   const [selectedLanguages, setSelectedLanguages] = useState<string[]>(saved?.languages ?? []);
   const [notice, setNotice] = useState("");
   const [directSignIn, setDirectSignIn] = useState<string | null>(null);
@@ -48,7 +48,7 @@ export function DuoFitForm({ saved, signedIn, returnTo }: { saved: DuoFit | null
     const frame = requestAnimationFrame(() => {
       const choices = formChoices(current);
       setRole(typeof choices.role === "string" ? choices.role : "");
-      setBlockCount(Array.isArray(choices.blocks) ? choices.blocks.length : 0);
+      setBlocks(Array.isArray(choices.blocks) ? choices.blocks as string[] : []);
       setSelectedLanguages(Array.isArray(choices.languages) ? choices.languages as string[] : []);
     });
     return () => cancelAnimationFrame(frame);
@@ -60,7 +60,7 @@ export function DuoFitForm({ saved, signedIn, returnTo }: { saved: DuoFit | null
       if (fit) {
         setInitial(previous => ({ fit, key: previous.key + 1 }));
         setRole(fit.role);
-        setBlockCount(fit.blocks.length);
+        setBlocks(fit.blocks);
         setSelectedLanguages(fit.languages);
         setNotice("Your choices are ready. Save them to your account.");
       }
@@ -94,7 +94,7 @@ export function DuoFitForm({ saved, signedIn, returnTo }: { saved: DuoFit | null
     if (await action.send("/api/lfg/preferences", { action: "clear" })) {
       setInitial(previous => ({ fit: null, key: previous.key + 1 }));
       setRole("");
-      setBlockCount(0);
+      setBlocks([]);
       setSelectedLanguages([]);
       setNotice("Your saved duo plan was cleared.");
       router.refresh();
@@ -138,18 +138,18 @@ export function DuoFitForm({ saved, signedIn, returnTo }: { saved: DuoFit | null
             </label>
           </div>
           <details className="duo-times">
-            <summary>Usual play times · {blockCount ? blockCount + " selected" : "Any time"}</summary>
+            <summary>Usual play times · {blocks.length ? blocks.join(" · ") : "Any time"}</summary>
             <DuoTimeZone defaultValue={initial.fit?.timeZone ?? browserZone} />
             <p className="meta">{scheduleHours} Weekends are Saturday and Sunday in this time zone.</p>
             <div className="duo-checks">
               {SCHEDULE_BLOCKS.map(block => <label key={block}>
                 <input type="checkbox" value={block} data-duo-field="blocks" defaultChecked={initial.fit?.blocks.includes(block)}
-                  onChange={e => setBlockCount(e.currentTarget.form?.querySelectorAll('[data-duo-field="blocks"]:checked').length ?? 0)} /> {block}
+                  onChange={e => setBlocks(Array.from(e.currentTarget.form?.querySelectorAll<HTMLInputElement>('[data-duo-field="blocks"]:checked') ?? [], input => input.value))} /> {block}
               </label>)}
             </div>
           </details>
           <div className="duo-times">
-            <p><strong>Languages I speak</strong> <span className="meta">· up to {MAX_DUO_LANGUAGES}, shown on your listings so partners know how you can coordinate</span></p>
+            <p><strong>Languages I speak</strong> <span className="meta"><span role="status">{selectedLanguages.length} of {MAX_DUO_LANGUAGES}</span> · Shown on your listings</span></p>
             <div className="duo-checks">
               {duoLanguages.map(language => <label key={language}>
                 <input type="checkbox" value={language} data-duo-field="languages" defaultChecked={initial.fit?.languages.includes(language)}

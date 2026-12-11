@@ -39,3 +39,6 @@
   .duo-fields { grid-template-columns: 1fr; }
   .duo-checks { gap: .65rem .4rem; }
 }
+
+.duo-availability { font-size: .9rem; margin-block: .45rem; }
+.duo-availability summary { font-weight: 600; cursor: pointer; }

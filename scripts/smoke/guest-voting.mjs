@@ -21,9 +21,8 @@ export async function checkGuestVoting({ origin, session }) {
       signal: AbortSignal.timeout(20000),
     });
     assert.equal(res.status, 200);
-    // React interleaves interpolated numbers with <!-- --> markers, so the
-    // rendered tally text is only contiguous once they are stripped.
-    return (await res.text()).replaceAll("<!-- -->", "");
+    // Read rendered ballot text, including the accessible count next to the percentage.
+    return (await res.text()).replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "").replace(/<[^>]+>/g, "");
   };
 
   // A guest votes on the open ballot: 200, a signed httpOnly guest cookie

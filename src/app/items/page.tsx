@@ -46,27 +46,28 @@ export default async function ItemsPage({ searchParams }: { searchParams: Promis
     <p className="meta">{current ? "Current patch" : "Last available Data Dragon catalog"} {publicPatch(catalog.patch) ?? catalog.patch}</p>
     <form key={directory} className={styles.filters} action="/items" method="get" role="search" aria-label="Filter items">
       <input className="inline" type="search" aria-label="Item name or ID" name="q" placeholder="Item name or ID" maxLength={80} defaultValue={filters.query}/>
-      <select className="inline" name="scope" aria-label="Item catalog" defaultValue={filters.allItems ? "all" : "shop"}>
+      <select className="inline" id="item-scope" name="scope" aria-label="Item catalog" defaultValue={filters.allItems ? "all" : "shop"}>
         <option value="shop">Summoner’s Rift shop</option>
         <option value="all">All game items</option>
       </select>
       <button className="btn secondary small" type="submit">Apply</button>
     </form>
     {items.length ? <>
-      <p className="meta" role="status">Showing {start + 1}–{Math.min(start + pageSize, items.length)} of {items.length} items</p>
+      <p className="meta" role="status">Showing {start + 1}–{Math.min(start + pageSize, items.length)} of {items.length} items · <a className={styles.scope} href="#item-scope">{filters.allItems ? "All game items" : "Summoner’s Rift shop"}</a></p>
       <ul className={styles.grid} role="list">
         {items.slice(start, start + pageSize).map(item => <li key={item.id}>
           <ItemPreview id={item.id} name={item.name} details={{effect:item.effect,statsLength:item.statsLength,gold:item.gold,patch:catalog.patch}}
             href={withSearchReturn(`/items/${item.id}`, directory === "/items" ? undefined : directory)}>
             <GameAssetIcon size={36} name={item.name} src={itemIconUrl(catalog.patch, item.id)}/>
-            <span><strong>{item.name}</strong><small>{formatGold(item.gold)} gold{item.category && ` · ${item.category}`}</small></span>
+            <span className={styles.identity}><strong>{item.name}</strong>{item.category && <small>{item.category}</small>}</span>
+            <span className={styles.price}>{formatGold(item.gold)} gold</span>
           </ItemPreview>
         </li>)}
       </ul>
       {pages > 1 && <nav className={styles.pages} aria-label="Item pages">
         {page > 1 && <Link rel="prev" href={itemDirectoryHref({ ...filters, page: page - 1 })}>← Previous</Link>}
         <span>Page {page} of {pages}</span>
-        {page < pages && <Link rel="next" href={itemDirectoryHref({ ...filters, page: page + 1 })}>Next →</Link>}
+        {page < pages && <Link rel="next" href={itemDirectoryHref({ ...filters, page: page + 1 })}>Next <span>{start + pageSize + 1}–{Math.min(start + 2 * pageSize, items.length)}</span> →</Link>}
       </nav>}
     </> : <p role="status">No items match these filters. <Link href="/items">Clear filters</Link></p>}
   </div>;

@@ -452,3 +452,16 @@ h2.section { font-size: 16px; font-weight: 650; margin: 22px 0 8px; }
   .saved-feedback { animation: confirm-save 140ms ease-out; }
   @keyframes confirm-save { from { opacity: .4; } to { opacity: 1; } }
 }
+
+.policy-contents { display: flex; flex-wrap: wrap; gap: .5rem 1.2rem; margin-block: 1.4rem; }
+.policy-contents a { padding-block: .4rem; color: var(--accent-ink); }
+.conduct-rules { padding-inline-start: 1.1rem; }
+.conduct-rules li { padding-inline-start: .25rem; margin-block: .8rem; }
+.conduct-rules strong { display: block; }
+.reading-page [tabindex="-1"] { scroll-margin-block-start: 5rem; }
+.shell:has(.signin-sheet) { display: flex; flex-direction: column; min-height: calc(100svh - 6rem); }
+.shell:has(.signin-sheet) > .page { width: 100%; }
+.shell:has(.signin-sheet) > footer { margin-block-start: auto; }
+.lookup-options { flex-basis: 100%; font-size: .82rem; color: var(--ink-mid); }
+.lookup-options summary { cursor: pointer; }
+.lookup-options label { display: inline-flex; align-items: center; gap: .45rem; min-height: 44px; }
