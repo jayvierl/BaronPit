@@ -1,21 +1,8 @@
-import type { MatchSummary } from "./pure";
+import { isMatchRole, roleLabels, type MatchRole } from "./match-roles";
+import { measuredCount, utcDayKey, type MatchSummary } from "./pure";
 import { validRating } from "./match-performance";
 
-/**
- * OP.GG/Mobalytics-style retention layer over the stored last-20 snapshot.
- *
- * Data honesty notes:
- * - Stored match details keep only champion/name/rating for the other nine
- *   players, so per-dimension opponent splits do not exist. Dimension scores
- *   are therefore percentiles against a pool of stored games sampled from
- *   other players' snapshots (see performance-pool.ts), split by role first.
- * - The owner's own damage and team damage share are stored per match
- *   (damageVersion 1), but the other nine participants' damage is not
- *   retained, so there is no Damage dimension in this cross-player index;
- *   Aggression is kill participation only. Dimensions without an adequate
- *   pool are omitted rather than estimated.
- */
-
+// Percentiles compare against sampled Baron Pit players, using same-role games where coverage permits.
 export interface PoolGame {
   playerKey: string;
   role: string;
@@ -32,30 +19,21 @@ export const POOL_MIN_GAMES = 30;
 export const POOL_MIN_CONSISTENCY_PLAYERS = 10;
 export const CONSISTENCY_MIN_RATED = 5;
 
-const ROLE_LABELS: Record<string, string> = {
-  TOP: "Top", JUNGLE: "Jungle", MIDDLE: "Mid", BOTTOM: "Bot", UTILITY: "Support",
-};
-const ROLES = Object.keys(ROLE_LABELS);
-
-function isCount(value: unknown): value is number {
-  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
-}
-
 function minutesOf(durationSec: unknown): number | null {
-  return isCount(durationSec) && durationSec > 0 ? durationSec / 60 : null;
+  return measuredCount(durationSec) && durationSec > 0 ? durationSec / 60 : null;
 }
 
 /** Per-game dimension scalars for one stored match; null when unmeasured. */
 export function gameScalars(match: MatchSummary): Omit<PoolGame, "playerKey" | "role"> {
   const minutes = minutesOf(match.durationSec);
-  const kda = isCount(match.kills) && isCount(match.deaths) && isCount(match.assists)
+  const kda = measuredCount(match.kills) && measuredCount(match.deaths) && measuredCount(match.assists)
     ? (match.kills + match.assists) / Math.max(1, match.deaths) : null;
   return {
-    csPerMin: minutes && isCount(match.cs) ? match.cs / minutes : null,
+    csPerMin: minutes && measuredCount(match.cs) ? match.cs / minutes : null,
     killParticipation: typeof match.killParticipation === "number" && match.killParticipation >= 0 && match.killParticipation <= 1
       ? match.killParticipation : null,
     kda,
-    visionPerMin: minutes && isCount(match.vision) ? match.vision / minutes : null,
+    visionPerMin: minutes && measuredCount(match.vision) ? match.vision / minutes : null,
     rating: validRating(match.performanceRating) ? match.performanceRating : null,
   };
 }
@@ -147,9 +125,9 @@ const DIMENSION_DEFS: {
   },
 ];
 
-function primaryRole(matches: readonly MatchSummary[]): string | null {
-  const counts = new Map<string, number>();
-  for (const match of matches) if (ROLES.includes(match.role)) counts.set(match.role, (counts.get(match.role) ?? 0) + 1);
+function primaryRole(matches: readonly MatchSummary[]): MatchRole | null {
+  const counts = new Map<MatchRole, number>();
+  for (const match of matches) if (isMatchRole(match.role)) counts.set(match.role, (counts.get(match.role) ?? 0) + 1);
   return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 }
 
@@ -157,7 +135,7 @@ export function buildPerformanceIndex(matches: readonly MatchSummary[], sampled:
   if (matches.length < INDEX_MIN_GAMES) return null;
   const pool = playerKey ? sampled.filter(game => game.playerKey !== playerKey) : sampled;
   const role = primaryRole(matches);
-  const roleLabel = role ? ROLE_LABELS[role] : null;
+  const roleLabel = role ? roleLabels[role] : null;
   const ownGames: PoolGame[] = matches.map(match => ({ playerKey: "self", role: match.role, ...gameScalars(match) }));
   const dimensions: DimensionScore[] = [];
 
@@ -258,26 +236,26 @@ export function personalBests(matches: readonly MatchSummary[]): PersonalBest[] 
     bests.push({ key: "rating", label: "Best match rating", value: best.performanceRating!.toFixed(1), champion: best.champion, win: best.win, matchId: best.matchId,
       coverage: { measured: rated.length, sample: matches.length, basis: "games with a rating" } });
   }
-  const scored = matches.filter(match => isCount(match.kills));
+  const scored = matches.filter(match => measuredCount(match.kills));
   if (scored.length) {
     const best = scored.reduce((top, match) => (match.kills > top.kills ? match : top));
     bests.push({ key: "kills", label: "Most kills", value: `${best.kills} kills`, champion: best.champion, win: best.win, matchId: best.matchId });
   }
   // Damage is only stored on snapshots written with damageVersion 1; older
   // stored games carry no damage figure at all (unavailable, not zero).
-  const damaged = matches.filter(match => match.damageVersion === 1 && isCount(match.damage));
+  const damaged = matches.filter(match => match.damageVersion === 1 && measuredCount(match.damage));
   if (damaged.length) {
     const best = damaged.reduce((top, match) => (match.damage! > top.damage! ? match : top));
     bests.push({ key: "damage", label: "Most damage", value: `${best.damage!.toLocaleString("en-US")} damage`, champion: best.champion, win: best.win, matchId: best.matchId,
       coverage: { measured: damaged.length, sample: matches.length, basis: "games with damage data" } });
   }
-  const farmed = matches.filter(match => isCount(match.cs) && isCount(match.durationSec) && match.durationSec >= 300);
+  const farmed = matches.filter(match => measuredCount(match.cs) && measuredCount(match.durationSec) && match.durationSec >= 300);
   if (farmed.length) {
     const best = farmed.reduce((top, match) => (match.cs / match.durationSec > top.cs / top.durationSec ? match : top));
     bests.push({ key: "farming", label: "Best farm", value: `${(best.cs * 60 / best.durationSec).toFixed(1)} CS/min`, champion: best.champion, win: best.win, matchId: best.matchId });
   }
   if (matches.length >= INDEX_MIN_GAMES) {
-    const kdaGames = matches.filter(match => isCount(match.kills) && isCount(match.deaths) && isCount(match.assists));
+    const kdaGames = matches.filter(match => measuredCount(match.kills) && measuredCount(match.deaths) && measuredCount(match.assists));
     if (kdaGames.length) {
       const ratio = (match: MatchSummary) => (match.kills + match.assists) / Math.max(1, match.deaths);
       const best = kdaGames.reduce((top, match) => (ratio(match) > ratio(top) ? match : top));
@@ -287,7 +265,7 @@ export function personalBests(matches: readonly MatchSummary[]): PersonalBest[] 
       });
     }
   }
-  const timedWins = matches.filter(match => match.win && isCount(match.durationSec) && match.durationSec >= 300);
+  const timedWins = matches.filter(match => match.win && measuredCount(match.durationSec) && match.durationSec >= 300);
   if (timedWins.length) {
     const best = timedWins.reduce((top, match) => (match.durationSec < top.durationSec ? match : top));
     bests.push({
@@ -378,11 +356,6 @@ function trendWeekStart(playedAt: number): number {
   return dayStart - ((date.getUTCDay() + 6) % 7) * TREND_DAY_MS;
 }
 
-function trendDayLabel(time: number): string {
-  const date = new Date(time);
-  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}-${String(date.getUTCDate()).padStart(2, "0")}`;
-}
-
 /** Average Baron Match Rating per UTC week across the full stored sample.
  * Unrated games are excluded from every average and reported separately;
  * fewer than three rated games cannot support a trend and returns null. */
@@ -391,7 +364,7 @@ export function ratingTrend(matches: readonly MatchSummary[], now = Date.now()):
   let ratedGames = 0;
   for (const match of matches) {
     if (!validRating(match.performanceRating)) continue;
-    if (!isCount(match.playedAt) || match.playedAt <= 0 || match.playedAt > Math.min(now, 8.64e15)) continue;
+    if (!measuredCount(match.playedAt) || match.playedAt <= 0 || match.playedAt > Math.min(now, 8.64e15)) continue;
     const week = trendWeekStart(match.playedAt);
     const ratings = weeks.get(week) ?? [];
     ratings.push(match.performanceRating);
@@ -400,7 +373,7 @@ export function ratingTrend(matches: readonly MatchSummary[], now = Date.now()):
   }
   if (ratedGames < 3) return null;
   const bins = [...weeks].sort((a, b) => a[0] - b[0]).map(([week, ratings]) => ({
-    weekStart: trendDayLabel(week), games: ratings.length, average: mean(ratings)!,
+    weekStart: utcDayKey(week), games: ratings.length, average: mean(ratings)!,
   }));
   return { bins, ratedGames, unratedGames: matches.length - ratedGames, sampleGames: matches.length };
 }

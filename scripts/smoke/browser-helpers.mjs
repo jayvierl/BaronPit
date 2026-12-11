@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 
-export async function openFixtureBrowser() {
-  const { chromium } = await import(process.env.SMOKE_PLAYWRIGHT_MODULE || "playwright");
+export async function openFixtureBrowser(engine = "chromium") {
+  const { chromium, webkit } = await import(process.env.SMOKE_PLAYWRIGHT_MODULE || "playwright");
+  if (engine === "webkit") return webkit.launch();
   return chromium.launch({ executablePath: process.env.SMOKE_CHROMIUM || undefined });
 }
 

@@ -17,6 +17,14 @@ export interface MatchParticipantSummary {
   damageShare?: number;
 }
 
+export function measuredCount(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
+export function participantKey(player: MatchParticipantSummary): string | null {
+  return player.name && player.tag ? `${player.name.toLowerCase()}#${player.tag.toLowerCase()}` : null;
+}
+
 export interface MatchSummary {
   matchId: string;
   champion: string;
@@ -285,4 +293,9 @@ export const ENDORSE_KINDS = [
 
 export function gameCount(games: number, scope?: "public") {
   return `${games}${scope ? ` ${scope}` : ""} ${games === 1 ? "game" : "games"}`;
+}
+
+export function utcDayKey(time: number) {
+  const date = new Date(time);
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}-${String(date.getUTCDate()).padStart(2, "0")}`;
 }

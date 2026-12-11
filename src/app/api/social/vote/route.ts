@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import { authError, isSameOriginWrite, readObject, requireUser } from "@/lib/auth-http";
+import { clientIp, authError, isSameOriginWrite, readObject, requireUser } from "@/lib/auth-http";
 import { validId } from "@/lib/ids";
 import { consumeWindow } from "@/lib/rate-window";
 import { castGuestPollVote, castPollVote } from "@/lib/social";
@@ -9,13 +9,6 @@ import {
   guestVotingEnabled, issueGuestVoter,
 } from "@/lib/guest-vote";
 
-// Same client-IP convention as the sign-in routes (request-link).
-function clientIp(req: Request): string {
-  return process.env.VERCEL
-    ? (req.headers.get("x-vercel-forwarded-for") || req.headers.get("x-real-ip") || "unknown").split(",")[0].trim()
-    : "local";
-}
-
 function voteResult(result: "recorded" | "closed" | "unavailable") {
   if (result === "recorded") return NextResponse.json({ ok: true });
   if (result === "closed") return NextResponse.json({ ok: false, error: "Daily Call voting has closed." }, { status: 409 });
@@ -23,7 +16,7 @@ function voteResult(result: "recorded" | "closed" | "unavailable") {
 }
 
 export async function POST(req: Request) {
-  const { postId, optionIdx } = (await readObject(req)) as { postId?: number; optionIdx?: number };
+  const { postId, optionIdx } = await readObject(req);
   const badVote = () => NextResponse.json({ ok: false, error: "Bad vote." }, { status: 400 });
   const invalidVote = !validId(postId) || typeof optionIdx !== "number" || !Number.isSafeInteger(optionIdx);
 

@@ -7,7 +7,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { beginDraftSignIn, restoreAfterMount } from "@/lib/auth-draft";
 import { decisionRoles, decisionTopics, matchDiscussionThread, type QuestionStarter } from "@/lib/decisions-input";
 import { validId } from "@/lib/ids";
-import type { DiscussionKind, MatchContext } from "@/lib/match-context";
+import { matchRoleLabels, type DiscussionKind, type MatchContext } from "@/lib/match-context";
 import { signInHref } from "@/lib/signin-return";
 import { MatchDiscussionPreview } from "./match-discussion-preview";
 import { ActionFeedback, usePostAction } from "./post-action";
@@ -21,9 +21,6 @@ const observerStarter: Record<QuestionStarter["id"], string> = {
   items: "Which item made sense in this situation?",
   recall: "When would you recall in this situation?",
   matchup: "How should this matchup be played?",
-};
-const roleNames: Record<string, string> = {
-  TOP: "Top", JUNGLE: "Jungle", MIDDLE: "Mid", BOTTOM: "Bot", UTILITY: "Support", TEAM: "Team",
 };
 export function DecisionComposer({ champions, match: originalMatch, starter, destination, signedIn, discuss = false, fromMatch }: {
   champions: { id: string; name: string }[];
@@ -50,7 +47,7 @@ export function DecisionComposer({ champions, match: originalMatch, starter, des
   const [draft, setDraft] = useState<Record<"champion" | "opponent" | "role" | "topic" | "body", string>>(() => ({
     champion: match?.champion ?? "",
     opponent: match?.opponent ?? "",
-    role: team ? "Team" : roleNames[match?.role ?? ""] ?? "",
+    role: team ? "Team" : match ? matchRoleLabels[match.role] ?? "" : "",
     topic: match?.item ? "Build choice" : starter?.topic ?? (team ? "Teamfight" : "Laning"),
     body: match?.item
       ? "Was " + match.item.name + " the right item on " + match.champion + " in this game?"

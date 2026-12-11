@@ -1,3 +1,5 @@
+import { measuredCount } from "./pure";
+import { roleLabels } from "./match-roles";
 import { leagueTier, rankLabel, type LeagueTier } from "./rank";
 import type { Player } from "./riot";
 
@@ -17,7 +19,6 @@ export interface RankedEntry {
 }
 
 const divisions = new Set(["IV","III","II","I"]);
-const isCount = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n) && n >= 0;
 
 // A successful [] means Riot returned no placed entries. A malformed or missing payload
 // must never overwrite a known-good record with "Unranked". Irrelevant queues are ignored.
@@ -29,7 +30,7 @@ export function readRankedEntries(payload: unknown): RankedEntry[] | undefined {
     const { queueType, tier, rank, leaguePoints, wins, losses } = entry;
     if (queueType !== solo && queueType !== flex) continue;
     if (entries.some(e => e.queueType === queueType) || !leagueTier(tier) || !divisions.has(rank) ||
-        !Number.isSafeInteger(leaguePoints) || !isCount(wins) || !isCount(losses)) return undefined;
+        !Number.isSafeInteger(leaguePoints) || !measuredCount(wins) || !measuredCount(losses)) return undefined;
     entries.push({ queueType, tier, rank, leaguePoints, wins, losses });
   }
   return entries;
@@ -67,10 +68,9 @@ export interface PublicPlayerSummary {
   snapshotFresh: boolean;
 }
 
-const roleNames: Record<string,string> = {TOP:"Top", JUNGLE:"Jungle", MIDDLE:"Mid", BOTTOM:"Bot", UTILITY:"Support"};
 
 function record(wins: unknown, losses: unknown) {
-  if (!isCount(wins) || !isCount(losses)) return {wins:null, losses:null, games:null, winRate:null};
+  if (!measuredCount(wins) || !measuredCount(losses)) return {wins:null, losses:null, games:null, winRate:null};
   const games = wins + losses;
   return { wins, losses, games, winRate: games ? Math.round(100 * wins / games) : null };
 }
@@ -136,16 +136,16 @@ export function publicPlayerSummary(player: Player, now = Date.now()): PublicPla
   if (legacy && tier) rankedRecords.push({ queue, rank, tier, ...selected });
 
   const { games, champPool, roles } = player.snapshot;
-  const sampleGames = isCount(games) && games <= 20 ? games : 0;
+  const sampleGames = measuredCount(games) && games <= 20 ? games : 0;
   const matches = player.snapshot.matches;
   const sampleWins = matches.filter(match => match.win === true).length;
   const sampleLosses = matches.filter(match => match.win === false).length;
   const sampleRecord = sampleGames > 0 && matches.length === sampleGames && sampleWins + sampleLosses === sampleGames
     ? { wins: sampleWins, losses: sampleLosses, winRate: Math.round(100 * sampleWins / sampleGames) } : null;
-  const countInSample = (n: unknown): n is number => isCount(n) && n > 0 && n <= sampleGames;
+  const countInSample = (n: unknown): n is number => measuredCount(n) && n > 0 && n <= sampleGames;
   const champions = champPool.filter(c => countInSample(c.games) && c.champion)
     .map(c => ({name:c.champion, games:c.games})).sort((a,b) => b.games-a.games || a.name.localeCompare(b.name)).slice(0,3);
-  const knownRoles = Object.entries(roleNames).filter(([key]) => countInSample(roles[key]));
+  const knownRoles = Object.entries(roleLabels).filter(([key]) => countInSample(roles[key]));
   const high = Math.max(0, ...knownRoles.map(([key]) => roles[key]));
   const topRole = high ? { name: knownRoles.filter(([key]) => roles[key] === high).map(([, label]) => label).join(" / "), games: high } : null;
   const timing = playerSnapshotTiming(player.fetchedAt, now);

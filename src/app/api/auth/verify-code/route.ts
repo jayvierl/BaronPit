@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { inspectSignInCode, redeemSignInCode, signInCodeRateOk, SESSION_COOKIE, type SignInCodeFailure } from "@/lib/auth";
-import { authError, isSameOriginWrite, readObject } from "@/lib/auth-http";
+import { clientIp, authError, isSameOriginWrite, readObject } from "@/lib/auth-http";
 import { acceptedBand } from "@/lib/account-policy";
 
 function failure(reason: SignInCodeFailure, attemptsLeft?: number) {
@@ -23,9 +23,7 @@ function failure(reason: SignInCodeFailure, attemptsLeft?: number) {
 export async function POST(req: Request) {
   if (!isSameOriginWrite(req)) return authError("Enter the code from the sign-in page.", 403);
   const body = await readObject(req);
-  const ip = process.env.VERCEL
-    ? (req.headers.get("x-vercel-forwarded-for") || req.headers.get("x-real-ip") || "unknown").split(",")[0].trim()
-    : "local";
+  const ip = clientIp(req);
   try {
     const headers = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
     if (!await signInCodeRateOk(body.email, ip)) return authError("Too many code attempts. Try again in 15 minutes.", 429);

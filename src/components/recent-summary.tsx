@@ -2,14 +2,6 @@ import { ChampionPortrait } from "@/components/champion-portrait";
 import type { RecentSummary as RecentSummaryData } from "@/lib/recent-summary";
 import styles from "./recent-summary.module.css";
 
-function oneDecimal(value: number) {
-  return value.toFixed(1);
-}
-
-/** Mobalytics-style "recent summary" over the stored last 10 public games:
- * record with a win/loss bar, average K/D/A, then role and champion splits.
- * The sample never follows the history filters, so the heading always
- * carries the exact count it covers. */
 export function RecentSummary({ summary, patch }: { summary: RecentSummaryData; patch: string }) {
   const comparison = summary.outcomeComparison;
   return <section className={styles.panel} aria-labelledby="player-recent-summary">
@@ -26,7 +18,7 @@ export function RecentSummary({ summary, patch }: { summary: RecentSummaryData; 
         </span>
       </div>
       <div className={styles.kda}>
-        <strong>{oneDecimal(summary.avgKills)} / {oneDecimal(summary.avgDeaths)} / {oneDecimal(summary.avgAssists)}</strong>
+        <strong>{summary.avgKills.toFixed(1)} / {summary.avgDeaths.toFixed(1)} / {summary.avgAssists.toFixed(1)}</strong>
         <span>avg K/D/A · {summary.kda.toFixed(2)} KDA</span>
       </div>
     </div>

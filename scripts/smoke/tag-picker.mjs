@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
-import { account, fixtureContext, load, submit, visible } from "./browser-helpers.mjs";
+import { account, fixtureContext, load, openFixtureBrowser, submit, visible } from "./browser-helpers.mjs";
 import { startFixtureServer } from "./fixture-server.mjs";
 
-const { chromium, webkit } = await import(process.env.SMOKE_PLAYWRIGHT_MODULE || "playwright");
 const engine = process.argv[2] ?? "chromium";
 assert.ok(["chromium", "webkit"].includes(engine), "Choose chromium or webkit");
 const riotId = "Jade Lantern#TEST";
@@ -70,8 +69,7 @@ async function verifyPlayerLink(scope) {
 const fixture = await startFixtureServer({ demo: "workflows" });
 let browser;
 try {
-  browser = engine === "webkit" ? await webkit.launch()
-    : await chromium.launch({ executablePath: process.env.SMOKE_CHROMIUM || undefined });
+  browser = await openFixtureBrowser(engine);
   const context = await fixtureContext(browser, fixture.origin, 390, true, true, true);
   await account(context, fixture.origin, fixture.session);
   const page = await context.newPage();

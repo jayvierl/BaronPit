@@ -1,3 +1,4 @@
+import { isMatchRole } from "./match-roles";
 import type { MatchParticipantSummary, MatchSummary } from "./pure";
 
 export const RATING_VERSION = 3;
@@ -66,7 +67,6 @@ type Evidence = {
 };
 type Rated = { score: number; reason: string; highlights?: MatchSummary["ratingHighlights"] };
 type Result = { rows: Rated[] } | { reason: string };
-const roles = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"];
 
 // Score both sides from one completed Match-v5 response. Compare within a
 // matched role, queue and duration instead of estimating population percentiles.
@@ -85,7 +85,7 @@ export function rateMatch(participants: Record<string, unknown>[], queue: number
     const { teamId, participantId, win, kills, assists, deaths, totalDamageDealtToChampions: damage, goldEarned: gold,
       visionScore: vision, gameEndedInEarlySurrender, teamPosition: role } = p;
     if ((teamId !== 100 && teamId !== 200) || !quantity(participantId) || participantId < 1 || participantId > 10 ||
-      typeof win !== "boolean" || typeof role !== "string" || !roles.includes(role) || gameEndedInEarlySurrender !== false ||
+      typeof win !== "boolean" || !isMatchRole(role) || gameEndedInEarlySurrender !== false ||
       !quantity(kills) || !quantity(assists) || !quantity(deaths) || !quantity(damage) || !quantity(gold) || !gold || !quantity(vision)) return { reason: missing };
     const team = byTeam.get(teamId) ?? { win, kills: 0, vision: 0, damage: 0, roles: new Set<string>() };
     if (team.win !== win || team.roles.has(role)) return { reason: missing };

@@ -1,3 +1,4 @@
+import { jsonObject } from "./json-object";
 import type { MatchReference } from "./match-context";
 import { readQuestionMatch } from "./question-match";
 import { readRiotTimeline } from "./riot";
@@ -12,20 +13,16 @@ type Result = { status: "available"; events: Moment[]; observedAt: string } |
 const cache = new Map<string, { until: number; result: Result }>();
 const pending = new Map<string, Promise<Result>>();
 
-function object(value: unknown): Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
-}
-
 export function objectiveEvents(raw: unknown, matchId: string): Moment[] | null {
-  const body = object(raw);
-  const frames = object(body.info).frames;
-  if (object(body.metadata).matchId !== matchId || !Array.isArray(frames) || !frames.length) return null;
+  const body = jsonObject(raw);
+  const frames = jsonObject(body.info).frames;
+  if (jsonObject(body.metadata).matchId !== matchId || !Array.isArray(frames) || !frames.length) return null;
   const moments: Moment[] = [];
   for (const frame of frames) {
-    const events = object(frame).events;
+    const events = jsonObject(frame).events;
     if (!Array.isArray(events)) return null;
     for (const rawEvent of events) {
-      const event = object(rawEvent);
+      const event = jsonObject(rawEvent);
       let objective: string | undefined;
       let team = event.killerTeamId;
       if (event.type === "ELITE_MONSTER_KILL") objective = monsters.get(String(event.monsterType));

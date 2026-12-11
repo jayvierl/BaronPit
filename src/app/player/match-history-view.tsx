@@ -1,3 +1,4 @@
+import { roleLabels } from "@/lib/match-roles";
 import { ItemPreview } from "@/components/item-preview";
 import { ObjectiveTimeline } from "./objective-timeline";
 import { MatchMoments } from "./match-moments";
@@ -29,8 +30,7 @@ import { matchFilterPath, olderMatchHref, olderMatchPage } from "./older-match-p
 import styles from "./history.module.css";
 
 const dateFormat = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
-const roles = new Map([["TOP", "Top"], ["JUNGLE", "Jungle"], ["MIDDLE", "Mid"], ["MID", "Mid"],
-  ["BOTTOM", "Bot"], ["ADC", "Bot"], ["UTILITY", "Support"], ["SUPPORT", "Support"]]);
+const roles = new Map([...Object.entries(roleLabels), ["MID", "Mid"], ["ADC", "Bot"], ["SUPPORT", "Support"]]);
 const loadCatalog = cache(buildCatalog);
 
 function MatchPortrait({ champion, size }: { champion: string; size: number }) {

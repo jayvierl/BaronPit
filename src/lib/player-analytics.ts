@@ -1,13 +1,11 @@
+import { isMatchRole, roleLabels } from "./match-roles";
 import { PROFILE_MATCH_LIMIT } from "./match-window";
 import catalog from "./champion-catalog.json";
 import { isEarlySurrender, validRating } from "./match-performance";
-import type { MatchSummary } from "./pure";
+import { measuredCount, utcDayKey, type MatchSummary } from "./pure";
 
 const RECENT_MATCHES = 20;
 const WEEK_MS = 7 * 86_400_000;
-const roleNames = new Map([
-  ["TOP", "Top"], ["JUNGLE", "Jungle"], ["MIDDLE", "Mid"], ["BOTTOM", "Bot"], ["UTILITY", "Support"],
-]);
 const classes = new Set(["Assassin", "Fighter", "Mage", "Marksman", "Support", "Tank"]);
 const weekdayNames = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const champKey = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -30,10 +28,6 @@ function gameRecord(wins: number, games: number): GameRecord {
 
 function average(values: readonly number[]): Metric {
   return { value: values.length ? values.reduce((total, value) => total + value, 0) / values.length : null, count: values.length };
-}
-
-function measuredCount(value: unknown): value is number {
-  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 }
 
 function performance(matches: readonly MatchSummary[]): Performance {
@@ -197,11 +191,6 @@ const DAY_MS = 86_400_000;
  * and the labelled range always describe exactly the rendered days. */
 const MAX_CALENDAR_DAYS = 371;
 
-function utcDayKey(time: number) {
-  const date = new Date(time);
-  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}-${String(date.getUTCDate()).padStart(2, "0")}`;
-}
-
 /** One cell per UTC calendar day across the date range the dated matches in
  * the sample actually cover — never a claimed fixed window. Days without a
  * dated match are present as empty cells so gaps stay visible. */
@@ -243,8 +232,6 @@ function activityCalendar(matches: readonly MatchSummary[], now: number) {
   return { days, start: utcDayKey(start), end: utcDayKey(last), totalGames, totalHours: totalSeconds / 3600, timedGames };
 }
 
-export type ActivityCalendar = ReturnType<typeof activityCalendar>;
-
 export function buildPlayerAnalytics(matches: readonly MatchSummary[], now = Date.now(),
   options?: { excludeEarlySurrenders?: boolean }) {
   // Keep chronology from Riot's newest-first list. A malformed row or duplicate should never inflate a metric.
@@ -267,8 +254,8 @@ export function buildPlayerAnalytics(matches: readonly MatchSummary[], now = Dat
   const weekStart = now - WEEK_MS;
 
   for (const match of sample) {
-    const role = roleNames.get(match.role);
-    if (role) {
+    if (isMatchRole(match.role)) {
+      const role = roleLabels[match.role];
       knownRoles++;
       addShare(roles, role, 1);
       const list = roleGames.get(role) ?? [];

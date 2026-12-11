@@ -6,7 +6,7 @@ export async function POST(req: Request) {
   const access = await requireUser(req, "protect");
   if (!access.ok) return access.response;
   const { user } = access;
-  const { puuid } = (await readObject(req)) as { puuid?: string };
+  const { puuid } = await readObject(req);
   if (typeof puuid !== "string" || !puuid || puuid.length>128) return NextResponse.json({ ok: false, error: "Bad unlink." }, { status: 400 });
   const sql=await getSql();
   await sql.transaction([

@@ -1,3 +1,5 @@
+import { normalizeTagName } from "./catalog-text";
+export { normalizeTagName } from "./catalog-text";
 import { isPlatform, type PlatformId } from "./platforms";
 import { safeMatchRiotId } from "./match-context";
 import { shopListed } from "./build-catalog";
@@ -17,8 +19,6 @@ import bundledChampions from "./champion-catalog.json";
  * fall back to. Bodies written before tags existed contain no tokens and
  * render unchanged.
  */
-
-export type TagKind = "champion" | "item" | "player";
 
 export type TagRef =
   | { kind: "champion" | "item"; id: string; name: string }
@@ -101,11 +101,6 @@ export function hasTagTokens(body: string): boolean {
 export function plainBodyText(body: string): string {
   if (!body.includes("[[")) return body;
   return parseBodySegments(body).map(segment => segment.type === "tag" ? segment.tag.name : segment.text).join("");
-}
-
-/** Same normalization the global game search uses: case/accents/punctuation folded away. */
-export function normalizeTagName(value: string): string {
-  return value.toLowerCase().normalize("NFKD").replace(/[\p{M}\p{P}\s]/gu, "");
 }
 
 export function championIconUrl(patch: string, championId: string): string {
@@ -220,7 +215,7 @@ export function pickSuggestion(catalog: TagCatalog, text: string, caret: number)
     const squashed = normalizeTagName(candidate.phrase);
     const exact = [...matches.champions, ...matches.items].some(
       (entry) => normalizeTagName(entry.name) === squashed
-        || (entry as TagChampion).id !== undefined && normalizeTagName(String((entry as TagChampion).id)) === squashed,
+        || (entry.id !== undefined && normalizeTagName(String(entry.id)) === squashed),
     );
     if (squashed.length >= 4 || exact) {
       return { start: candidate.start, end, phrase: candidate.phrase, matches };

@@ -2,7 +2,7 @@ import { queryRows } from "./db";
 import { isEarlySurrender } from "./match-performance";
 import { isPublicMatchQueue } from "./public-match-queues";
 import { readStoredMatches } from "./riot-match";
-import type { MatchParticipantSummary, MatchSummary } from "./pure";
+import { participantKey, type MatchParticipantSummary, type MatchSummary } from "./pure";
 
 /**
  * Team form for an expanded scoreboard: each participant's win rate over
@@ -43,10 +43,6 @@ export function teamFormFigure(rates: readonly (number | null)[], of: number): T
 }
 
 export type MatchTeamForms = { allies?: TeamFormFigure; opponents?: TeamFormFigure };
-
-function participantKey(player: MatchParticipantSummary): string | null {
-  return player.name && player.tag ? `${player.name.toLowerCase()}#${player.tag.toLowerCase()}` : null;
-}
 
 /**
  * Load team-form figures for the given matches (only ones with stored team

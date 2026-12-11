@@ -1,12 +1,9 @@
+import { jsonObject } from "./json-object";
 import { validId } from "./ids";
 
 export type SwapItem = { id: number; name: string };
 export type BuildSwapGuide = { slug: string; title: string; items: readonly SwapItem[] };
 export type BuildSwap = { guideSlug: string; guideTitle: string; original: SwapItem; replacement: SwapItem };
-
-function object(value: unknown): Record<string, unknown> {
-  return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
-}
 
 export function buildGuideSlug(value: unknown): value is string {
   return typeof value === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value) && value.length <= 80;
@@ -23,12 +20,12 @@ function name(value: unknown, limit: number): value is string {
 }
 
 function readItem(value: unknown): SwapItem | null {
-  const { id, name: title } = object(value);
+  const { id, name: title } = jsonObject(value);
   return validId(id) && name(title, 100) ? { id, name: title } : null;
 }
 
 export function readBuildSwap(value: unknown, items: unknown): BuildSwap | null {
-  const { guideSlug, guideTitle, original: before, replacement: after } = object(value);
+  const { guideSlug, guideTitle, original: before, replacement: after } = jsonObject(value);
   const original = readItem(before);
   const replacement = readItem(after);
   return buildGuideSlug(guideSlug) && name(guideTitle, 140) && original && replacement && Array.isArray(items) &&
