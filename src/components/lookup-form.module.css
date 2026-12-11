@@ -1,0 +1,32 @@
+.container { container-type: inline-size; }
+.form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(7rem, 10rem) auto;
+  align-items: end;
+  gap: .4rem .5rem;
+}
+.form input[type="search"], .server select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding: 0 .75rem;
+  border: 1px solid var(--ink-mid);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+}
+.server { min-width: 0; font-size: .85rem; font-weight: 600; color: var(--ink-mid); }
+.server select { margin-top: .35rem; font-weight: 400; }
+.form button { min-height: 44px; }
+.form :is(input, select):focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+.hint, .review, .form [role="alert"] { grid-column: 1 / -1; }
+.hint, .review { color: var(--ink-mid); font-size: .83rem; }
+.review { display: inline-flex; gap: .45rem; align-items: center; width: fit-content; min-height: 32px; cursor: pointer; }
+.review input { margin: 0; width: 1rem; height: 1rem; accent-color: var(--accent); }
+@container (max-width: 30rem) {
+  .form { grid-template-columns: minmax(0, 1fr) auto; }
+  .form > :has(input[type="search"]) { grid-column: 1 / -1; }
+}

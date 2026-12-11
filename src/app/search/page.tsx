@@ -26,6 +26,10 @@ const placeholders = {
   all: "Players, champions, items or posts", league: "Champion or item name", builds: "Champion, build rationale or #tag", people: "Community name", rooms: "Room or champion name",
   posts: "Words or #tags", players: "Player name or GameName#TAG",
 };
+const browseSections = [
+  { title: "Game data", links: [["/player", "Player Stats"], ["/champions", "Champion hubs"], ["/items", "Browse items"]] },
+  { title: "Community", links: [["/builds", "Community builds"], ["/lfg", "Find a duo"], ["/rooms", "Browse rooms"], ["/questions", "Matchup Notebook"]] },
+] as const;
 const sectionNames = { people: "Community profile", players: "Riot player", rooms: "Room", posts: "Post", builds: "Community build", league: "Game data" };
 
 export default async function SearchPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
@@ -83,7 +87,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     <Form key={JSON.stringify([scope, term, region])} action="/search" prefetch={false} role="search">
       {scope !== "all" && <input type="hidden" name="scope" value={scope}/>}
       {!playersOnly && region && <input type="hidden" name="region" value={region}/>}
-      <div className={styles.form}>
+      <div className={playersOnly ? `${styles.form} ${styles.playerForm}` : styles.form}>
         {scope === "all" || scope === "people" || scope === "players"
           ? <SearchNameFields scope={scope} initialQuery={term} initialRegion={region} placeholder={placeholders[scope]}/>
           : <input type="search" name="q" enterKeyHint="search" aria-label="Search the community"
@@ -92,6 +96,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
             <circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 4.7 4.7"/>
           </svg>
+          {playersOnly && <span>Search</span>}
         </button>
       </div>
     </Form>
@@ -99,14 +104,14 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       {searchScopes.map(item => <Link key={item.id} href={searchHref(item.id, term, region, true)} scroll={false}
         prefetch={false} aria-current={scope === item.id ? "page" : undefined}>{item.label}</Link>)}
     </nav>
-    {playersOnly && !term && <p className={styles.hint}>For an exact lookup, choose a region and enter Name#Tag.</p>}
+    {playersOnly && !term && <p className={styles.hint}>Search by name, or choose a region and enter a full Riot ID (Name#Tag).</p>}
     {!term && (scope === "all" || scope === "league" || scope === "builds") && <nav className={styles.places} aria-label="Explore the community">
-      <Link href="/champions">Champion hubs <span aria-hidden="true">→</span></Link>
-      <Link href="/items">Browse items <span aria-hidden="true">→</span></Link>
-      <Link href="/builds">Community builds <span aria-hidden="true">→</span></Link>
-      <Link href="/lfg">Find a duo <span aria-hidden="true">→</span></Link>
-      <Link href="/rooms">Browse rooms <span aria-hidden="true">→</span></Link>
-      <Link href="/questions">Matchup Notebook <span aria-hidden="true">→</span></Link>
+      {browseSections.map(group => <section key={group.title}>
+        <h2>{group.title}</h2>
+        {group.links.map(([href, label]) => <Link key={href} href={href}>
+          {label}<span aria-hidden="true">→</span>
+        </Link>)}
+      </section>)}
     </nav>}
     {term && !searched && <p role="status" className={styles.hint}>Enter at least two characters.</p>}
     {wantsCatalog && !gameData && <p role="status" className="notice warn">The game catalog is temporarily unavailable.</p>}

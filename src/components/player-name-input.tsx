@@ -18,11 +18,13 @@ type Props = {
   required?: boolean;
   maxLength?: number;
   visibleLabel?: boolean;
+  describedBy?: string;
+  invalid?: boolean;
 };
 
 type Reply = { key: string; suggestions: SearchSuggestion[]; failed?: boolean };
 
-export function PlayerNameInput({ name, label, placeholder, value, onChange, scope, region, onSelect, required, maxLength = 80, visibleLabel }: Props) {
+export function PlayerNameInput({ name, label, placeholder, value, onChange, scope, region, onSelect, required, maxLength = 80, visibleLabel, describedBy, invalid }: Props) {
   const listId = useId();
   const inputId = useId();
   const list = useRef<HTMLUListElement>(null);
@@ -90,6 +92,7 @@ export function PlayerNameInput({ name, label, placeholder, value, onChange, sco
   return <div className={styles.field}>
     {visibleLabel && <label className={styles.visibleLabel} htmlFor={inputId}>{label}</label>}
     <input id={inputId} type="search" role="combobox" name={name} value={value} placeholder={placeholder} aria-label={label}
+      aria-describedby={describedBy} aria-invalid={invalid || undefined}
       aria-autocomplete="list" aria-expanded={expanded} aria-controls={listId}
       aria-activedescendant={options[active] ? `${listId}-${active}` : undefined}
       autoComplete="off" spellCheck={false} enterKeyHint="search" required={required} maxLength={maxLength}

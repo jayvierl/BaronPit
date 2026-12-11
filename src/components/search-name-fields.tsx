@@ -30,10 +30,10 @@ export function SearchNameFields({ scope, initialQuery, initialRegion, placehold
     <PlayerNameInput name="q" label={scope === "players" ? "Player name or Riot ID" : "Search the community"}
       value={query} onChange={setQuery} placeholder={placeholder} scope={scope} region={region}
       onSelect={openSuggestion} maxLength={80}/>
-    {scope === "players" && <select name="region" aria-label="League region" value={region ?? ""}
+    {scope === "players" && <label>Region<select name="region" aria-label="League region" value={region ?? ""}
       onChange={event => setRegion(event.target.value)}>
       <option value="">All regions</option>
       {PLATFORMS.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
-    </select>}
+    </select></label>}
   </>;
 }
