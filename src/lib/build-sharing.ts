@@ -1,5 +1,6 @@
 import { validId } from "./ids";
 import { readChampionDirectoryReturn } from "./champion-navigation";
+import { readItemBrowseReturn } from "./item-navigation";
 import { readSearchReturn, withSearchReturn } from "./search-scopes";
 import type { BuildCatalog } from "./build-catalog";
 import { buildGuideSlug } from "./build-swap";
@@ -32,7 +33,7 @@ export function shareGuideHref(champion: string, slug: string, replacement?: num
 }
 
 export function readBuildBrowseReturn(value: unknown) {
-  return readSearchReturn(value) ?? readChampionDirectoryReturn(value);
+  return readItemBrowseReturn(value) ?? readChampionDirectoryReturn(value);
 }
 
 export function buildItemId(value: unknown) {
@@ -66,17 +67,19 @@ export function buildThreadReturn(value: unknown, champion: unknown, items: unkn
   if (url.origin !== "https://build.invalid" || url.hash) return null;
   const roomSlug = /^\/rooms\/(champ-[a-z0-9]+)$/.exec(url.pathname)?.[1];
   const championRoom = typeof champion === "string" && `champ-${champion.toLowerCase()}`;
-  const browseReturn = readBuildBrowseReturn(url.searchParams.get("from"));
+  const origin = url.searchParams.get("from");
   if (roomSlug && (roomSlug === room || roomSlug === championRoom) && url.searchParams.get("feed") === "builds") {
+    const browseReturn = readSearchReturn(origin) ?? readChampionDirectoryReturn(origin);
     return { href: withSearchReturn(`${url.pathname}?feed=builds`, browseReturn), label: "Back to champion room", roomSlug };
   }
   const item = buildItemId(/^\/items\/(\d+)$/.exec(url.pathname)?.[1]);
-  if (item && Array.isArray(items) && items.includes(item)) return { href: withSearchReturn(`/items/${item}`, readSearchReturn(browseReturn)), label: "Back to item" };
+  if (item && Array.isArray(items) && items.includes(item)) return { href: withSearchReturn(`/items/${item}`, readItemBrowseReturn(origin)), label: "Back to item" };
   if (url.pathname !== "/builds") return null;
   const chosen = url.searchParams.get("champ");
   if (chosen && (typeof champion !== "string" || chosen !== champion)) return null;
   const itemFilter = url.searchParams.get("item");
   const filteredItem = buildItemId(itemFilter);
   if (itemFilter !== null && (!filteredItem || !Array.isArray(items) || !items.includes(filteredItem))) return null;
+  const browseReturn = readBuildBrowseReturn(origin);
   return { href: buildsHref({ champion: chosen || undefined, item: filteredItem, offMeta: url.searchParams.get("offmeta") === "1", from: browseReturn }), label: "Back to builds" };
 }

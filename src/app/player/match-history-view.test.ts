@@ -2,9 +2,11 @@ import { PassThrough } from "node:stream";
 import { createElement } from "react";
 import { renderToPipeableStream } from "react-dom/server";
 import { expect, it, vi } from "vitest";
-import type { MatchSummary } from "../../lib/pure";
+import { summarize, type MatchSummary } from "../../lib/pure";
+import { EARLY_SURRENDER_REASON } from "../../lib/match-performance";
 import { LatestGames, OlderGames } from "./match-history-view";
 import { matchFilterPath, olderMatchHref, olderMatchPage } from "./older-match-page";
+import { PlayerSections } from "./profile-sections";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
 
@@ -118,6 +120,32 @@ it("paginates only the newest 25 even for legacy input and expands exactly the s
   expect(departed).toContain("This match is unavailable in the current recent-match window or filters.");
   expect(departed).not.toContain('id="match-NA1_26"');
   expect(departed).not.toContain("Discuss this match");
+});
+
+it("shows matching remake rows without implying the match-history filter found nothing", async () => {
+  const matches = [
+    { ...game(1), win: false, durationSec: 200, ratingReason: EARLY_SURRENDER_REASON },
+    { ...game(2), champion: "Vi" },
+  ];
+  const result = { ok: true, source: "cache", fresh: false, player: {
+    puuid: "remake-fixture", platform: "na1", gameName: "Fixture", tagLine: "NA1", summonerLevel: 30, profileIcon: 1,
+    rankTier: null, rankDiv: null, rankLp: null, rankWins: null, rankLosses: null,
+    snapshot: summarize(matches), matchHistory: { matches, complete: true }, fetchedAt: new Date().toISOString(),
+  } } as const;
+  const profile = { result, user: null, patch: base.patch, platform: "na1" as const, name: "Fixture", tag: "NA1",
+    input: "Fixture#NA1", bareNameMiss: false, discussionId: null, lookupForm: null, queue: "420" };
+  vi.stubEnv("VERCEL_ENV", "preview");
+  vi.stubEnv("WARD_PREVIEW_DATABASE_URL", "");
+  vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("No network in the match-history fixture")));
+  try {
+    const remakeOnly = await render(createElement(PlayerSections, { ...profile, champion: "Ashe", resultFilter: "loss" }));
+    expect(remakeOnly).toContain('id="match-NA1_1"');
+    expect(remakeOnly).toContain("1 of 2 public games · Win rate unavailable · 1 remake or early surrender game not counted");
+    expect(remakeOnly).not.toContain("No matching games");
+    const empty = await render(createElement(PlayerSections, { ...profile, champion: "Jinx" }));
+    expect(empty).toContain("No matching games among the latest 2 public games");
+    expect(empty).not.toContain('id="match-NA1_1"');
+  } finally { vi.unstubAllEnvs(); vi.unstubAllGlobals(); }
 });
 
 it("keeps the prior player, active filters and older page when opening an objective timeline", async () => {

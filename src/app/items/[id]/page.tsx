@@ -39,7 +39,8 @@ export default async function ItemPage({ params, searchParams }: {
   const itemId = buildItemId(id);
   if (!itemId) notFound();
   const searchReturn = readSearchReturn(from);
-  const directory = readItemDirectoryReturn(from) ?? "/items";
+  const directoryReturn = readItemDirectoryReturn(from);
+  const itemOrigin = searchReturn ?? directoryReturn;
   const catalog = await buildCatalog();
   const item = catalog.items.find((i) => i.id === itemId);
   if (!item) notFound();
@@ -50,7 +51,7 @@ export default async function ItemPage({ params, searchParams }: {
     <div>
       <nav aria-label="Item navigation" className={styles.links}>
         {searchReturn && <Link className={styles.inlineLink} href={searchReturn}>← Back to search</Link>}
-        <Link className={styles.inlineLink} href={directory}>{searchReturn ? "Browse items" : "← Back to items"}</Link>
+        <Link className={styles.inlineLink} href={directoryReturn ?? "/items"}>{searchReturn ? "Browse items" : "← Back to items"}</Link>
       </nav>
       <h1 className="page-title">{item.name}</h1>
       <section className="card">
@@ -73,8 +74,8 @@ export default async function ItemPage({ params, searchParams }: {
         {!shopListed(item) && <p className="meta">Outside the standard Summoner’s Rift shop.</p>}
       </section>
       <div className={styles.links}>
-        {item.shop && <BuildsLink className="btn" href={buildsHref({ item: item.id, compose: true, from: searchReturn })}>Share a build with {item.name}</BuildsLink>}
-        <BuildsLink className="btn secondary" href={buildsHref({ item: item.id, from: searchReturn })}>See builds with this item</BuildsLink>
+        {item.shop && <BuildsLink className="btn" href={buildsHref({ item: item.id, compose: true, from: itemOrigin })}>Share a build with {item.name}</BuildsLink>}
+        <BuildsLink className="btn secondary" href={buildsHref({ item: item.id, from: itemOrigin })}>See builds with this item</BuildsLink>
         {item.shop && <BuildsLink className={styles.inlineLink} href={`/builds/compare?item=${item.id}`}>Compare this item in a build</BuildsLink>}
       </div>
     </div>

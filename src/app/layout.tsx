@@ -10,6 +10,7 @@ import { SpeedInsights } from "@vercel/speed-insights/next";
 import { ExploreMenu } from "@/components/explore-menu";
 import { PrimaryNavigation } from "@/components/primary-navigation";
 import navStyles from "@/components/navigation.module.css";
+import { duoEnabled } from "@/lib/duo-availability";
 import { APP_NAME, APP_DESCRIPTION, SAFETY_CENTER, SUPPORT_EMAIL } from "@/lib/brand";
 
 export const metadata: Metadata = {
@@ -108,7 +109,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </div>
           </div>
         </header>
-        <PrimaryNavigation brand={APP_NAME} explore={<ExploreLinks desktop/>}/>
+        <PrimaryNavigation duoMatchingEnabled={duoEnabled()} brand={APP_NAME} explore={<ExploreLinks desktop/>}/>
         <div className="shell">
           <main className="page" id="content" tabIndex={-1}>{children}</main>
           <footer className="site">

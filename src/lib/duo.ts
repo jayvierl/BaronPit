@@ -11,8 +11,9 @@ import { rateLimit, type User } from "./auth";
 import { duoPreferences } from "./duo-input";
 import { DUO_ROLES } from "./pure";
 import { screenText } from "./managed-text-screen";
+import { duoEnabled } from "./duo-availability";
 
-export const duoEnabled = () => process.env.DUO_MATCHING_ENABLED === "true";
+export { duoEnabled };
 type Row = Record<string, unknown>;
 function duoRank(row: Row) {
   const rank = placedRank({
