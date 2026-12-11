@@ -80,6 +80,13 @@ describe("thread controls", () => {
     expect(avatar).toContain('href="/u/1"');
   });
 
+  it("serves the publisher emblem directly from the static artwork", () => {
+    const post: PostView = { ...base, systemPublisher: true, kind: "text", data: {} };
+    const html = renderToStaticMarkup(createElement(PostCard, { post, patch: "16.23.1", signedIn: false }));
+    expect(html).toMatch(/<img\b[^>]* src="\/baron-emblem-96\.webp"/);
+    expect(html).not.toContain("/_next/image?");
+  });
+
   it("uses the mascot avatar only for a trusted Daily Call payoff", () => {
     const post: PostView = { ...base, authorName: "Baron Pit", kind: "text", data: { dailyCallPayoffFor: 9 } };
     const props = { post, patch: "16.23.1", signedIn: false };
