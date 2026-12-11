@@ -21,9 +21,6 @@
 .source dt { font-weight: 650; }
 .source dd { margin: 0; }
 .matchLink { color: var(--accent-ink); display: inline-flex; align-items: center; min-height: 44px; font-size: .83rem; flex: none; }
-.actions { display: flex; gap: .35rem .75rem; flex-wrap: wrap; align-items: center; }
-.actions a { display: inline-flex; align-items: center; min-height: 44px; font-size: .86rem; }
-.discuss { color: var(--accent-ink); font-weight: 650; }
 .fields, .kind { margin: 0; padding: 0; min-width: 0; border: 0; }
 .fields { display: grid; gap: .8rem; }
 .kind { display: flex; flex-wrap: wrap; gap: .35rem; }

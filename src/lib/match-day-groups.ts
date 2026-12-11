@@ -1,5 +1,5 @@
 import { isEarlySurrender } from "./match-performance";
-import type { MatchSummary } from "./pure";
+import { utcDayKey, type MatchSummary } from "./pure";
 
 export type MatchDayGroup = {
   /** UTC day key (`YYYY-MM-DD`) or "unknown" for undated matches. */
@@ -15,11 +15,6 @@ export type MatchDayGroup = {
 const DAY_MS = 86_400_000;
 const dayLabel = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 
-function dayKey(playedAt: number) {
-  const date = new Date(playedAt);
-  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}-${String(date.getUTCDate()).padStart(2, "0")}`;
-}
-
 function validTime(playedAt: unknown): playedAt is number {
   return typeof playedAt === "number" && Number.isFinite(playedAt) && playedAt > 0 && playedAt <= 8.64e15;
 }
@@ -34,11 +29,11 @@ function validTime(playedAt: unknown): playedAt is number {
  * never count, matching the history totals above them.
  */
 export function groupMatchesByDay(matches: readonly MatchSummary[], now = Date.now()): MatchDayGroup[] {
-  const today = validTime(now) ? dayKey(now) : "";
-  const yesterday = validTime(now) ? dayKey(now - DAY_MS) : "";
+  const today = validTime(now) ? utcDayKey(now) : "";
+  const yesterday = validTime(now) ? utcDayKey(now - DAY_MS) : "";
   const groups: MatchDayGroup[] = [];
   for (const match of matches) {
-    const key = validTime(match.playedAt) ? dayKey(match.playedAt) : "unknown";
+    const key = validTime(match.playedAt) ? utcDayKey(match.playedAt) : "unknown";
     let group = groups[groups.length - 1];
     if (!group || group.key !== key) {
       const label = key === "unknown" ? "Date unavailable"

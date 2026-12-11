@@ -1,3 +1,4 @@
+import { jsonObject } from "./json-object";
 import { q } from "./db";
 import { matchRegion, type MatchReference } from "./match-context";
 import { objectiveEvents } from "./objective-timeline";
@@ -5,7 +6,7 @@ import { resolveQuestionMatch } from "./question-match";
 import { readRiotMatchDetail, readRiotTimeline } from "./riot";
 
 /**
- * Distilled match timelines (Wave 2: Key Moments, gold graph, death reviews).
+ * Key Moments, gold graphs and death reviews share a distilled match timeline.
  *
  * The stored summary is viewer-independent and deliberately small:
  * - goldDiffByMinute[i] is team 100's total gold minus team 200's total gold
@@ -41,10 +42,6 @@ export type MatchTimelineResult =
 
 const pending = new Map<string, Promise<MatchTimelineResult>>();
 
-function object(value: unknown): Record<string, unknown> {
-  return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
-}
-
 function isId(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 1 && value <= 10;
 }
@@ -56,11 +53,11 @@ function isTeam(value: unknown): value is 100 | 200 {
 /** Participant -> team map from the timeline's own info.participants (explicit
  * fields on every entry; positions in any array are never interpreted). */
 function timelineTeams(raw: unknown): Map<number, 100 | 200> | null {
-  const participants = object(object(raw).info).participants;
+  const participants = jsonObject(jsonObject(raw).info).participants;
   if (!Array.isArray(participants) || !participants.length) return null;
   const teams = new Map<number, 100 | 200>();
   for (const entry of participants) {
-    const { participantId, teamId } = object(entry);
+    const { participantId, teamId } = jsonObject(entry);
     if (!isId(participantId) || !isTeam(teamId) || teams.has(participantId)) return null;
     teams.set(participantId, teamId);
   }
@@ -76,11 +73,11 @@ function timelineTeams(raw: unknown): Map<number, 100 | 200> | null {
  */
 export function distillTimeline(raw: unknown, matchId: string,
   detail?: { roster: TimelineRosterEntry[]; winningTeamId: 100 | 200 } | null): MatchTimelineSummary | null {
-  const body = object(raw);
-  if (object(body.metadata).matchId !== matchId) return null;
+  const body = jsonObject(raw);
+  if (jsonObject(body.metadata).matchId !== matchId) return null;
   const teams = timelineTeams(raw);
   if (!teams) return null;
-  const frames = object(body.info).frames;
+  const frames = jsonObject(body.info).frames;
   if (!Array.isArray(frames) || !frames.length) return null;
   const objectives = objectiveEvents(raw, matchId);
   if (!objectives) return null;
@@ -88,12 +85,12 @@ export function distillTimeline(raw: unknown, matchId: string,
   const goldDiffByMinute: number[] = [];
   const kills: TimelineKill[] = [];
   for (const frame of frames) {
-    const current = object(frame);
-    const participantFrames = object(current.participantFrames);
+    const current = jsonObject(frame);
+    const participantFrames = jsonObject(current.participantFrames);
     if (Object.keys(participantFrames).length !== teams.size) return null;
     let gold100 = 0, gold200 = 0;
     for (const [key, teamId] of teams) {
-      const totalGold = object(participantFrames[String(key)]).totalGold;
+      const totalGold = jsonObject(participantFrames[String(key)]).totalGold;
       if (typeof totalGold !== "number" || !Number.isSafeInteger(totalGold) || totalGold < 0) return null;
       if (teamId === 100) gold100 += totalGold; else gold200 += totalGold;
     }
@@ -102,7 +99,7 @@ export function distillTimeline(raw: unknown, matchId: string,
     const events = current.events;
     if (!Array.isArray(events)) return null;
     for (const rawEvent of events) {
-      const event = object(rawEvent);
+      const event = jsonObject(rawEvent);
       if (event.type !== "CHAMPION_KILL") continue;
       const { timestamp, killerId, victimId } = event;
       if (typeof timestamp !== "number" || !Number.isSafeInteger(timestamp) || timestamp < 0) return null;
@@ -113,7 +110,7 @@ export function distillTimeline(raw: unknown, matchId: string,
         t: Math.floor(timestamp / 1000), killerId, victimId, assists: [...rawAssists],
       };
       if (event.position !== undefined) {
-        const { x, y } = object(event.position);
+        const { x, y } = jsonObject(event.position);
         if (typeof x !== "number" || typeof y !== "number" || !Number.isFinite(x) || !Number.isFinite(y)) return null;
         kill.x = x; kill.y = y;
       }
@@ -136,15 +133,15 @@ export function distillTimeline(raw: unknown, matchId: string,
  */
 export function rosterFromDetail(raw: unknown, matchId: string, teams: Map<number, 100 | 200>):
   { roster: TimelineRosterEntry[]; winningTeamId: 100 | 200 } | null {
-  const body = object(raw);
-  if (object(body.metadata).matchId !== matchId) return null;
-  const info = object(body.info);
+  const body = jsonObject(raw);
+  if (jsonObject(body.metadata).matchId !== matchId) return null;
+  const info = jsonObject(body.info);
   const participants = info.participants;
   if (!Array.isArray(participants) || participants.length !== teams.size) return null;
   const roster: TimelineRosterEntry[] = [];
   const seen = new Set<number>();
   for (const entry of participants) {
-    const { participantId, teamId, championName } = object(entry);
+    const { participantId, teamId, championName } = jsonObject(entry);
     if (!isId(participantId) || !isTeam(teamId) || teams.get(participantId) !== teamId ||
         typeof championName !== "string" || !championName || seen.has(participantId)) return null;
     seen.add(participantId);
@@ -154,7 +151,7 @@ export function rosterFromDetail(raw: unknown, matchId: string, teams: Map<numbe
   if (!Array.isArray(teamRows)) return null;
   let winningTeamId: 100 | 200 | null = null;
   for (const entry of teamRows) {
-    const { teamId, win } = object(entry);
+    const { teamId, win } = jsonObject(entry);
     if (!isTeam(teamId) || typeof win !== "boolean") return null;
     if (win) {
       if (winningTeamId !== null) return null;
@@ -184,7 +181,7 @@ export function deriveViewer(summary: MatchTimelineSummary, champion: string, wi
 }
 
 function validSummary(value: unknown): MatchTimelineSummary | null {
-  const summary = object(value) as Partial<MatchTimelineSummary>;
+  const summary = jsonObject(value) as Partial<MatchTimelineSummary>;
   if (summary.v !== 1 || !Array.isArray(summary.goldDiffByMinute) || !summary.goldDiffByMinute.length ||
       !summary.goldDiffByMinute.every(n => typeof n === "number" && Number.isSafeInteger(n)) ||
       !Array.isArray(summary.kills) || !Array.isArray(summary.objectives) || !Array.isArray(summary.roster) ||

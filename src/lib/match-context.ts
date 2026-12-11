@@ -1,9 +1,10 @@
+import { roleLabels } from "./match-roles";
 import { matchSectionId } from "./match-history";
 import { isPlatform, playerStatsHref, splitRiotId, type PlatformId } from "./platforms";
 import { isPublicMatchQueue } from "./public-match-queues";
 
 export type DiscussionKind = "question" | "perspective";
-export const matchRoleLabels = { TOP: "Top", JUNGLE: "Jungle", MIDDLE: "Mid", BOTTOM: "Bot", UTILITY: "Support", TEAM: "Team" } as const;
+export const matchRoleLabels = { ...roleLabels, TEAM: "Team" } as const;
 export type MatchReference = { platform: PlatformId; riotId: string; matchId: string };
 export type MatchSelection = MatchReference | { puuid: string; matchId: string };
 export type MatchContext = MatchReference & {

@@ -16,10 +16,8 @@ export async function POST(req: Request) {
   const access = await requireUser(req);
   if (!access.ok) return access.response;
   const { user } = access;
-  const { platform, gameName, tagLine } = (await readObject(req)) as {
-    platform?: string; gameName?: string; tagLine?: string;
-  };
-  if (!platform || !isPlatform(platform) || typeof gameName !== "string" || !gameName.trim() || gameName.length > 32 || typeof tagLine !== "string" || !tagLine.trim() || tagLine.length > 8) {
+  const { platform, gameName, tagLine } = await readObject(req);
+  if (typeof platform !== "string" || !isPlatform(platform) || typeof gameName !== "string" || !gameName.trim() || gameName.length > 32 || typeof tagLine !== "string" || !tagLine.trim() || tagLine.length > 8) {
     return NextResponse.json({ ok: false, error: "Give a platform and a full Riot ID (Name#TAG)." }, { status: 400 });
   }
   if (!await rateLimit(user.id, "riot-link", 6, 15)) {

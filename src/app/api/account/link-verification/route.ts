@@ -26,8 +26,7 @@ export async function POST(req: Request) {
   const access = await requireUser(req, "protect");
   if (!access.ok) return access.response;
   const { user } = access;
-  const body = (await readObject(req)) as { action?: string; puuid?: string };
-  const { action, puuid } = body;
+  const { action, puuid } = await readObject(req);
   if (typeof puuid !== "string" || !puuid || puuid.length > 128 || (action !== "start" && action !== "check")) {
     return NextResponse.json({ ok: false, error: "Bad verification request." }, { status: 400 });
   }

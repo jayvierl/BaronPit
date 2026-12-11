@@ -1,7 +1,8 @@
 import catalog from "./champion-catalog.json";
 import { PROFILE_MATCH_LIMIT } from "./match-window";
 import { eligibleForMatchRating, isEarlySurrender } from "./match-performance";
-import { MATCH_ROLE_ORDER, matchQueueName, matchRoleLabel } from "./match-history";
+import { matchQueueName } from "./match-history";
+import { isMatchRole, matchRoleLabel, MATCH_ROLE_ORDER, type MatchRole } from "./match-roles";
 import { publicPatch } from "./patch-notes";
 import type { MatchSummary } from "./pure";
 
@@ -64,7 +65,7 @@ function compareOutcomes(matches: readonly MatchSummary[]) {
     if (!match?.matchId || seen.has(match.matchId)) continue;
     seen.add(match.matchId);
     if (!eligibleForMatchRating(match.queueId, match.durationSec) || isEarlySurrender(match) ||
-      !match.gamePatch || !(MATCH_ROLE_ORDER as readonly string[]).includes(match.role) ||
+      !match.gamePatch || !isMatchRole(match.role) ||
       typeof match.win !== "boolean" || !Number.isInteger(match.deaths) || match.deaths < 0 ||
       match.killParticipation == null || !Number.isFinite(match.killParticipation) ||
       match.killParticipation < 0 || match.killParticipation > 1) continue;
@@ -106,16 +107,16 @@ export function buildRecentSummary(matches: readonly MatchSummary[]): RecentSumm
   const deaths = sample.reduce((total, match) => total + match.deaths, 0);
   const assists = sample.reduce((total, match) => total + match.assists, 0);
 
-  const byRole = new Map<string, MatchSummary[]>();
+  const byRole = new Map<MatchRole, MatchSummary[]>();
   for (const match of sample) {
-    if (!(MATCH_ROLE_ORDER as readonly string[]).includes(match.role)) continue;
+    if (!isMatchRole(match.role)) continue;
     const list = byRole.get(match.role) ?? [];
     list.push(match);
     byRole.set(match.role, list);
   }
   const roles = [...byRole.entries()]
     .map(([role, games]) => ({ role, label: matchRoleLabel(role), ...split(games) }))
-    .sort((a, b) => b.games - a.games || MATCH_ROLE_ORDER.indexOf(a.role as typeof MATCH_ROLE_ORDER[number]) - MATCH_ROLE_ORDER.indexOf(b.role as typeof MATCH_ROLE_ORDER[number]));
+    .sort((a, b) => b.games - a.games || MATCH_ROLE_ORDER.indexOf(a.role) - MATCH_ROLE_ORDER.indexOf(b.role));
 
   const byChampion = new Map<string, MatchSummary[]>();
   for (const match of sample) {

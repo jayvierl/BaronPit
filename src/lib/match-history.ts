@@ -1,3 +1,4 @@
+import { MATCH_ROLE_ORDER, isMatchRole } from "./match-roles";
 import { PROFILE_MATCH_LIMIT } from "./match-window";
 import { isEarlySurrender } from "./match-performance";
 import type { MatchSummary } from "./pure";
@@ -18,20 +19,6 @@ function queueKey(queueId: number): string {
 export function matchQueueName(key: string): string {
   if (key === "ranked") return "Ranked (Solo/Duo and Flex)";
   return key === "unknown" ? "Queue unavailable" : queueNames[Number(key)] ?? `Queue ${key}`;
-}
-
-/** Raw Riot positions in display order; a role filter is only offered for
- * positions actually present in the sample, so it never guesses. */
-export const MATCH_ROLE_ORDER = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"] as const;
-export type MatchRole = (typeof MATCH_ROLE_ORDER)[number];
-const roleLabels: Record<MatchRole, string> = {
-  TOP: "Top", JUNGLE: "Jungle", MIDDLE: "Mid", BOTTOM: "Bot", UTILITY: "Support",
-};
-export function matchRoleLabel(role: string): string {
-  return (roleLabels as Record<string, string>)[role] ?? role;
-}
-function isMatchRole(value: string): value is MatchRole {
-  return (MATCH_ROLE_ORDER as readonly string[]).includes(value);
 }
 
 /** Newest patch first, compared segment by segment ("16.23" above "16.9"). */
@@ -60,7 +47,7 @@ export function recentMatchHistory(matches: MatchSummary[], rawQueue?: string, r
   const requested = typeof rawChampion === "string" ? rawChampion.trim().slice(0,64) : "";
   const champion = champions.find(name => name.toLowerCase() === requested.toLowerCase())
     ?? (/^[a-z0-9]{1,40}$/i.test(requested) ? requested : "");
-  const role = typeof rawRole === "string" && isMatchRole(rawRole) ? rawRole : "";
+  const role = isMatchRole(rawRole) ? rawRole : "";
   const requestedPatch = typeof rawPatch === "string" ? rawPatch.trim().slice(0, 16) : "";
   const patch = patches.find(name => name === requestedPatch)
     ?? (/^\d{1,2}\.\d{1,2}$/.test(requestedPatch) ? requestedPatch : "");

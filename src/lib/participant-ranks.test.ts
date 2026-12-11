@@ -1,3 +1,4 @@
+import { participantKey } from "./pure";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { MatchParticipantSummary, MatchSummary } from "./pure";
 
@@ -5,7 +6,7 @@ const mocked = vi.hoisted(() => ({ queryRows: vi.fn() }));
 vi.mock("./db", () => ({ queryRows: mocked.queryRows }));
 
 import {
-  closestRank, loadParticipantRanks, participantRankKey, rankForParticipant, OWNER_RANK_KEY,
+  closestRank, loadParticipantRanks, rankForParticipant, OWNER_RANK_KEY,
   type RankCandidate,
 } from "./participant-ranks";
 
@@ -28,11 +29,11 @@ function match(partial: Partial<MatchSummary>): MatchSummary {
   };
 }
 
-describe("participantRankKey", () => {
+describe("participantKey", () => {
   it("keys on the full Riot ID, lowercased; nameless rows have no key", () => {
-    expect(participantRankKey(participant({ name: "Ally", tag: "WAVE" }))).toBe("ally#wave");
-    expect(participantRankKey(participant({ name: "Ally" }))).toBeNull();
-    expect(participantRankKey(participant({}))).toBeNull();
+    expect(participantKey(participant({ name: "Ally", tag: "WAVE" }))).toBe("ally#wave");
+    expect(participantKey(participant({ name: "Ally" }))).toBeNull();
+    expect(participantKey(participant({}))).toBeNull();
   });
 });
 

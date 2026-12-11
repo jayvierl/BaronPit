@@ -1,8 +1,9 @@
+import { matchRoleLabel } from "@/lib/match-roles";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import Form from "next/form";
 import { redirect } from "next/navigation";
-import { MATCH_DETAIL_LIMIT, matchQueueName, matchRoleLabel, matchSectionId, recentMatchHistory } from "@/lib/match-history";
+import { MATCH_DETAIL_LIMIT, matchQueueName, matchSectionId, recentMatchHistory } from "@/lib/match-history";
 import { RATING_DESCRIPTION, RATING_VERSION } from "@/lib/match-performance";
 import { LatestGames, OlderGames } from "./match-history-view";
 import { ChampionSummary } from "./champion-summary";
@@ -166,8 +167,6 @@ export async function PlayerSections(props: PlayerSectionsProps) {
   // Records and duo synergy run over the full stored sample (recent + older,
   // up to 25 games) and are labelled with that sample wherever they render.
   const bests = personalBests(matches);
-  // Wave 3 extras run over the same full stored sample as the records and
-  // duo sections, and carry that sample in their labels.
   const counters = enemyChampionRecords(matches);
   const tierList = personalTierList(matches);
   const trend = ratingTrend(matches);
@@ -225,7 +224,7 @@ export async function PlayerSections(props: PlayerSectionsProps) {
                 </select></label>
                 <label>Role<select name="role" defaultValue={history.role}>
                   <option value="">All roles</option>
-                  {history.role && !(history.roles as readonly string[]).includes(history.role) && <option value={history.role}>{matchRoleLabel(history.role)} · outside this sample</option>}
+                  {history.role && !history.roles.some(role => role === history.role) && <option value={history.role}>{matchRoleLabel(history.role)} · outside this sample</option>}
                   {history.roles.map(r => <option key={r} value={r}>{matchRoleLabel(r)}</option>)}
                 </select></label>
                 <label>Patch<select name="patch" defaultValue={history.patch}>

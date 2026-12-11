@@ -1,17 +1,14 @@
+import { normalizeTagName } from "./catalog-text";
 import { buildCatalog, shopListed } from "./build-catalog";
 import { championCatalog } from "./riot";
 import { visibleChampionRoomSlugs } from "./rooms";
 
-function normalized(value: string): string {
-  return value.toLowerCase().normalize("NFKD").replace(/[\p{M}\p{P}\s]/gu, "");
-}
-
 function catalogMatches<T extends { id: string | number; name: string }>(entries: T[], term: string, limit: number): T[] {
-  const query = normalized(term);
+  const query = normalizeTagName(term);
   if (!query) return [];
   const matches = entries.map(entry => {
-    const name = normalized(entry.name);
-    const id = normalized(String(entry.id));
+    const name = normalizeTagName(entry.name);
+    const id = normalizeTagName(String(entry.id));
     const priority = name === query || id === query ? 0 : name.startsWith(query) ? 1 : name.includes(query) ? 2 : 3;
     return { entry, priority };
   });

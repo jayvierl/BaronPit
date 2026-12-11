@@ -7,7 +7,7 @@ export async function POST(req: Request) {
   const access = await requireUser(req);
   if (!access.ok) return access.response;
   const { user } = access;
-  const { userId, kind } = (await readObject(req)) as { userId?: number; kind?: string };
+  const { userId, kind } = await readObject(req);
   if (!validId(userId) || typeof kind !== "string") return NextResponse.json({ ok: false, error: "Bad endorsement." }, { status: 400 });
   const result = await endorse(user, userId, kind);
   if (!result.ok) return NextResponse.json({ ok: false, error: result.error }, { status: 400 });

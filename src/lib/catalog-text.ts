@@ -12,3 +12,7 @@ export function catalogText(value: unknown) {
         .trim()
     : "";
 }
+
+export function normalizeTagName(value: string): string {
+  return value.toLowerCase().normalize("NFKD").replace(/[\p{M}\p{P}\s]/gu, "");
+}

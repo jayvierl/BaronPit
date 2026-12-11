@@ -1,14 +1,10 @@
-import { teamBaronFields, type MatchParticipantSummary, type MatchSummary } from "./pure";
+import { isMatchRole } from "./match-roles";
+import { jsonObject } from "./json-object";
+import { measuredCount, teamBaronFields, type MatchParticipantSummary, type MatchSummary } from "./pure";
 import { eligibleForMatchRating, MATCH_DETAILS_VERSION, rateMatch, storedMatchRating, withTeamBadges } from "./match-performance";
 
-const positions = new Set(["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "UTILITY"]);
-
-function object(value: unknown): Record<string, unknown> {
-  return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
-}
-
 function count(value: unknown): number | undefined {
-  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
+  return measuredCount(value) ? value : undefined;
 }
 
 function positive(value: unknown): number | undefined {
@@ -40,7 +36,7 @@ function damageShare(value: unknown): number | undefined {
 function roster(raw: unknown, showPlayer: boolean, hideIdentity: boolean, ratingVersion: MatchSummary["detailsVersion"], win: boolean): MatchParticipantSummary[] | undefined {
   if (!Array.isArray(raw) || raw.length !== 5) return undefined;
   const entries = raw.map(value => {
-    const participant = object(value);
+    const participant = jsonObject(value);
     const row = publicParticipant(participant, false, showPlayer && participant.isPlayer === true, hideIdentity);
     const score = storedMatchRating(participant.performanceRating, ratingVersion);
     if (row && score !== undefined) row.performanceRating = score;
@@ -61,19 +57,19 @@ function spellIds(first: unknown, second: unknown): MatchSummary["spellIds"] {
 }
 
 function runes(raw: unknown): MatchSummary["runes"] {
-  const data = object(raw);
+  const data = jsonObject(raw);
   const keystone = positive(data.keystone), primaryStyle = positive(data.primaryStyle), secondaryStyle = positive(data.secondaryStyle);
   return keystone && primaryStyle && secondaryStyle && primaryStyle !== secondaryStyle
     ? { keystone, primaryStyle, secondaryStyle } : undefined;
 }
 
 function liveRunes(raw: unknown) {
-  const styles = object(raw).styles;
+  const styles = jsonObject(raw).styles;
   if (!Array.isArray(styles)) return undefined;
-  const primary = styles.map(object).find(style => style.description === "primaryStyle");
-  const secondary = styles.map(object).find(style => style.description === "subStyle");
+  const primary = styles.map(jsonObject).find(style => style.description === "primaryStyle");
+  const secondary = styles.map(jsonObject).find(style => style.description === "subStyle");
   const selected = primary?.selections;
-  return runes({ keystone: Array.isArray(selected) ? object(selected[0]).perk : undefined,
+  return runes({ keystone: Array.isArray(selected) ? jsonObject(selected[0]).perk : undefined,
     primaryStyle: primary?.style, secondaryStyle: secondary?.style });
 }
 
@@ -84,9 +80,9 @@ function killParticipation(teamKills: number | undefined, kills: number, assists
 
 /** Project only Match-V5 fields the UI and existing community evidence consume. */
 export function matchFromRiot(raw: unknown, matchId: string, puuid: string, retainPrivateCustom = false): MatchSummary | null {
-  const match = object(raw), info = object(match.info);
-  if (object(match.metadata).matchId !== matchId || !Array.isArray(info.participants) || info.participants.length > 16) return null;
-  const participants = info.participants.map(object);
+  const match = jsonObject(raw), info = jsonObject(match.info);
+  if (jsonObject(match.metadata).matchId !== matchId || !Array.isArray(info.participants) || info.participants.length > 16) return null;
+  const participants = info.participants.map(jsonObject);
   const candidates = participants.filter(player => player.puuid === puuid);
   const me = candidates[0];
   if (candidates.length !== 1 || typeof me.win !== "boolean") return null;
@@ -99,9 +95,9 @@ export function matchFromRiot(raw: unknown, matchId: string, puuid: string, reta
   const teamId = positive(me.teamId);
   const team = teamId ? participants.filter(player => player.teamId === teamId) : [];
   const opponents = teamId === 100 || teamId === 200 ? participants.filter(player => player.teamId === (teamId === 100 ? 200 : 100)) : [];
-  const opposingLane = positions.has(String(me.teamPosition)) ? opponents.filter(player => player.teamPosition === me.teamPosition) : [];
+  const opposingLane = isMatchRole(String(me.teamPosition)) ? opponents.filter(player => player.teamPosition === me.teamPosition) : [];
   const objectives = Array.isArray(info.teams) && teamId
-    ? object(info.teams.map(object).find(side => side.teamId === teamId)?.objectives) : {};
+    ? jsonObject(info.teams.map(jsonObject).find(side => side.teamId === teamId)?.objectives) : {};
   const ratings = rateMatch(participants, queueId, durationSec, info.mapId);
   // Damage comes from the same Match-V5 payload — no extra Riot request.
   const teamDamage = new Map<number, number>();
@@ -133,7 +129,7 @@ export function matchFromRiot(raw: unknown, matchId: string, puuid: string, reta
   const ratedPlayer = teams?.allies.find(p => p.isPlayer);
   const killsPerPlayer = team.map(player => count(player.kills));
   const goldPerPlayer = team.map(player => count(player.goldEarned));
-  const teamKills = count(object(objectives.champion).kills)
+  const teamKills = count(jsonObject(objectives.champion).kills)
     ?? (fullRosters && killsPerPlayer.every(n => n !== undefined) ? killsPerPlayer.reduce((sum, n) => sum + n, 0) : undefined);
   const teamGold = team.length && goldPerPlayer.every(n => n !== undefined)
     ? goldPerPlayer.reduce((sum, n) => sum + n, 0) : undefined;
@@ -142,10 +138,10 @@ export function matchFromRiot(raw: unknown, matchId: string, puuid: string, reta
   return {
     matchId, champion, win: me.win, kills, deaths, assists, cs: laneCs + monsterCs, durationSec, queueId,
     playedAt, startedAt: startedAt && startedAt <= playedAt ? startedAt : undefined,
-    role: positions.has(String(me.teamPosition)) ? String(me.teamPosition) : "",
+    role: isMatchRole(String(me.teamPosition)) ? String(me.teamPosition) : "",
     opponentChampion: opposingLane.length === 1 ? championId(opposingLane[0].championName) : undefined,
     gamePatch: typeof info.gameVersion === "string" ? /^([1-9]\d?\.[1-9]\d?)(?:\.|$)/.exec(info.gameVersion)?.[1] : undefined,
-    items, gold: count(me.goldEarned), teamGold, ...teamBaronFields({ teamBaronKills: object(objectives.baron).kills }),
+    items, gold: count(me.goldEarned), teamGold, ...teamBaronFields({ teamBaronKills: jsonObject(objectives.baron).kills }),
     ...(ownDamage.damage !== undefined ? {
       damage: ownDamage.damage, damageTaken: ownDamage.damageTaken,
       teamDamageShare: ownDamage.damageShare, damageVersion: 1 as const,
@@ -170,7 +166,7 @@ export function readStoredMatches(raw: unknown, limit: number, existing: readonl
   const seen = new Set(existing.map(match => match.matchId));
   const matches: MatchSummary[] = [];
   for (const value of raw.slice(0, limit)) {
-    const m = object(value) as unknown as MatchSummary;
+    const m = jsonObject(value) as unknown as MatchSummary;
     if (typeof m.matchId !== "string" || !m.matchId || seen.has(m.matchId) || !championId(m.champion) || typeof m.win !== "boolean" ||
         [m.kills, m.deaths, m.assists, m.cs, m.durationSec, m.playedAt].some(n => count(n) === undefined)) continue;
     seen.add(m.matchId);
@@ -192,13 +188,13 @@ export function readStoredMatches(raw: unknown, limit: number, existing: readonl
     const teams = allies && opponents && allies.filter(player => player.isPlayer).length === 1 ? { allies, opponents } : undefined;
     const ratedPlayer = teams?.allies.find(p => p.isPlayer);
     const rawHighlights = m.detailsVersion === MATCH_DETAILS_VERSION && ratedPlayer?.performanceRating !== undefined
-      ? object(m.ratingHighlights) : {};
+      ? jsonObject(m.ratingHighlights) : {};
     const strength = typeof rawHighlights.strength === "string" ? rawHighlights.strength.slice(0, 180) : undefined;
     const focus = typeof rawHighlights.focus === "string" ? rawHighlights.focus.slice(0, 180) : undefined;
     const teamKills = count(m.teamKills);
     const items = Array.isArray(m.items) ? m.items.slice(0, 7).map(positive).filter(id => id !== undefined) : [];
     const teammates = Array.isArray(m.teammates) ? m.teammates.slice(0, 15).flatMap(value => {
-      const entry = object(value), champion = championId(entry.champion);
+      const entry = jsonObject(value), champion = championId(entry.champion);
       if (!champion) return [];
       return m.queueId === 0 && !retainPrivateCustom ? [{ champion, name: "" }]
         : [{ champion, name: riotName(entry.name, 32) ?? "", tag: riotName(entry.tag, 16) }];

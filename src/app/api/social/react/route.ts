@@ -7,7 +7,7 @@ export async function POST(req: Request) {
   const access = await requireUser(req);
   if (!access.ok) return access.response;
   const { user } = access;
-  const { kind, targetId, emoji, active } = (await readObject(req)) as { kind?: string; targetId?: number; emoji?: string; active?: boolean };
+  const { kind, targetId, emoji, active } = await readObject(req);
   if ((kind !== "post" && kind !== "comment") || !validId(targetId) || typeof emoji !== "string" || (active !== undefined && typeof active !== "boolean")) {
     return NextResponse.json({ ok: false, error: "Bad reaction." }, { status: 400 });
   }

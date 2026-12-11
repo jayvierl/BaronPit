@@ -56,9 +56,3 @@ export function scheduleRange(start: number, end: number, zone: string) {
   const zoneAt = (instant: number) => format.formatToParts(instant).find(part => part.type === "timeZoneName")?.value;
   return zoneAt(start) !== zoneAt(end) ? `${format.format(start)} – ${format.format(end)}` : format.formatRange(start, end);
 }
-
-export function nextWindowLabel(windows: PlayWindow[], zone: string, since: number): string | null {
-  const next = windows.find(([,end]) => end * SLOT_MS > since);
-  if (!next) return null;
-  return scheduleRange(next[0] * SLOT_MS, next[1] * SLOT_MS, zone);
-}

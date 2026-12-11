@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requestMagicLink } from "@/lib/auth";
-import { authError, emailOrigin, isSameOriginWrite, readObject } from "@/lib/auth-http";
+import { clientIp, authError, emailOrigin, isSameOriginWrite, readObject } from "@/lib/auth-http";
 import { isAgeBand } from "@/lib/account-policy";
 
 export async function POST(req: Request) {
@@ -10,9 +10,7 @@ export async function POST(req: Request) {
   const body = await readObject(req);
   const signup = body.mode === "signup";
   if (typeof body.email !== "string" || (signup && !isAgeBand(body.ageBand))) return authError("Check your email address and eligibility.",400);
-  const ip = process.env.VERCEL
-    ? (req.headers.get("x-vercel-forwarded-for") || req.headers.get("x-real-ip") || "unknown").split(",")[0].trim()
-    : "local";
+  const ip = clientIp(req);
   const result = await requestMagicLink(body.email, base, ip, signup, body.next);
   if (!result.ok) {
     if (result.error === "rate_limited") return authError("Too many requests. Try again in 15 minutes.",429);

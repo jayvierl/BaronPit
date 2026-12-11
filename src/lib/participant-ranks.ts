@@ -1,6 +1,6 @@
 import { queryRows } from "./db";
 import { leagueTier, type LeagueTier } from "./rank";
-import type { MatchParticipantSummary, MatchSummary } from "./pure";
+import { participantKey, type MatchParticipantSummary, type MatchSummary } from "./pure";
 
 /**
  * Scoreboard ranks for every participant of a stored match, resolved ONLY
@@ -26,17 +26,13 @@ export type MatchParticipantRanks = Map<string, ParticipantRank>;
 
 export const OWNER_RANK_KEY = "player";
 
-export function participantRankKey(player: MatchParticipantSummary): string | null {
-  return player.name && player.tag ? `${player.name.toLowerCase()}#${player.tag.toLowerCase()}` : null;
-}
-
 export function rankForParticipant(
   ranks: MatchParticipantRanks | undefined,
   player: MatchParticipantSummary,
 ): ParticipantRank | null {
   if (!ranks) return null;
   if (player.isPlayer) return ranks.get(OWNER_RANK_KEY) ?? null;
-  const key = participantRankKey(player);
+  const key = participantKey(player);
   return key ? ranks.get(key) ?? null : null;
 }
 
@@ -93,7 +89,7 @@ export async function loadParticipantRanks(
     latest = Math.max(latest, match.playedAt);
     for (const player of [...match.teams!.allies, ...match.teams!.opponents]) {
       if (player.isPlayer) continue;
-      const key = participantRankKey(player);
+      const key = participantKey(player);
       if (key) keys.add(key);
     }
   }
@@ -154,7 +150,7 @@ export async function loadParticipantRanks(
     for (const player of [...match.teams!.allies, ...match.teams!.opponents]) {
       if (player.isPlayer) assign(OWNER_RANK_KEY, ownerPuuid);
       else {
-        const key = participantRankKey(player);
+        const key = participantKey(player);
         assign(key, key ? puuidByKey.get(key) : undefined);
       }
     }

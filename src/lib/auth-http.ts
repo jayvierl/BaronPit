@@ -1,3 +1,4 @@
+import { jsonObject } from "./json-object";
 import { NextResponse } from "next/server";
 import { getCurrentUser, isAdmin, isBanned, rateLimit, type User } from "./auth";
 
@@ -74,7 +75,13 @@ export async function requireUser(req: Request, mode: "participate" | "protect" 
   return { ok: true, user };
 }
 
+export function clientIp(req: Request): string {
+  return process.env.VERCEL
+    ? (req.headers.get("x-vercel-forwarded-for") || req.headers.get("x-real-ip") || "unknown").split(",")[0].trim()
+    : "local";
+}
+
 export async function readObject(req: Request): Promise<Record<string, unknown>> {
   const value: unknown = await req.json().catch(() => null);
-  return value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+  return jsonObject(value);
 }
