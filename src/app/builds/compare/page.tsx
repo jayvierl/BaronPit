@@ -47,7 +47,7 @@ export default async function ComparePage({
   if (target) builds.set(target.id, target);
   const guides = champion ? championBuildGuides(champion.id) : [];
   const editorial = guides.filter(guide => guide.items.every(id => shopIds.has(id))).map(guide => ({
-    key: "guide-" + guide.slug, title: guide.title, rationale: guide.when + " " + guide.tradeoff,
+    key: "guide-" + guide.slug, title: guide.title, when: guide.when, rationale: guide.when + " " + guide.tradeoff,
     items: [...guide.items], runes: [], secondaryTree: "", runeNotes: "",
   }));
   const choices = [
@@ -80,16 +80,11 @@ export default async function ComparePage({
     <div>
       <Link href={buildsHref({champion: champion?.id})}>{champion ? champion.name + " builds" : "Builds"}</Link>
       <h1 className="page-title">Compare build paths</h1>
-      <p>
-        Compare shop costs and rune effects. Add a matchup as a note.
-      </p>
       <p className="meta">
-        Shop costs and effects from Riot for patch {publicPatch(catalog.patch) ?? "unavailable"}.
+        Shop costs and rune effects · Riot patch {publicPatch(catalog.patch) ?? "unavailable"}.
         {!current && " Riot’s current shop could not be verified. This comparison uses the last available catalog."}
       </p>
-      {champion && <p>{champion.name} · {editorial.length === guides.length && editorial.length >= 2
-        ? "Compare the two editorial core paths using shop prices below."
-        : "Some editorial paths are unavailable in this shop catalog. Use the item selectors to compare alternatives."}</p>}
+      {champion && editorial.length < 2 && <p>Editorial paths are unavailable for comparison. Choose alternatives in the editors below.</p>}
       {community === null && (
         <p className="notice">
           Community builds are temporarily unavailable. You can still compare shop items.

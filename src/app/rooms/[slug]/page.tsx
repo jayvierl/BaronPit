@@ -70,6 +70,7 @@ export default async function RoomPage({ params, searchParams }: {
   const viewerId = user?.id ?? null;
   const viewerIdentity = publicAvatarIdentity(user);
   const championSection = room.championId ? championRoomSection(search.view, view.key) : null;
+  const overview = championSection === "overview";
   const from = searchReturn ?? (room.championId ? directoryReturn : undefined);
   const destination = championSection ? championRoomHref(room.slug, championSection, from, view.key)
     : withSearchReturn(roomFeedHref(room.slug, view.key), from);
@@ -85,11 +86,18 @@ export default async function RoomPage({ params, searchParams }: {
   const [patch, champions, posts, sample] = await Promise.all([
     currentPatch(), championList(),
     (roomBuilds ? buildFeed(user, { champion: roomBuilds }, 12, guestKey)
-      : readRoomFeed(room.id, viewerId, view, championSection === "overview" ? 4 : undefined, guestKey)).catch(() => null),
-    room.championId && championSection === "overview" ? championRoomPulse(room.championId, viewerId).catch(() => null) : null,
+      : readRoomFeed(room.id, viewerId, view, overview ? 1 : undefined, guestKey)).catch(() => null),
+    room.championId && overview ? championRoomPulse(room.championId, viewerId).catch(() => null) : null,
   ]);
   const champInfo = room.championId ? champions.find(c => c.id === room.championId) : null;
   const roomTitle = champInfo ? `${champInfo.name} Mains` : room.name;
+
+  const composer = <details className={styles.compose} open={search.compose === "1"}>
+    <summary>{overview && posts?.length === 0 ? `Which second item are you building on ${champInfo?.name ?? room.championId} this patch?` : `Post in ${roomTitle}`}<span aria-hidden="true">＋</span></summary>
+    {user
+      ? <Composer key={user.id + ":" + room.id} viewerId={user.id} roomId={room.id} patch={patch} champions={champions.map(c => c.id)} viewerIdentity={viewerIdentity} />
+      : <GuestPostDraft roomId={room.id} destination={composeHref} label={`Post in ${roomTitle}`}/>}
+  </details>;
 
   return (
     <div>
@@ -125,8 +133,6 @@ export default async function RoomPage({ params, searchParams }: {
       </header>
 
       {championSection && <ChampionRoomTabs slug={room.slug} section={championSection} from={from} />}
-      {championSection === "overview" && room.championId &&
-        <ChampionRoomOverview champion={champInfo ?? undefined} championId={room.championId} patch={patch} sample={sample} />}
       {championSection && <div className={styles.feedHeading}>
         <h2>{championSection === "overview" ? "Latest discussions" : championSection === "builds" ? "Community builds" : "Discussions"}</h2>
         {championSection === "overview" && <Link href={allThreads} prefetch={false}>View all discussions</Link>}
@@ -137,24 +143,22 @@ export default async function RoomPage({ params, searchParams }: {
           <BuildsLink id="compose" className="btn small" href={buildsHref({ champion: roomBuilds, compose: true, room: true, from })}>Share a build</BuildsLink>
           <BuildsLink href={buildsHref({ champion: roomBuilds })}>Explore all {champInfo?.name ?? roomBuilds} builds</BuildsLink>
         </div>
-      </> : <details className={styles.compose} open={search.compose === "1"}>
-        <summary>Post in {roomTitle}<span aria-hidden="true">＋</span></summary>
-        {user
-          ? <Composer key={user.id + ":" + room.id} viewerId={user.id} roomId={room.id} patch={patch} champions={champions.map(c => c.id)} viewerIdentity={viewerIdentity} />
-          : <GuestPostDraft roomId={room.id} destination={composeHref} label={`Post in ${roomTitle}`}/>}
-      </details>}
+      </> : !overview && composer}
       {(!championSection || championSection === "discussions") && <nav className={styles.roomTabs} aria-label="Room feed filters">
         {roomFeeds.filter(({ key }) => !championSection || key !== "builds").map(({key, label}) => <Link key={key}
           href={championSection ? championRoomHref(room.slug, "discussions", from, key) : withSearchReturn(roomFeedHref(room.slug, key), from)} scroll={false}
           aria-current={key === view.key ? "page" : undefined}>{label}</Link>)}
       </nav>}
       {posts === null ? <p className="empty" role="status">{roomBuilds ? "Community builds" : "Room posts"} are temporarily unavailable. Refresh to try again.</p> : posts.length === 0
-        ? <WardEmptyState text={roomBuilds ? "No community builds for this champion yet." : view.key === "all" ? "No threads in this room yet." : `No ${view.label.toLowerCase()} in this room yet.`}
+        ? !overview && <WardEmptyState text={roomBuilds ? "No community builds for this champion yet." : view.key === "all" ? "No threads in this room yet." : `No ${view.label.toLowerCase()} in this room yet.`}
             action={roomBuilds ? <BuildsLink href={buildsHref({ champion: roomBuilds, compose: true, room: true, from })}>Share the first build</BuildsLink>
               : view.key === "all" ? <Link href={composeHref} prefetch={false}>Start the first thread</Link>
               : <Link href={allThreads} scroll={false}>See all threads</Link>}/>
         : posts.map(p => <PostCard key={p.id} post={p} patch={patch} signedIn={Boolean(user)} viewerId={viewerId} viewerIdentity={viewerIdentity}
           fromBuild={roomBuilds ? destination : undefined} />)}
+      {overview && composer}
+      {overview && room.championId &&
+        <ChampionRoomOverview champion={champInfo ?? undefined} championId={room.championId} patch={patch} sample={sample} />}
     </div>
   );
 }

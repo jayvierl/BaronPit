@@ -1,3 +1,4 @@
+import { ThreadIcon } from "@/components/thread-icon";
 import Form from "next/form";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -22,6 +23,14 @@ import styles from "./search.module.css";
 export const dynamic = "force-dynamic";
 
 type SearchParams = Record<string, string | string[] | undefined>;
+const shortcuts = [
+  ["/champions", "Champion hubs", "shield"],
+  ["/items", "Browse items", "item"],
+  ["/builds", "Community builds", "builds"],
+  ["/lfg", "Find a duo", "duo"],
+  ["/rooms", "Browse rooms", "reply"],
+  ["/questions", "Matchup Notebook", "notebook"],
+] as const;
 const placeholders = {
   all: "Players, champions, items or posts", league: "Champion or item name", builds: "Champion, build rationale or #tag", people: "Community name", rooms: "Room or champion name",
   posts: "Words or #tags", players: "Player name or GameName#TAG",
@@ -101,12 +110,9 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     </nav>
     {playersOnly && !term && <p className={styles.hint}>For an exact lookup, choose a region and enter Name#Tag.</p>}
     {!term && (scope === "all" || scope === "league" || scope === "builds") && <nav className={styles.places} aria-label="Explore the community">
-      <Link href="/champions">Champion hubs <span aria-hidden="true">→</span></Link>
-      <Link href="/items">Browse items <span aria-hidden="true">→</span></Link>
-      <Link href="/builds">Community builds <span aria-hidden="true">→</span></Link>
-      <Link href="/lfg">Find a duo <span aria-hidden="true">→</span></Link>
-      <Link href="/rooms">Browse rooms <span aria-hidden="true">→</span></Link>
-      <Link href="/questions">Matchup Notebook <span aria-hidden="true">→</span></Link>
+      {shortcuts.map(([href, label, icon]) => <Link key={href} href={href}>
+        <ThreadIcon name={icon}/>{label}<ThreadIcon name="forward"/>
+      </Link>)}
     </nav>}
     {term && !searched && <p role="status" className={styles.hint}>Enter at least two characters.</p>}
     {wantsCatalog && !gameData && <p role="status" className="notice warn">The game catalog is temporarily unavailable.</p>}

@@ -30,11 +30,12 @@ it("keeps champion splashes and actual member and post data", () => {
   expect(banner).not.toContain("<img");
   const css = readFileSync(new URL("./room-artwork.module.css", import.meta.url), "utf8");
   for (const width of [480, 960]) expect(css).toContain(`var(--champion-splash), url("/baron-room-${width}.webp")`);
-  const latest = renderToStaticMarkup(createElement(RoomActivity, { name: "Off-Meta Lab", members: 1, latestPost: { id: 42, createdAt: "2026-11-26T12:00:00Z" } }));
+  const latest = renderToStaticMarkup(createElement(RoomActivity, { slug: "off-meta-lab", name: "Off-Meta Lab", members: 1, latestPost: { id: 42, title: "A different first item", createdAt: "2026-11-26T12:00:00Z" } }));
   expect(latest).toContain("1 member");
+  expect(latest).toContain("A different first item");
   expect(latest).toContain('href="/post/42"');
   expect(latest).toContain('class="sr-only"> in Off-Meta Lab');
-  expect(renderToStaticMarkup(createElement(RoomActivity, { name: "Off-Meta Lab", members: 0 }))).toContain("Be the first to join · No posts yet");
+  expect(renderToStaticMarkup(createElement(RoomActivity, { slug: "off-meta-lab", name: "Off-Meta Lab", members: 0 }))).toContain("What unusual build worked for you this patch?");
 });
 
 it("includes the visible offline abbreviation in the item link's accessible name", () => {

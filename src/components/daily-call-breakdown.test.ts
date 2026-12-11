@@ -105,6 +105,7 @@ describe("Daily Call distinct treatment", () => {
     ]) {
       expect(html).toContain("dailyCallPost");
       expect(html).toContain("callEyebrow");
+      expect(html.match(/>Daily Call</g)).toHaveLength(1);
     }
   });
 

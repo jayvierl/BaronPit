@@ -10,3 +10,6 @@
 .composeHeading h2 { margin: 0; font-size: 1.05rem; overflow-wrap: anywhere; }
 .inlineLink { color: var(--accent-ink); text-decoration: underline; text-underline-offset: .14em; }
 .empty { color: var(--ink-soft); padding-block: 1rem; border-top: 1px solid var(--border); }
+
+.itemIdentity { display: flex; align-items: center; gap: .8rem; }
+.itemIdentity h1, .itemIdentity p { margin: .2rem 0; }

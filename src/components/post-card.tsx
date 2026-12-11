@@ -268,7 +268,7 @@ export function PostCard({
               );
             })}
             {visible && <div className={styles.tally}>
-              {callCutoff ? <span>Daily Call</span> : d.call === true && <span>Make the Call</span>}
+              {!post.dailyCall && d.call === true && <span>Make the Call</span>}
               {pollTotal > 0 ? <details>
                 <summary title="See vote totals">{pollTotal} {pollTotal === 1 ? "vote" : "votes"}</summary>
                 <ul aria-label="Vote totals">

@@ -1,3 +1,4 @@
+import { tagExcerpt } from "./tag-excerpt";
 import { cache } from "react";
 import { APP_NAME } from "./brand";
 import { q, dbAvailable, queryRows } from "./db";
@@ -13,7 +14,7 @@ export interface Room {
   championId: string | null;
   description: string;
   members: number;
-  latestPost?: { id: number; createdAt: string };
+  latestPost?: { id: number; createdAt: string; title?: string };
   host: { id: number; name: string } | null;
 }
 /* ---------------------------------- rooms --------------------------------- */
@@ -119,7 +120,11 @@ function roomFromRow(r: Record<string, unknown>) {
     members: Number(r.members),
     host: r.host_id == null ? null : { id: Number(r.host_id), name: String(r.host_name) },
     joined: r.joined === true,
-    ...(r.latest_post_id != null ? { latestPost: { id: Number(r.latest_post_id), createdAt: String(r.latest_post_at) } } : {}),
+    ...(r.latest_post_id != null ? { latestPost: {
+      id: Number(r.latest_post_id),
+      createdAt: String(r.latest_post_at),
+      ...(r.latest_post_line ? { title: tagExcerpt(String(r.latest_post_line).trim(), 84) } : {}),
+    } } : {}),
     raidUntil: r.raid_until && new Date(String(r.raid_until)).getTime() > Date.now() ? String(r.raid_until) : null,
   };
 }
@@ -134,7 +139,7 @@ async function readRooms(userId: number | undefined, limit: number, slug: string
       AND (NOT $5::boolean OR r.slug=ANY($6::text[]))
     ORDER BY r.kind DESC,r.name,r.id LIMIT $7
   ) SELECT r.*,h.id AS host_id,h.display_name AS host_name,m.members,m.joined
-    ${includeActivity ? ",activity.id AS latest_post_id,activity.created_at AS latest_post_at" : ""}
+    ${includeActivity ? ",activity.id AS latest_post_id,activity.created_at AS latest_post_at,activity.first_line AS latest_post_line" : ""}
     FROM rooms r
     LEFT JOIN wp_users h ON h.id=(($2::jsonb)->>r.slug)::int AND h.age_band='adult' AND h.id NOT IN (SELECT id FROM hidden)
     CROSS JOIN LATERAL (
@@ -143,7 +148,8 @@ async function readRooms(userId: number | undefined, limit: number, slug: string
       FROM wp_room_members m WHERE m.room_id=r.id
     ) m
     ${includeActivity ? `LEFT JOIN LATERAL (
-      SELECT p.id,p.created_at FROM wp_posts p WHERE r.slug=ANY($6::text[]) AND p.room_id=r.id
+      SELECT p.id,p.created_at,${featuredOnly ? "NULL::text" : "split_part(trim(p.body),chr(10),1)"} AS first_line
+      FROM wp_posts p WHERE r.slug=ANY($6::text[]) AND p.room_id=r.id
         AND ${visiblePostForInteraction} ORDER BY p.created_at DESC,p.id DESC LIMIT 1
     ) activity ON TRUE` : ""}
     ORDER BY r.kind DESC,r.name,r.id`, [userId ?? null, JSON.stringify(namedHosts()), slug, nameContains, featuredOnly, featuredSlugs, limit]);

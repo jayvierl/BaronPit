@@ -55,7 +55,9 @@ export function ChampionRoomOverview({ champion, championId, patch, sample }: {
           <div><dt>Appearances</dt><dd>{number.format(sample.games)}</dd></div>
           <div><dt>Wins · losses</dt><dd>{number.format(sample.wins)} · {number.format(sample.games - sample.wins)}</dd></div>
         </dl>
-        <p className="meta">Up to 20 saved games per player from up to 300 of the most recently refreshed profiles. The sample can span public queues and patches. A game can include more than one player appearance.</p>
+        <details className={styles.details}><summary>How this sample is counted</summary>
+          <p className="meta">Up to 20 saved games per player from up to 300 of the most recently refreshed profiles. The sample can span public queues and patches. A game can include more than one player appearance.</p>
+        </details>
         {roleGames > 0 ? <>
           <h3>Observed roles</h3>
           <ul className={styles.roleRows} role="list">

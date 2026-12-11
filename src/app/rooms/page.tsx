@@ -45,7 +45,7 @@ export default async function RoomsPage({searchParams}: {searchParams: Promise<{
               <RoomThumbnail slug={room.slug} asOf={asOf}/>
               <div className={styles.details}>
                 <h3><Link href={`/rooms/${room.slug}`}>{room.name}</Link></h3>
-                <RoomActivity name={room.name} members={room.members} latestPost={room.latestPost}/>
+                <RoomActivity slug={room.slug} name={room.name} members={room.members} latestPost={room.latestPost}/>
                 {room.host && <small className="meta">Hosted by <Link href={`/u/${room.host.id}`}>{room.host.name}</Link></small>}
               </div>
               {user && <JoinButton roomId={room.id} initial={room.joined}/>}

@@ -124,6 +124,11 @@ describe("contextual build sharing", () => {
       expect(html).toMatch(new RegExp('value="guide-' + guide.slug + '" selected=""'));
       expect(html).toContain(guide.title);
     }
+    const summary = html.match(/<section[^>]*aria-label="Gold comparison"[\s\S]*?<\/section>/)?.[0];
+    for (const guide of championBuildGuides("Kayn")) {
+      expect(summary).toContain(guide.when);
+      for (const id of guide.items) expect(summary).toContain(`/img/item/${id}.png`);
+    }
     expect(fixture.builds).toHaveBeenCalledWith(null, {champion: "Kayn"});
   });
   it("serves editorial guides without issuing anonymous community reads when session storage fails", async () => {
@@ -135,7 +140,7 @@ describe("contextual build sharing", () => {
   });
   it("describes comparison data and its optional matchup note accurately", async () => {
     const html = renderToStaticMarkup(await ComparePage({ searchParams: Promise.resolve({ item: "1001" }) }));
-    expect(html).toContain("Compare shop costs and rune effects. Add a matchup as a note.");
+    expect(html).toContain("Shop costs and rune effects · Riot patch");
     expect(html).toContain("Matchup note (optional)");
     expect(html).toContain("Start one path with this item, then add the rest of the build.");
   });

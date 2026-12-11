@@ -25,12 +25,20 @@ export function RoomThumbnail({ slug, asOf }: { slug: string; asOf: Date }) {
   return art ? <Image unoptimized className={styles.thumbnail} width={58} height={42} src={art.thumbnail} alt=""/> : null;
 }
 
-export function RoomActivity({ name, members, latestPost }: Pick<Room, "name" | "members" | "latestPost">) {
+const quietRoomPrompts: Record<string, string> = {
+  "new-players": "What would you ask before your next game?",
+  "off-meta-lab": "What unusual build worked for you this patch?",
+  "patch-meta": "Which patch change affected your build?",
+  general: "What was the turning point in your last game?",
+  "lfg-lobby": "Which role pairs best with yours?",
+};
+
+export function RoomActivity({ slug, name, members, latestPost }: Pick<Room, "slug" | "name" | "members" | "latestPost">) {
   return <small className="meta">
-    {members === 0 ? (latestPost ? "No members yet" : "Be the first to join") : <>{number.format(members)} {members === 1 ? "member" : "members"}</>}{" · "}
+    {members > 0 && <>{number.format(members)} {members === 1 ? "member" : "members"} · </>}
     {latestPost ? <Link href={`/post/${latestPost.id}`} prefetch={false}>
-      Latest post <time dateTime={latestPost.createdAt}>{timeAgo(latestPost.createdAt)}</time>
+      {latestPost.title || "Latest thread"} · <time dateTime={latestPost.createdAt}>{timeAgo(latestPost.createdAt)}</time>
       <span className="sr-only"> in {name}</span>
-    </Link> : "No posts yet"}
+    </Link> : quietRoomPrompts[slug]}
   </small>;
 }

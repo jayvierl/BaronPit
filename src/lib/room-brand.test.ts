@@ -66,15 +66,16 @@ it("only reports member and latest-post activity a viewer may see", async () => 
   await q`INSERT INTO wp_mutes(muter_id,muted_id) VALUES (101,103)`;
   await q`INSERT INTO wp_room_members(room_id,user_id) SELECT ${roomId},id FROM wp_users WHERE id BETWEEN 101 AND 104`;
   await q`INSERT INTO wp_posts(id,author_id,room_id,body,status,created_at,withdrawn_at) VALUES
-    (201,101,${roomId},'Visible','visible','2025-01-01',NULL),
+    (201,101,${roomId},'Visible [[i:1001|Boots]]','visible','2025-01-01',NULL),
     (202,102,${roomId},'Blocked','visible','2025-01-02',NULL),
     (203,103,${roomId},'Muted','visible','2025-01-03',NULL),
     (204,104,${roomId},'Banned','visible','2025-01-04',NULL),
     (205,101,${roomId},'Held','held','2025-01-05',NULL),
     (206,101,${roomId},'Withdrawn','visible','2025-01-06','2025-01-07')`;
   const labRow = (rooms: Awaited<ReturnType<typeof listFeaturedRooms>>) => rooms.find(room => room.slug === "off-meta-lab");
-  expect(labRow(await listFeaturedRooms(101))).toMatchObject({ members: 1, joined: true, latestPost: { id: 201 } });
-  expect(labRow(await listFeaturedRooms())).toMatchObject({ members: 3, latestPost: { id: 203 } });
+  expect(labRow(await listRooms(101))).toMatchObject({ members: 1, joined: true, latestPost: { id: 201, title: "Visible Boots" } });
+  expect(labRow(await listRooms())).toMatchObject({ members: 3, latestPost: { id: 203, title: "Muted" } });
+  expect(labRow(await listFeaturedRooms(101))?.latestPost).not.toHaveProperty("title");
   expect(labRow(await listRooms(101, 10, "Off-Meta"))).not.toHaveProperty("latestPost");
   await q`UPDATE wp_rooms SET safety_status='held' WHERE id=${roomId}`;
   expect(labRow(await listFeaturedRooms(101))).toBeUndefined();

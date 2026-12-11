@@ -128,7 +128,7 @@ async function FeaturedRooms({ roomsRead, asOf, viewerId }: Pick<Props, "roomsRe
           <RoomThumbnail slug={room.slug} asOf={date}/>
           <div className={styles.identity}>
             <Link href={`/rooms/${room.slug}`} className={styles.roomLink} prefetch={false}>{room.name}</Link>
-            <RoomActivity name={room.name} members={room.members} latestPost={room.latestPost}/>
+            <RoomActivity slug={room.slug} name={room.name} members={room.members} latestPost={room.latestPost}/>
             {room.host && <small>Hosted by <Link href={`/u/${room.host.id}`} prefetch={false}>{room.host.name}</Link></small>}
           </div>
           {viewerId !== null && <JoinButton roomId={room.id} initial={room.joined} />}

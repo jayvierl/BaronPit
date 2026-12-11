@@ -89,7 +89,10 @@
    the hero's contour rings in the top corner, and the gold eyebrow above
    the byline. Treatment only — the grid, padding and rhythm of the card
    are the shared .post ones, and no other card type carries these. */
-.post.dailyCallPost {
+.post.dailyCallPost { isolation: isolate; }
+.post.dailyCallPost::before {
+  content: ""; position: absolute; pointer-events: none; z-index: -1;
+  grid-row: 1 / 2; inset: -1.1rem 0 -.35rem;
   background-color: var(--win-tint);
   background-image: radial-gradient(circle at center,
     transparent 0 30px, color-mix(in srgb, var(--accent) 16%, transparent) 30px 31.5px,

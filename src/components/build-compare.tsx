@@ -1,4 +1,6 @@
 "use client";
+import { GameAssetIcon } from "@/components/game-asset-icon";
+import { itemIconUrl } from "@/lib/game-tags";
 import { ItemPreview } from "@/components/item-preview";
 import { publicPatch } from "@/lib/patch-notes";
 import { useId, useState } from "react";
@@ -166,7 +168,7 @@ function PathEditor({
   const candidate = itemOptions.find(({ label }) => label.toLowerCase() === query.trim().toLowerCase())?.item;
   function edit(patch: Partial<BuildPath>) {
     setCustomized(true);
-    change({ ...path, ...patch });
+    change({ ...path, ...patch, when: undefined });
   }
   return (
     <section className={styles.panel} aria-label={label}>
@@ -277,11 +279,42 @@ export function BuildCompare({
   const leftName = left.key.startsWith("guide-") ? left.title.split(" · ")[0] : "Path A";
   const rightName = right.key.startsWith("guide-") ? right.title.split(" · ")[0] : "Path B";
   const distinctNames = leftName !== rightName;
-  const labelA = distinctNames ? leftName : left.title !== right.title ? left.title : "Path A";
-  const labelB = distinctNames ? rightName : left.title !== right.title ? right.title : "Path B";
+  const labelA = distinctNames ? leftName : left.title !== right.title ? left.title.replace(/^.*? · /, "") : "Path A";
+  const labelB = distinctNames ? rightName : left.title !== right.title ? right.title.replace(/^.*? · /, "") : "Path B";
   const difference = pathCost(left.items, catalog) - pathCost(right.items, catalog);
   return (
     <>
+      <section className={styles.totals} aria-label="Gold comparison">
+        {[left, right].map((path, index) => <div key={index}>
+          <h2>{index === 0 ? labelA : labelB}</h2>
+          <strong>{pathCost(path.items, catalog).toLocaleString("en-US")}g</strong>
+          <ol aria-label={`Path ${index === 0 ? "A" : "B"} items in order`}>
+            {path.items.map((id, slot) => {
+              const item = catalog.get(id);
+              return item && <li key={slot}>
+                <GameAssetIcon name={item.name} src={itemIconUrl(shopPatch, id)} size={24}/>
+                {item.name}
+              </li>;
+            })}
+          </ol>
+          {path.items.length === 0 && <small>No items selected</small>}
+          {path.when && <p>{path.when}</p>}
+        </div>)}
+      </section>
+      <p className={styles.summary} role="status">
+        {difference === 0
+          ? "Both paths cost the same."
+          : `${difference > 0 ? labelA : labelB} costs ${Math.abs(difference).toLocaleString("en-US")}g more than ${difference > 0 ? labelB : labelA}.`}
+        {matchup.trim() && ` Matchup note: ${matchup.trim()}.`}
+      </p>
+      {left.items.length > 0 && right.items.length > 0 && (left.items.length !== right.items.length || left.items.some((id, i) => id !== right.items[i])) && <details><summary>Compare item slots</summary><ul className={styles.differences} aria-label="Item changes from the first path to the second">
+        {Array.from({length: Math.max(left.items.length,right.items.length)}, (_, index) => {
+          const a = catalog.get(left.items[index]), b = catalog.get(right.items[index]);
+          if (a?.id === b?.id) return null;
+          return <li key={index}><span className="meta">Slot {index + 1}</span>{" "}
+            {a && b ? <><strong>{b.name}</strong> replaces {a.name}</> : b ? <>Adds {b.name}</> : <>Removes {a?.name}</>}</li>;
+        })}
+      </ul></details>}
       <label className="field">
         Matchup note (optional)
         <input
@@ -291,28 +324,6 @@ export function BuildCompare({
           onChange={(e) => setMatchup(e.target.value)}
         />
       </label>
-      <div className={styles.totals} aria-label="Gold comparison">
-        <div>
-          {labelA} <strong>{pathCost(left.items, catalog).toLocaleString("en-US")}g</strong>
-        </div>
-        <div>
-          {labelB} <strong>{pathCost(right.items, catalog).toLocaleString("en-US")}g</strong>
-        </div>
-      </div>
-      <p className={styles.summary} role="status">
-        {difference === 0
-          ? "Both paths cost the same."
-          : `${difference > 0 ? labelA : labelB} costs ${Math.abs(difference).toLocaleString("en-US")}g more than ${difference > 0 ? labelB : labelA}.`}
-        {matchup.trim() && ` Matchup note: ${matchup.trim()}.`}
-      </p>
-      {left.items.length > 0 && right.items.length > 0 && <ul className={styles.differences} aria-label="Item changes from the first path to the second">
-        {Array.from({length: Math.max(left.items.length,right.items.length)}, (_, index) => {
-          const a = catalog.get(left.items[index]), b = catalog.get(right.items[index]);
-          if (a?.id === b?.id) return null;
-          return <li key={index}><span className="meta">Slot {index + 1}</span>{" "}
-            {a && b ? <><strong>{b.name}</strong> replaces {a.name}</> : b ? <>Adds {b.name}</> : <>Removes {a?.name}</>}</li>;
-        })}
-      </ul>}
       <datalist id={listId}>
         {itemOptions.map(({ item, label }) => (
           <option key={item.id} value={label} />

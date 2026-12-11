@@ -89,3 +89,9 @@
 .differences:empty { display: none; }
 .differences li { margin-block: .25rem; }
 .totals strong, .cost { font-variant-numeric: tabular-nums; }
+
+.totals > div { min-width: 0; overflow-wrap: anywhere; }
+.totals h2 { font-size: 1rem; line-height: 1.3; margin: 0 0 .25rem; }
+.totals ol { list-style: none; padding: 0; margin: .6rem 0; }
+.totals li { display: flex; align-items: center; gap: .4rem; margin: .35rem 0; font-size: .86rem; }
+.totals p, .totals small { font-size: .84rem; color: var(--ink-mid); }

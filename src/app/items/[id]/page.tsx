@@ -53,16 +53,18 @@ export default async function ItemPage({ params, searchParams }: {
         {searchReturn && <Link className={styles.inlineLink} href={searchReturn}>← Back to search</Link>}
         <Link className={styles.inlineLink} href={directoryReturn ?? "/items"}>{searchReturn ? "Browse items" : "← Back to items"}</Link>
       </nav>
-      <h1 className="page-title">{item.name}</h1>
       <section className="card">
-        <GameAssetIcon size={56} name={item.name}
-          src={`https://ddragon.leagueoflegends.com/cdn/${catalog.patch}/img/item/${item.id}.png`}
-        />
-        <p>
-          Total price · <strong>{formatGold(item.gold)} gold</strong> · Patch {publicPatch(catalog.patch) ?? "unavailable"}
-        </p>
+        <header className={styles.itemIdentity}>
+          <GameAssetIcon size={56} name={item.name}
+            src={`https://ddragon.leagueoflegends.com/cdn/${catalog.patch}/img/item/${item.id}.png`}/>
+          <div>
+            <h1 className="page-title">{item.name}</h1>
+            <p className="meta">Total price · <strong>{formatGold(item.gold)} gold</strong> · Patch {publicPatch(catalog.patch) ?? "unavailable"}</p>
+          </div>
+        </header>
         <p style={{ whiteSpace: "pre-line" }}>
-          {item.effect || "Riot lists no effect text for this item on this patch."}
+          {item.statsLength ? <><strong>{item.effect.slice(0, item.statsLength)}</strong>{item.effect.slice(item.statsLength)}</>
+            : item.effect || "Riot lists no effect text for this item on this patch."}
         </p>
         {recipe && <details><summary>Item recipe</summary>
           <ul aria-label="Components">{ingredients.map((part, index) => part && <li key={index}>
@@ -74,8 +76,8 @@ export default async function ItemPage({ params, searchParams }: {
         {!shopListed(item) && <p className="meta">Outside the standard Summoner’s Rift shop.</p>}
       </section>
       <div className={styles.links}>
-        {item.shop && <BuildsLink className="btn" href={buildsHref({ item: item.id, compose: true, from: itemOrigin })}>Share a build with {item.name}</BuildsLink>}
-        <BuildsLink className="btn secondary" href={buildsHref({ item: item.id, from: itemOrigin })}>See builds with this item</BuildsLink>
+        <BuildsLink className="btn" href={buildsHref({ item: item.id, from: itemOrigin })}>See builds with this item</BuildsLink>
+        {item.shop && <BuildsLink className="btn secondary" href={buildsHref({ item: item.id, compose: true, from: itemOrigin })}>Share a build with {item.name}</BuildsLink>}
         {item.shop && <BuildsLink className={styles.inlineLink} href={`/builds/compare?item=${item.id}`}>Compare this item in a build</BuildsLink>}
       </div>
     </div>

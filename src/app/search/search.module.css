@@ -8,8 +8,9 @@
 .submit { background: transparent; color: var(--ink-mid); border: 0; border-radius: 10px; width: 44px; min-height: 44px; display: grid; place-items: center; }
 .submit:hover { color: var(--ink); }
 .places { display: grid; }
-.places a { display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding: .65rem .2rem; border-bottom: 1px solid var(--border); color: var(--ink); font-weight: 600; }
-.places a span { color: var(--ink-soft); }
+.places a { display: flex; align-items: center; gap: .65rem; min-height: 48px; padding: .65rem .2rem; border-bottom: 1px solid var(--border); color: var(--ink); font-weight: 600; }
+.places svg { color: var(--ink-mid); flex: none; }
+.places svg:last-child { margin-inline-start: auto; width: 15px; }
 .lookup { margin-block: 1rem; }
 .lookup summary { min-height: 44px; padding-block: .7rem; cursor: pointer; color: var(--ink); font-weight: 600; }
 .form select { max-width: 8.3rem; min-width: 0; min-height: 44px; border: 0; border-radius: .5rem; background: var(--field); color: var(--ink); font-size: .84rem; }
@@ -29,3 +30,13 @@
 .kind { font-size: .8rem; color: var(--ink-mid); }
 
 .identity mark { background: transparent; color: var(--accent-ink); font-weight: 750; }
+
+/* The local backgrounds cover each edge shadow when that end is in view. */
+.scopes {
+  scrollbar-width: thin;
+  background:
+    linear-gradient(to right, var(--bg) 70%, transparent) left center / 1.6rem 100% no-repeat local,
+    linear-gradient(to left, var(--bg) 70%, transparent) right center / 1.6rem 100% no-repeat local,
+    linear-gradient(to right, var(--border), transparent) left center / .65rem 100% no-repeat scroll,
+    linear-gradient(to left, var(--border), transparent) right center / .65rem 100% no-repeat scroll;
+}
