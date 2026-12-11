@@ -7,6 +7,7 @@ export interface BuildPath {
   key: string;
   title: string;
   rationale: string;
+  when?: string;
   items: number[];
   runes: number[];
   runeNotes: string;

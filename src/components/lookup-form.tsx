@@ -89,7 +89,7 @@ export function LookupForm({
         {lookingUp ? "Looking up…" : homepage ? "Search" : "Look up"}
       </button>
       {homepage
-        ? <label><input type="checkbox" name="review" value="1" checked={review} onChange={event => setReview(event.target.checked)} /> Open latest ranked match</label>
+        ? <details className="lookup-options"><summary>Lookup options</summary><label><input type="checkbox" name="review" value="1" checked={review} onChange={event => setReview(event.target.checked)} /> Open latest ranked match</label></details>
         : <small className="meta">A name alone finds players already on Baron Pit. A first-time lookup needs the #tag.</small>}
       <ActionFeedback error={error} />
     </form>

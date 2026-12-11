@@ -45,6 +45,8 @@ it.each([false, true])("renders an editable private guest draft without a native
   }));
   const textbox = html.match(/<(?:input|textarea)\b[^>]*aria-label="Your reply"[^>]*>/)?.[0];
   expect(textbox).toBeTruthy();
+  expect(html).not.toContain("No replies yet.");
+  if (!decisionQuestion) expect(textbox).toContain("Write the first reply…");
   expect(textbox).not.toMatch(/\s(?:disabled|name|value)=/);
   expect(html).toMatch(/<button[^>]*type="submit"[^>]*disabled="">Sign in to reply<\/button>/);
   expect(html).toContain("Copy your reply before signing in.");

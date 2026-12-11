@@ -14,5 +14,5 @@ export function LocalTime({ iso, format }: {
   const at = new Date(iso);
   if (!Number.isFinite(at.valueOf())) return null;
   const label = new Intl.DateTimeFormat("en-US", { ...format, timeZone: zone, timeZoneName: "short" }).format(at);
-  return <time dateTime={at.toISOString()} suppressHydrationWarning>{label}</time>;
+  return <time title={at.toUTCString()} dateTime={at.toISOString()} suppressHydrationWarning>{label}</time>;
 }

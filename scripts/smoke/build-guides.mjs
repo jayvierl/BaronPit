@@ -8,10 +8,15 @@ function dailyDestination(html, page) {
   const section = html.match(/<section\b[^>]*aria-label="Build of the day"[^>]*>([\s\S]*?)<\/section>/)?.[1];
   assert.ok(section, `${page} renders the daily-build section`);
   assert.equal([...section.matchAll(new RegExp(guideLink, "g"))].length, 1, "One link opens the featured guide");
-  assert.match(section, /<summary>When to use this build<\/summary>/);
+  assert.match(section, /aria-label="Featured item order"/);
   const href = section.match(guideLink)?.[1];
   assert.ok(href, `${page} links to the daily build's champion and stable guide anchor`);
-  return new URL(href, "https://baronpit.example");
+  const guide = new URL(href, "https://baronpit.example");
+  const compare = new URL("/builds/compare", guide);
+  compare.searchParams.set("champ", guide.searchParams.get("champ"));
+  compare.searchParams.set("guide", guide.hash.slice("#guide-".length));
+  assert.ok(section.includes(compare.pathname + compare.search.replaceAll("&", "&amp;")), "Comparison opens the same champion and guide as Full guide");
+  return guide;
 }
 
 export async function checkBuildGuides(journey) {

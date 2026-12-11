@@ -10,3 +10,13 @@
 
 .grid li > span { display: flex; align-items: center; }
 .grid li > span > a { flex: 1; }
+
+.identity { flex: 1; min-width: 0; }
+.price { margin-inline-start: auto; white-space: nowrap; font-size: .81rem; font-variant-numeric: tabular-nums; color: var(--ink-mid); }
+.scope { cursor: pointer; text-decoration: underline; text-underline-offset: .18em; }
+.recipe { list-style: none; padding: 0; display: grid; margin-block: .75rem; }
+.recipe li, .total { display: flex; gap: .65rem; align-items: center; padding-block: .4rem; }
+.recipe li a { display: inline-flex; gap: .65rem; align-items: center; }
+.total { border-top: 1px solid var(--border); font-weight: 650; }
+.effect { white-space: pre-line; line-height: 1.55; }
+.effect h2 { font-size: 1rem; }

@@ -56,7 +56,7 @@ export function RoomDirectory({ rooms, patch, signedIn, initialQuery, initialLim
         </div>
       ))}
       {matches.length > limit && <Link className={styles.browse} href={directoryPath(query, limit + pageSize)} prefetch={false} scroll={false}>
-        {limit ? "Show more rooms" : "Browse all rooms"}
+        {limit ? "Show more rooms" : "Browse all rooms"} <span aria-hidden="true">⌄</span>
       </Link>}
     </div>
   );

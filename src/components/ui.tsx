@@ -7,14 +7,14 @@ import { GameTagChip } from "./game-tag";
 import { WardMascot } from "./ward-mascot";
 
 type AvatarProps = {
-  name: string; hue: number; size?: number; imageUrl?: string; avatar?: AvatarRef; mascot?: boolean;
+  name: string; hue: number; size?: number; imageUrl?: string; avatar?: AvatarRef; mascot?: boolean; emblem?: boolean;
 };
 
 function avatarInitials(name: string) {
   return name.trim().split(/\s+/, 2).map(word => Array.from(word)[0]).join("").toUpperCase() || "?";
 }
 
-export function Avatar({ name, hue, size = 40, imageUrl, avatar, mascot = false }: AvatarProps) {
+export function Avatar({ name, hue, size = 40, imageUrl, avatar, mascot = false, emblem = false }: AvatarProps) {
   const ref = publicAvatar(avatar);
   const url = avatarImageUrl(ref) ?? (imageUrl && isOfficialRiotIcon(imageUrl) ? imageUrl : undefined);
   const officialIcon = url && isOfficialRiotIcon(url) ? url : undefined;
@@ -27,7 +27,7 @@ export function Avatar({ name, hue, size = 40, imageUrl, avatar, mascot = false 
       aria-hidden
     >
       {avatarInitials(name)}
-      {mascot ? <WardMascot compact size={size}/> : <>
+      {emblem ? <Image src="/baron-emblem.png" alt="" width={size} height={size}/> : mascot ? <WardMascot compact size={size}/> : <>
         {officialIcon && <Image src={officialIcon} alt="" width={size} height={size}
           loading={imageUrl ? "eager" : "lazy"} fetchPriority={imageUrl ? "high" : undefined} />}
         {art && <span className="avatar-art" style={art} />}

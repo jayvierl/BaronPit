@@ -101,19 +101,16 @@ export default async function LfgPage({ searchParams }: { searchParams: Promise<
       <header className="duo-intro">
         <div>
           <h1 className="page-title">Find a duo</h1>
-          <p>Find a lane partner for the hours you actually play.</p>
+          {state.status === "paused" ? <details className="duo-availability">
+            <summary>Verified duo matching is coming</summary>
+            <p>Listings open after Riot account verification and safety coverage are ready. You can save your private preferences now.</p>
+            <Link href="#duo-plan">Set duo preferences</Link>
+          </details> : <p>Find a lane partner for the hours you actually play.</p>}
           {viewer && <Link className="meta" href="/playbook?tab=duos" prefetch={false}>Your Duo shortlist</Link>}
         </div>
         <Image unoptimized src="/baron-duo.webp" width={112} height={84} alt="" />
       </header>
-      <p className="meta">Waiting in queue? <Link href="/lfg?game=signal-sweep" prefetch={false}>Play Signal Sweep with your duo</Link> · <Link href="/lfg?game=arcade" prefetch={false}>Browse all queue games →</Link></p>
-      {state.status === "paused" && (
-        <aside className="duo-status">
-          <h2>Verified duo matching is coming</h2>
-          <p>Listings open after Riot account verification and safety coverage are ready. You can save your private preferences now.</p>
-          <Link href="#duo-plan">Set duo preferences</Link>
-        </aside>
-      )}
+      <p className="meta"><strong>Queue games</strong> · <Link href="/lfg?game=signal-sweep" prefetch={false}>Play Signal Sweep with your duo</Link> · <Link href="/lfg?game=arcade" prefetch={false}>Browse all queue games →</Link></p>
       {state.status === "guest" && (
         <p><Link href={signInHref(boardHref)} className="btn">Sign in to find a duo</Link></p>
       )}

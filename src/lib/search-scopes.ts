@@ -2,12 +2,12 @@ import { isPlatform, type PlatformId } from "./platforms";
 
 export const searchScopes = [
   { id: "all", label: "All" },
+  { id: "players", label: "Player stats" },
   { id: "league", label: "Game data" },
   { id: "builds", label: "Builds" },
   { id: "people", label: "People" },
   { id: "rooms", label: "Rooms" },
   { id: "posts", label: "Posts" },
-  { id: "players", label: "Player stats" },
 ] as const;
 
 export type SearchScope = (typeof searchScopes)[number]["id"];

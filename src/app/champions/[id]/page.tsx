@@ -1,3 +1,4 @@
+import styles from "./champion.module.css";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -86,33 +87,24 @@ export default async function ChampionPage({ params }: { params: Promise<{ id: s
   return <article>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }} />
     <Link href="/champions">← Champions</Link>
-    <header className="card">
+    <header className={styles.identity}>
       <ChampionPortrait id={champ.id} patch={catalog.patch} size={56}/>
-      <h1 className="page-title">{champ.name}</h1>
+      <div><h1 className="page-title">{champ.name}</h1>
       <p>{champ.title} · {champ.tags.join(" · ")}</p>
       <small className="meta">Riot Data Dragon · Patch {publicPatch(catalog.patch) ?? catalog.patch}</small>
       {rooms.length > 0 && <p><Link href={`/rooms/${rooms[0]}`} prefetch={false}>Visit the {champ.name} room</Link></p>}
+      </div>
     </header>
-    <ChampionGuideLinks id={champ.id} name={champ.name}/>
-    <section className="card">
-      <h2>About {champ.name}</h2>
-      {details?.blurb && <p>{details.blurb}</p>}
-      <p>
-        {champ.name} is a {champ.tags.join(" / ")} champion in League of Legends. Below is the full ability kit
-        for patch {publicPatch(catalog.patch) ?? catalog.patch}. You can also browse{" "}
-        <Link href={buildsHref({ champion: champ.id })}>community builds for {champ.name}</Link>
-        {rooms.length > 0 && <>, talk with other {champ.name} players in{" "}
-          <Link href={`/rooms/${rooms[0]}`} prefetch={false}>the {champ.name} room</Link></>}
-        , or <Link href="/player" prefetch={false}>look up a player&apos;s stats</Link> to see how they perform on {champ.name}.
-      </p>
-    </section>
-    <section className="card">
+    <section className={styles.kit}>
       <h2>Abilities</h2>
       {kit ? <dl>{kit.map(skill => <div key={skill.key}>
-        <dt><strong>{skill.key} · {skill.name}</strong></dt>
-        <dd style={{ margin: ".25rem 0 1rem" }}>{skill.description}</dd>
+        <dt><span className={styles.keycap}>{skill.key}</span> {skill.name}</dt>
+        <dd>{skill.description}</dd>
       </div>)}</dl> : <p className="meta">Ability details are temporarily unavailable for this patch.</p>}
     </section>
+    <ChampionGuideLinks id={champ.id} name={champ.name}/>
+    {details?.blurb && <details className={styles.lore}><summary>About {champ.name}</summary><p>{details.blurb}</p></details>}
+    <Link className={styles.player} href="/player" prefetch={false}>Look up a player</Link>
     <Link className="btn secondary" href={buildsHref({ champion: champ.id })}>See builds for {champ.name}</Link>
   </article>;
 }

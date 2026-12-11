@@ -17,10 +17,10 @@ function path(slug: string, title: string, items: readonly number[], when: strin
 // the bundled Riot catalog. The page resolves names and availability separately.
 const guides = {
   asheTeamfight: path("ashe-front-to-back", "Ashe · Front-to-back fights", [3032, 3085],
-    "Use this as bot carry when your team can screen for you and enemies regularly fight close together.",
+    "When allies can protect you and enemies fight close together.",
     "Yun Tal needs attacks to stack. Runaan’s pays off when enemies group, and the core leaves little room for early resistance."),
   asheDefense: path("ashe-magic-pressure", "Ashe · Kite magic-heavy threats", [3153, 3091],
-    "Take this when a high-health frontliner blocks your attacks and magic damage or crowd control that tenacity can shorten keeps cutting your attack window short.",
+    "When a durable frontline and magic damage or reducible crowd control cut your attack window short.",
     "You give up early critical-strike scaling and Runaan’s spread damage to stay active longer against a single target."),
   kaynRhaast: path("kayn-rhaast", "Rhaast · Fight through the frontline", [3071, 3161],
     "Choose Rhaast when your team needs someone to fight in melee against durable enemies you can hit repeatedly.",

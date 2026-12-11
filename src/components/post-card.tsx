@@ -158,7 +158,7 @@ export function PostCard({
     <article data-feed-post={post.id} className={`thread-post ${styles.post}${threadPage ? ` ${styles.detailPost}` : ""}${post.dailyCall ? ` ${styles.dailyCallPost}` : ""}`} aria-label={`Post by ${post.authorName}`}>
       <div className="thread-rail">
         <AvatarProfileLink userId={post.authorId} className={styles.avatarLink}
-          name={post.authorName} hue={post.authorHue} avatar={post.authorAvatar} size={44} mascot={post.dailyCallPayoffFor != null} />
+          name={post.authorName} hue={post.authorHue} avatar={post.authorAvatar} size={44} emblem={post.systemPublisher && post.dailyCallPayoffFor == null} mascot={post.dailyCallPayoffFor != null} />
         {showComments && <span className="line" aria-hidden="true" />}
       </div>
       <div className="thread-main">
@@ -259,8 +259,8 @@ export function PostCard({
               if (!visible) return <p key={i} className="meta">{opt}</p>;
               const outcome = <>
                 {showPercentages && <span className={styles.pollFill} style={{ width: `${pct}%` }} aria-hidden="true" />}
-                <span>{opt}{myVote === i && <span aria-hidden="true"> ✓</span>}</span>
-                {showPercentages && <span className={styles.percent}>{pct}% ({n} of {pollTotal} {pollTotal === 1 ? "vote" : "votes"})</span>}
+                <span>{opt}{myVote === i && <><span aria-hidden="true"> ✓</span>{callClosed && <span className="sr-only"> · Your vote</span>}</>}</span>
+                {showPercentages && <span className={styles.percent}>{pct}%<span className="sr-only"> ({n} of {pollTotal} {pollTotal === 1 ? "vote" : "votes"})</span></span>}
               </>;
               return callClosed ? <div key={i} className="poll-option">{outcome}</div> : (
                 <button key={i} type="button" disabled={action.busy} aria-pressed={myVote === i}
@@ -268,7 +268,7 @@ export function PostCard({
               );
             })}
             {visible && <div className={styles.tally}>
-              {callCutoff ? <span>Daily Call</span> : d.call === true && <span>Make the Call</span>}
+              {!post.dailyCall && d.call === true && <span>Make the Call</span>}
               {pollTotal > 0 ? <details>
                 <summary title="See vote totals">{pollTotal} {pollTotal === 1 ? "vote" : "votes"}</summary>
                 <ul aria-label="Vote totals">
@@ -280,7 +280,7 @@ export function PostCard({
               </details> : <span>{dailyCallVoteNote(callClosed, pollTotal)}</span>}
               {callCutoff && <span>{callClosed
                 ? post.dailyCall?.finalized ? "Final tally" : "Voting closed. Tally pending."
-                : <>Vote until <LocalTime iso={callCutoff} format={{ hour: "numeric", minute: "2-digit" }} /></>}</span>}
+                : <>Vote until <LocalTime iso={callCutoff} format={{month: "short", day: "numeric", hour: "numeric", minute: "2-digit"}} /></>}</span>}
               {!signedIn && myVote !== null && !callClosed && (
                 <span>Counted as a guest vote. <Link href={signInHref(threadHref)}>Sign in</Link> on this
                   browser and vote to replace it — it still counts just once.</span>

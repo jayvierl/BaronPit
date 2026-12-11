@@ -226,7 +226,7 @@ describe("bounded player and community data queries", () => {
     expect(publicFeed).toHaveLength(2);
     expect(publicFeed.map(post => post.body)).toContain("What should I buy?");
     expect(publicFeed.filter(post => post.data.briefing)).toHaveLength(1);
-    expect(publicFeed[0]).toMatchObject({roomSlug:"patch-meta",data:{notesUrl:article}});
+    expect(publicFeed[0]).toMatchObject({systemPublisher:true,roomSlug:"patch-meta",data:{notesUrl:article}});
     expect(publicFeed[0].id).not.toBe(Number(dupe.id));
     const champ = (await getRoom("champ-ashe"))!;
     const [local] = await readPosts(null,{roomId:champ.id},10);
@@ -236,7 +236,9 @@ describe("bounded player and community data queries", () => {
     expect((await readPosts(null,{postId:local.id},1))[0].commentCount).toBe(1);
     const [fake] = await q`INSERT INTO wp_posts(author_id,kind,room_id,body,data)
       VALUES (1,'text',${champ.id},'My discussion','{"briefing":true,"patch":"16.23.1"}') RETURNING id`;
-    expect((await readPosts(null,{},10)).find(post => post.id===Number(fake.id))).toMatchObject({body:"My discussion",data:{}});
+    const memberPost = (await readPosts(null,{},10)).find(post => post.id === Number(fake.id));
+    expect(memberPost).toMatchObject({body:"My discussion",data:{}});
+    expect(memberPost?.systemPublisher).toBeUndefined();
     expect(await runPatchWatch()).toMatchObject({ changed: false, briefings: 0 });
     expect((await q`SELECT body,data FROM wp_posts WHERE id=${local.id}`)[0]).toMatchObject({body:article,data:{notesUrl:article}});
   });

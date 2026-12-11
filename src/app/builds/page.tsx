@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ChampionGuideLinks, ChampionGuides, DailyBuild } from "@/components/editorial-builds";
+import { ThreadIcon } from "@/components/thread-icon";
 import { BuildsLink } from "@/components/builds-link";
 import { Composer } from "@/components/composer";
 import { GuestPostDraft } from "@/components/guest-draft";
@@ -98,14 +99,15 @@ export default async function BuildsPage({ searchParams }: { searchParams: Promi
         {!composing && !itemHref && browseReturn && <Link className={styles.inlineLink} href={browseReturn} prefetch={false}>
           {readSearchReturn(browseReturn) ? "← Back to search" : readItemDirectoryReturn(browseReturn) ? "← Back to items" : "← Back to champions"}
         </Link>}
-        <h1 className="page-title">{champion ? `${champion.name} builds` : item ? `Builds with ${item.name}` : "Builds"}</h1>
+        <div className={styles.composeHeading}>
+          <h1 className="page-title">{champion ? `${champion.name} builds` : item ? `Builds with ${item.name}` : "Builds"}</h1>
+          {!composing && <Link className={styles.inlineLink} href="/playbook?tab=builds"><ThreadIcon name="save"/> My saved builds</Link>}
+        </div>
         {showGuides && champion ? <ChampionGuideLinks id={champion.id} name={champion.name}/> :
           <p className="meta">Browse core items, matchup choices and builds shared by players.</p>}
       </header>
       {editorial}
       <nav className={styles.links} aria-label="Build tools">
-        {!composing && <Link className={styles.inlineLink} href="/playbook?tab=builds">My saved builds</Link>}
-        {!composing && <BuildsLink className={styles.inlineLink} href={destination}>{shareLabel}</BuildsLink>}
         <BuildsLink className={styles.inlineLink} href={compareHref}>Compare build paths</BuildsLink>
       </nav>
       {composing && <section className={styles.compose} aria-labelledby="build-composer-title">
@@ -134,6 +136,10 @@ export default async function BuildsPage({ searchParams }: { searchParams: Promi
           </>}
       </section>}
       {itemId && !item && !composing && <p role="status" className="meta">The selected item is unavailable in the catalog.</p>}
+      <div className={styles.composeHeading}>
+        <h2>Community builds</h2>
+        {!composing && builds?.length !== 0 && <BuildsLink className={styles.inlineLink} href={destination}>{shareLabel}</BuildsLink>}
+      </div>
       <form method="get" className={styles.filters} key={collectionHref}>
         {browseReturn && <input type="hidden" name="from" value={browseReturn}/>}
         {itemId && <input type="hidden" name="item" value={itemId}/>}
@@ -143,15 +149,13 @@ export default async function BuildsPage({ searchParams }: { searchParams: Promi
         <button type="submit" className="btn small">Filter</button>
         {(filteredChampion || offMeta || itemId) && <Link href={buildsHref({ from: browseReturn })} className="btn small secondary">Clear</Link>}
       </form>
-      {showGuides && <h2>Community builds</h2>}
       {builds === null ? <p className="notice warn" role="status">Community builds are temporarily unavailable. Try again shortly.</p> : builds.length === 0
         ? <div className={styles.empty}>
             <p>{firstGuide ? `Tried a different second item for ${firstGuide.title}?` : filteredChampion || offMeta || itemId || roomRequested
               ? "No builds match those filters yet."
-              : "No builds shared yet. Share the first one, or compare build paths to plan yours."}</p>
+              : "No builds shared yet."}</p>
             <div className={styles.links}>
               {firstGuide ? <BuildsLink className="btn" href={buildsHref({...viewOptions,compose:true,swap:firstGuide.slug})}>Discuss a swap</BuildsLink> : !swapRequested && <BuildsLink className="btn" href={destination}>{shareLabel}</BuildsLink>}
-              <BuildsLink className={styles.inlineLink} href={compareHref}>Compare build paths</BuildsLink>
               {(filteredChampion || offMeta || itemId || roomRequested) && <Link href={buildsHref({ from: browseReturn })} className="btn secondary">Clear filters</Link>}
             </div>
           </div>

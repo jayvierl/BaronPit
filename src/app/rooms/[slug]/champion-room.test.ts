@@ -52,7 +52,9 @@ it("shows real sample counts, classes, observed roles and a bounded discussion p
   expect(html).toContain('href="/player?platform=na1&amp;riotId=Fixture+Player%23NA1&amp;champion=Ashe#match-history"');
   expect(html).toMatch(/aria-current="page"[^>]*>Overview<\/a>/);
   expect(html).not.toContain("Sample win rate");
-  expect(reads.feed).toHaveBeenCalledWith(41, null, expect.objectContaining({ key:"all" }), 4, null);
+  expect(html.indexOf("Which second item are you building on Ashe")).toBeLessThan(html.indexOf("Recent match sample"));
+  expect(html).toContain("How this sample is counted");
+  expect(reads.feed).toHaveBeenCalledWith(41, null, expect.objectContaining({ key:"all" }), 1, null);
   expect(reads.sample).toHaveBeenCalledOnce();
 });
 

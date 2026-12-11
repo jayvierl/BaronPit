@@ -80,13 +80,13 @@ export default async function Questions({ searchParams }: { searchParams: Promis
       </header>
       <nav className={styles.tabs} aria-label="Question lists">
         <Link href={href("unanswered")} aria-current={mode === "unanswered" ? "page" : undefined}>
-          Awaiting a helpful answer
+          Awaiting answer
         </Link>
         <Link href={href("answered")} aria-current={mode === "answered" ? "page" : undefined}>
-          Answered matchups
+          Answered
         </Link>
         <Link href="/questions?mode=mine" aria-current={mode === "mine" ? "page" : undefined}>
-          Questions I can help with
+          I can help
         </Link>
       </nav>
       {mode === "mine" &&
@@ -100,54 +100,67 @@ export default async function Questions({ searchParams }: { searchParams: Promis
           </p>
         ))}
       {mode !== "mine" && (
-        <form className={styles.form} action="/questions" method="get">
-          <input type="hidden" name="mode" value={mode} />
-          <div className={styles.filters}>
-            {(["champion", "opponent"] as const).map((key) => (
-              <label key={key}>
-                {key === "champion" ? "Champion" : "Opponent"}
-                <select name={key} defaultValue={filters[key] ?? ""}>
-                  <option value="">Any champion</option>
-                  {catalog.map((c) => (
-                    <option value={c.id} key={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ))}
-            <label>
-              Role
-              <select name="role" defaultValue={filters.role ?? ""}>
-                <option value="">All roles</option>
-                {decisionRoles.map((r) => (
-                  <option key={r}>{r}</option>
+        <>
+          {query.size > 0 && <nav className={styles.applied} aria-label="Active filters">
+            {Array.from(query, ([key, label]) => {
+              const remaining = new URLSearchParams(query);
+              remaining.delete(key);
+              remaining.set("mode", mode);
+              return <Link key={key} href={"/questions?" + remaining}
+                aria-label={`Remove ${key} filter ${label}`}>{key === "q" ? "Search" : key} · {label} <span aria-hidden="true">×</span></Link>;
+            })}
+          </nav>}
+          <details className={styles.refine}><summary>Filters{query.size > 0 && ` (${query.size})`}</summary>
+            <form key={mode + "?" + query} className={styles.form} action="/questions" method="get">
+              <input type="hidden" name="mode" value={mode} />
+              <div className={styles.filters}>
+                {(["champion", "opponent"] as const).map((key) => (
+                  <label key={key}>
+                    <span id={`filter-${key}-label`}>{key === "champion" ? "Champion" : "Opponent"}</span>
+                    <select aria-labelledby={`filter-${key}-label`} name={key} defaultValue={filters[key] ?? ""}>
+                      <option value="">Any champion</option>
+                      {catalog.map((c) => (
+                        <option value={c.id} key={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                 ))}
-              </select>
-            </label>
-            <label>
-              Topic
-              <select name="topic" defaultValue={filters.topic ?? ""}>
-                <option value="">All topics</option>
-                {decisionTopics.map((topic) => <option key={topic}>{topic}</option>)}
-              </select>
-            </label>
-            <label>
-              Patch at posting
-              <input name="patch" defaultValue={filters.patch} placeholder="e.g. 26.23" maxLength={12} />
-            </label>
-          </div>
-          <label>
-            Question or answer contains
-            <input type="search" name="q" defaultValue={filters.q} maxLength={120} />
-          </label>
-          <div className={styles.controls}>
-            <button type="submit" className="btn small">
-              Apply filters
-            </button>
-            {query.size > 0 && <Link href={"/questions?mode=" + mode}>Clear filters</Link>}
-          </div>
-        </form>
+                <label>
+                  <span id="filter-role-label">Role</span>
+                  <select aria-labelledby="filter-role-label" name="role" defaultValue={filters.role ?? ""}>
+                    <option value="">All roles</option>
+                    {decisionRoles.map((r) => (
+                      <option key={r}>{r}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Topic
+                  <select name="topic" defaultValue={filters.topic ?? ""}>
+                    <option value="">All topics</option>
+                    {decisionTopics.map((topic) => <option key={topic}>{topic}</option>)}
+                  </select>
+                </label>
+                <label>
+                  Patch at posting
+                  <input name="patch" defaultValue={filters.patch} placeholder="e.g. 26.23" maxLength={12} />
+                </label>
+              </div>
+              <label>
+                Question or answer contains
+                <input type="search" name="q" defaultValue={filters.q} maxLength={120} />
+              </label>
+              <div className={styles.controls}>
+                <button type="submit" className="btn small">
+                  Apply filters
+                </button>
+                {query.size > 0 && <Link href={"/questions?mode=" + mode}>Clear filters</Link>}
+              </div>
+            </form>
+          </details>
+        </>
       )}
       {mode === "mine" && !saved ? null : rows === null ? (
         <p role="status">Community questions are temporarily unavailable.</p>
