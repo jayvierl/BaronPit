@@ -83,6 +83,19 @@ export async function verifyPlayerSuggestions(browser, origin) {
     const phone = await mobile.newPage();
     await phone.emulateMedia({ colorScheme: "dark" });
     await load(phone, origin, "/search");
+    const categories = phone.getByRole("navigation", { name: "Search categories" });
+    const links = categories.getByRole("link");
+    assert.equal(await links.count(), 7);
+    assert.ok(await links.evaluateAll(nodes => nodes.every(node => {
+      const bounds = node.getBoundingClientRect();
+      return bounds.left >= 0 && bounds.right <= document.documentElement.clientWidth && bounds.height >= 44;
+    })), "Every mobile search category is visible without horizontal scrolling");
+    await categories.getByRole("link", { name: "Player stats" }).tap();
+    const scopedInput = phone.locator('input[name="q"]');
+    const region = phone.getByRole("combobox", { name: "League region" });
+    await visible(region);
+    assert.ok((await scopedInput.boundingBox()).width >= 280, "The mobile player name has its own row");
+    await load(phone, origin, "/search");
     await phone.getByRole("combobox", allNames).fill("Ja");
     const eu = await visible(matches(phone, "WEST"));
     if (process.env.SMOKE_SCREENSHOTS) await capture(phone, join(process.env.SMOKE_SCREENSHOTS, "player-name-suggestions.png"));

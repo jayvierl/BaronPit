@@ -1,18 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { postJson } from "@/lib/client";
 import { safeReturnTo } from "@/lib/signin-return";
 import { TERMS_VERSION, isAgeBand } from "@/lib/account-policy";
 import { AgeField, TermsField } from "./declaration";
+import styles from "./signin.module.css";
 
 /**
  * The stay-in-this-browser alternative to the emailed link: email + the
  * 6-digit code from the same message. Mirrors the link confirm page — inspect
  * first (which validates the code), then confirm with consent when required.
  */
-export function CodeSignInForm({ initialEmail = "" }: { initialEmail?: string }) {
-  const [email, setEmail] = useState(initialEmail);
+export function CodeSignInForm({ email, onEmailChange, onBack }: {
+  email: string; onEmailChange: (value: string) => void; onBack: () => void;
+}) {
   const [code, setCode] = useState("");
   const [needsConsent, setNeedsConsent] = useState<boolean | null>(null);
   const [knownBand, setKnownBand] = useState<string | null>(null);
@@ -20,6 +22,12 @@ export function CodeSignInForm({ initialEmail = "" }: { initialEmail?: string })
   const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  const form = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    if (needsConsent) form.current?.querySelector<HTMLElement>("select:enabled, input[type=checkbox]")?.focus();
+  }, [needsConsent]);
 
   async function confirm(band: string, termsAccepted: boolean) {
     const result = await postJson("/api/auth/verify-code", {
@@ -65,20 +73,20 @@ export function CodeSignInForm({ initialEmail = "" }: { initialEmail?: string })
   }
 
   return (
-    <form method="post" onSubmit={submit}>
+    <form method="post" ref={form} onSubmit={submit}>
       {error && <p role="alert" className="notice err">{error}</p>}
       {needsConsent === null ? (
         <>
           <div className="field">
             <label htmlFor="signin-code-email">Email address</label>
             <input id="signin-code-email" type="email" autoComplete="email" required value={email}
-              onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
+              readOnly={busy} onChange={(e) => onEmailChange(e.target.value)} placeholder="you@example.com" />
           </div>
           <div className="field">
             <label htmlFor="signin-code">6-digit code from the email</label>
             <input id="signin-code" type="text" inputMode="numeric" autoComplete="one-time-code" required
               pattern="[0-9]{6}" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-              placeholder="123456" style={{ letterSpacing: 4 }} />
+              readOnly={busy} placeholder="123456" className={styles.code} />
           </div>
           <button type="submit" className="btn gold" disabled={busy || code.length !== 6}>
             {busy ? "Checking…" : "Sign in with code"}
@@ -86,7 +94,7 @@ export function CodeSignInForm({ initialEmail = "" }: { initialEmail?: string })
         </>
       ) : (
         <>
-          <p>One more step for this account: confirm your age group and the community terms.</p>
+          <p role="status">Confirm your age group and accept the community terms to finish signing in.</p>
           <AgeField value={ageBand} onChange={setAgeBand} locked={!!knownBand} />
           {isAgeBand(ageBand) && <TermsField checked={accepted} onChange={setAccepted} />}
           <button type="submit" className="btn gold" disabled={busy || !isAgeBand(ageBand) || !accepted}>
@@ -94,6 +102,9 @@ export function CodeSignInForm({ initialEmail = "" }: { initialEmail?: string })
           </button>
         </>
       )}
+      <div className={styles.alternatives}>
+        <button type="button" className="text-btn" onClick={onBack} disabled={busy}>Back to email sign-in</button>
+      </div>
     </form>
   );
 }

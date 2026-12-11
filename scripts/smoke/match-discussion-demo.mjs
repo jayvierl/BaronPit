@@ -68,8 +68,21 @@ async function hiddenPost(page, origin, path) {
 
 async function confirmFixtureEmail(page, fixture, email) {
   fixture.mailbox.delete(email);
-  await page.getByLabel("Email address", { exact: true }).fill(email);
+  const address = page.getByLabel("Email address", { exact: true });
+  await address.fill(email);
+  await page.getByRole("button", { name: "I have a sign-in code" }).press("Enter");
+  await visible(page.getByRole("heading", { name: "Enter your sign-in code" }));
+  assert.equal(await address.count(), 1, "Only the active sign-in method asks for an email");
+  assert.equal(await address.inputValue(), email);
+  await page.locator("#signin-code:focus").waitFor();
+  await page.getByRole("button", { name: "Back to email sign-in" }).press("Enter");
+  await page.locator("#email:focus").waitFor();
+  assert.equal(await address.inputValue(), email);
   await submit(page, page.getByRole("button", { name: "Email me a sign-in link" }), "/api/auth/request-link", 200);
+  await visible(page.getByRole("heading", { name: "Check your email" }));
+  await page.getByRole("button", { name: "Enter the six-digit code" }).click();
+  await page.locator("#signin-code:focus").waitFor();
+  assert.equal(await address.inputValue(), email);
   const link = fixture.mailbox.get(email);
   assert.ok(link, "The fixture intercepted the sign-in email");
   const url = new URL(link);
