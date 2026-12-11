@@ -13,7 +13,7 @@ import { buildsHref, shareGuideHref } from "@/lib/build-sharing";
 import { publicPatch } from "@/lib/patch-notes";
 import roster from "@/lib/champion-catalog.json";
 import shop from "@/lib/build-catalog.json";
-import { ChampionPortrait } from "./champion-portrait";
+import { BuildBanner } from "./build-banner";
 import { BuildSituationalSwaps } from "./build-situational-swaps";
 import styles from "./editorial-builds.module.css";
 
@@ -32,15 +32,22 @@ export function DailyBuild({day, browse = false}: {day: Date; browse?: boolean})
   const iso = day.toISOString().slice(0, 10);
   const date = day.toLocaleDateString("en-US", {month: "short", day: "numeric", timeZone: "UTC"});
   return <section className={styles.feature} aria-label="Build of the day">
-    <div className={styles.kicker}><h2>Build of the day</h2><time dateTime={iso}>{date} UTC</time></div>
-    <div className={styles.identity}>
-      <ChampionPortrait id={champion} patch={roster.patch} size={52} compact/>
-      <BuildsLink className={styles.title} href={guideHref(champion, guide)}>{title} <ThreadIcon name="forward"/></BuildsLink>
-    </div>
-    <p className={styles.sequence}>{guide.items.map((id,index) => <span key={id}>{index>0 && <span aria-hidden="true">→ </span>}<ItemPreview id={id} name={itemNames.get(id) ?? "Item "+id}/></span>)}</p>
-    <details className={styles.reason}><summary>When to use this build</summary><p>{guide.when}</p></details>
+    <BuildBanner champion={champion}>
+      <div className={styles.kicker}><h2>Build of the day</h2><time dateTime={iso}>{date} UTC</time></div>
+      <BuildsLink className={styles.title} href={`/builds/compare?${new URLSearchParams({ champ: champion, guide: guide.slug })}`}>
+        {title} <ThreadIcon name="forward"/>
+      </BuildsLink>
+    </BuildBanner>
+    <p className={styles.useCase}>{guide.when}</p>
+    <ol className={styles.sequence} aria-label="Featured item order">{guide.items.map(id => {
+      const name = itemNames.get(id) ?? "Item " + id;
+      return <li key={id}><ItemPreview id={id} name={name} label={name} className={styles.itemLink}>
+        <GameAssetIcon size={26} name={name} src={itemIconUrl(shop.patch, id)}/>{name}
+      </ItemPreview></li>;
+    })}</ol>
     <div className={styles.foot}>
       <small>Editorial pick · <span className="keep-together">Guide patch {guidePatch}</span></small>
+      <BuildsLink href={guideHref(champion, guide)}>Full guide</BuildsLink>
       {!browse && <TryBuild champion={champion} slug={guide.slug}/>}</div>
   </section>;
 }

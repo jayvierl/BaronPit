@@ -131,6 +131,15 @@ describe("contextual build sharing", () => {
     }
     expect(fixture.builds).toHaveBeenCalledWith(null, {champion: "Kayn"});
   });
+  it("opens a featured second path first and keeps the discussion tied to it", async () => {
+    const [first, second] = championBuildGuides("Ashe");
+    const html = renderToStaticMarkup(await ComparePage({ searchParams: Promise.resolve({ champ: "Ashe", guide: second.slug }) }));
+    const summary = html.match(/<section[^>]*aria-label="Gold comparison"[\s\S]*?<\/section>/)?.[0] ?? "";
+    expect(summary).toContain(second.when);
+    expect(summary.indexOf(second.when)).toBeLessThan(summary.indexOf(first.when));
+    expect(html).toContain("swap=" + second.slug + "#compose");
+    expect(html).toContain("Ashe_0.jpg");
+  });
   it("serves editorial guides without issuing anonymous community reads when session storage fails", async () => {
     fixture.user.mockRejectedValueOnce(new Error("Storage unavailable"));
     const html = renderToStaticMarkup(await BuildsPage({ searchParams: Promise.resolve({ champ: "Ashe" }) }));

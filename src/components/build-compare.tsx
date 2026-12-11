@@ -2,6 +2,7 @@
 import { GameAssetIcon } from "@/components/game-asset-icon";
 import { itemIconUrl } from "@/lib/game-tags";
 import { ItemPreview } from "@/components/item-preview";
+import { buildsHref } from "@/lib/build-sharing";
 import { publicPatch } from "@/lib/patch-notes";
 import { useId, useState } from "react";
 import Link from "next/link";
@@ -261,13 +262,15 @@ export function BuildCompare({
   shopPatch, items,
   runes,
   choices,
-  initial,
+  initial, champion, compactEditors = false,
 }: {
   shopPatch: string;
   items: ShopItem[];
   runes: RuneChoice[];
   choices: BuildPath[];
   initial?: string;
+  champion?: string;
+  compactEditors?: boolean;
 }) {
   const initialA = choices.find((c) => c.key === initial) ?? choices[0];
   const [left, setLeft] = useState<BuildPath>(initialA);
@@ -288,6 +291,7 @@ export function BuildCompare({
         {[left, right].map((path, index) => <div key={index}>
           <h2>{index === 0 ? labelA : labelB}</h2>
           <strong>{pathCost(path.items, catalog).toLocaleString("en-US")}g</strong>
+          {path.when && <p>{path.when}</p>}
           <ol aria-label={`Path ${index === 0 ? "A" : "B"} items in order`}>
             {path.items.map((id, slot) => {
               const item = catalog.get(id);
@@ -298,7 +302,6 @@ export function BuildCompare({
             })}
           </ol>
           {path.items.length === 0 && <small>No items selected</small>}
-          {path.when && <p>{path.when}</p>}
         </div>)}
       </section>
       <p className={styles.summary} role="status">
@@ -315,6 +318,8 @@ export function BuildCompare({
             {a && b ? <><strong>{b.name}</strong> replaces {a.name}</> : b ? <>Adds {b.name}</> : <>Removes {a?.name}</>}</li>;
         })}
       </ul></details>}
+      <details className={styles.editorTools} open={!compactEditors}>
+        <summary>Edit builds and runes</summary>
       <label className="field">
         Matchup note (optional)
         <input
@@ -351,6 +356,10 @@ export function BuildCompare({
           listId={listId}
         />
       </div>
+      </details>
+      {champion && left.when && left.key.startsWith("guide-") && <Link className={styles.discuss} href={buildsHref({
+        champion, compose: true, swap: left.key.slice("guide-".length),
+      })}>Discuss an item swap <span aria-hidden="true">→</span></Link>}
     </>
   );
 }
